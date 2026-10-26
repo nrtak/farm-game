@@ -13,10 +13,10 @@ func run() -> void:
 	farm.coins = 500
 	farm.seeds = 5
 	farm.extra_seeds = {"Potato": 5, "Strawberry": 5}
-	farm.produce = {"Turnip": 0, "Potato": 0, "Strawberry": 0}
+	farm.produce = preload("res://CropCatalog.gd").empty_stock()
 	farm.shipping_queue = farm.produce.duplicate()
 	assert(farm.is_walkable(farm.SHIPPING_BOX), "Shipping box approachable")
-	for crop_name in farm.CROPS:
+	for crop_name in ["Turnip","Potato","Strawberry"]:
 		farm.selected_crop = crop_name
 		farm.travel_to("farm", farm.plots[0].position, false)
 		farm.nearest = 0

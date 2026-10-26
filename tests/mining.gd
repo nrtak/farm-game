@@ -20,6 +20,7 @@ func run() -> void:
 			farm.close_dialogue()
 	assert(farm.regions.mountain.is_walkable(farm.RegionScript.MINE_DOOR))
 	farm.travel_to("mountain", farm.RegionScript.MINE_DOOR, false)
+	farm.polish.path.assign([farm.player.position])
 	farm.check_walk_exits()
 	assert(farm.shop_name == "Mine" and farm.location == "shop")
 	for spot in farm.MINE_SPOTS:

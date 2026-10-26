@@ -13,6 +13,9 @@ func show_item(value: String) -> void:
 	visible = true
 	queue_redraw()
 func _draw() -> void:
+	if preload("res://CropCatalog.gd").CROPS.has(item) and not REGIONS.has(item):
+		var art=preload("res://world/angled/seasonal-crops.png");var cell=art.get_size()/Vector2(4,5);var index=preload("res://CropCatalog.gd").CROPS.keys().find(item)
+		draw_texture_rect_region(art,Rect2(-27,-34,54,68),Rect2(Vector2(index%4,int(index/4))*cell,cell));caption();return
 	if REGIONS.has(item):
 		var source:Rect2=REGIONS[item]
 		var dimensions:Vector2=source.size*(62.0/maxf(source.size.x,source.size.y))

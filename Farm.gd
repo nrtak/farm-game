@@ -2,14 +2,14 @@ extends Node2D
 
 const WORLD := Vector2(3000, 2000)
 const GROW_SECONDS := 12.0 # Legacy save compatibility only.
-const CROPS := {"Turnip": {"days": 2, "pack": 25, "sale": 20, "color": "e6dac0"}, "Potato": {"days": 3, "pack": 40, "sale": 35, "color": "c39e72"}, "Strawberry": {"days": 4, "pack": 60, "sale": 55, "color": "bf7868"}}
+const CROPS = preload("res://CropCatalog.gd").CROPS
 const SHIPPING_BOX := Vector2(1940, 640)
 const BARN_DOOR := Vector2(2420, 435)
 var resources: Node2D
 var selected_crop := "Turnip"
-var extra_seeds := {"Potato": 0, "Strawberry": 0}
-var produce := {"Turnip": 0, "Potato": 0, "Strawberry": 0}
-var shipping_queue := {"Turnip": 0, "Potato": 0, "Strawberry": 0}
+var extra_seeds := preload("res://CropCatalog.gd").empty_stock()
+var produce := preload("res://CropCatalog.gd").empty_stock()
+var shipping_queue := preload("res://CropCatalog.gd").empty_stock()
 const SPEED := 200.0
 const RUN_SPEED := 340.0
 var SAVE_FILE := "user://draft_save.json"
@@ -51,7 +51,7 @@ var fishing_active := false
 var fishing_elapsed := 0.0
 var fish_catches := 0
 var fishing_quest_stage := 0
-const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mountain Carpentry":["mountain",Vector2(1427,715)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(1180,350)],"Tea Processing Shed":["tea",Vector2(1180,650)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
+const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(1180,350)],"Tea Processing Shed":["tea",Vector2(1180,650)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
 var quest_label: Label
 var hud_elapsed := 0.0
 var draw_elapsed := 0.0
@@ -141,13 +141,13 @@ const SOLID_OUTLINES := [
     [Vector2(0,960),Vector2(1536,960),Vector2(1536,1024),Vector2(0,1024)],
     [Vector2(1140,115),Vector2(1220,60),Vector2(1310,105),Vector2(1310,204),Vector2(1140,204)],
     [Vector2(690,245),Vector2(730,245),Vector2(730,275),Vector2(690,275)],
-    [Vector2(1130,795),Vector2(1180,740),Vector2(1330,725),Vector2(1440,770),Vector2(1440,905),Vector2(1290,940),Vector2(1150,915)]
+    [Vector2(0,935),Vector2(220,925),Vector2(480,940),Vector2(740,930),Vector2(1000,925),Vector2(1250,940),Vector2(1536,930),Vector2(1536,1024),Vector2(0,1024)]
 ]
 const JoystickScript = preload("res://Joystick.gd")
 var item_moment: Node2D
 var pickup_time := 0.0
 var stored_items := {"Turnip": 0, "Potato": 0, "Strawberry": 0, "Sardine": 0, "Mackerel": 0, "Sea Bream": 0, "Copper": 0, "Iron": 0, "Tea leaves": 0, "Tea packets": 0, "Milk":0, "Goat milk":0, "Wool":0, "Egg":0}
-const STORAGE_GROUPS := {"Crops": ["Turnip", "Potato", "Strawberry"], "Fish": ["Sardine", "Mackerel", "Sea Bream"], "Ore": ["Copper", "Iron"], "Tea": ["Tea leaves", "Tea packets"], "Animals":["Milk","Goat milk","Wool","Egg"]}
+const STORAGE_GROUPS := {"Crops": ["Turnip", "Potato", "Strawberry", "Pea", "Tomato", "Corn", "Cucumber", "Watermelon", "Carrot", "Sweet Potato", "Eggplant", "Pumpkin", "Winter Radish", "Kale", "Leek", "Crown Artichoke", "Golden Melon", "Giant Pumpkin", "Snow Cauliflower"], "Fish": ["Sardine", "Mackerel", "Sea Bream"], "Ore": ["Copper", "Iron"], "Tea": ["Tea leaves", "Tea packets"], "Animals":["Milk","Goat milk","Wool","Egg"]}
 var backpack_level := 0
 const BACKPACK_SIZES := [12, 24, 48]
 const BACKPACK_PRICES := [300, 900]
@@ -187,6 +187,7 @@ var tool_buttons: Array[Button] = []
 var rocks := [Vector2(430, 810), Vector2(1410, 770), Vector2(1640, 1230)]
 
 func _ready() -> void:
+	for crop_name in CROPS:stored_items[crop_name]=0
 	var release:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/build_info.json"))
 	get_window().title="Tea Blossom Hills — %s · v%s (%s)" % [release.edition,release.version,release.build]
 	for argument in OS.get_cmdline_user_args():
@@ -236,10 +237,10 @@ func _ready() -> void:
 	for group in Cast.GROUPS:
 		for person in group: friendship[person] = 0
 	preload("res://FarmPlots.gd").fill(self,0)
-	for rect in [Rect2(-24, -24, 3048, 24), Rect2(-24, 2000, 3048, 24), Rect2(-24, 0, 24, 2000), Rect2(3000, 0, 24, 2000)]:
+	for rect in [Rect2(-24, 2000, 3048, 24), Rect2(-24, 0, 24, 2000), Rect2(3000, 0, 24, 2000)]:
 		obstacle(rect)
 	# The separate farmhouse scene owns its facade collision.
-	for outline in SOLID_OUTLINES.slice(1):
+	for outline in SOLID_OUTLINES.slice(3):
 		var body := StaticBody2D.new()
 		var collision := CollisionPolygon2D.new()
 		collision.polygon = world_outline(outline)
@@ -338,7 +339,7 @@ func is_walkable(position: Vector2) -> bool:
 	if interior_progress.get("greenhouse",false) and Rect2(400,1310,500,250).grow(PLAYER_RADIUS).has_point(position): return false
 	if not Rect2(Vector2.ONE * PLAYER_RADIUS, WORLD - Vector2.ONE * PLAYER_RADIUS * 2.0).has_point(position):
 		return false
-	for outline in SOLID_OUTLINES:
+	for outline in [SOLID_OUTLINES[0]]+SOLID_OUTLINES.slice(3):
 		var points := world_outline(outline)
 		if Geometry2D.is_point_in_polygon(position, points):
 			return false
@@ -1147,8 +1148,8 @@ func interact() -> void:
 			offer_sleep()
 			return
 	if location != "farm": return
-	if selected_tool==0 and int((day-1)/28)%4==3:
-		say("Outdoor soil is too cold in winter. Plant in your greenhouse.")
+	if selected_tool==0 and not preload("res://CropCatalog.gd").in_season(selected_crop,day):
+		say("This crop is out of season. Plant it in an owned greenhouse.")
 		return
 	if nearest < 0:
 		say("Move closer to a crop bed.")
@@ -1173,7 +1174,7 @@ func interact() -> void:
 				plot.stage = 1
 				plot.growth = 0.0
 				resources.irrigate()
-				say("Planted! Select Water to help it grow.")
+				say("Planted! Water daily. Premium crops planted after day 4 will not mature outdoors this season." if CROPS[selected_crop].days==24 else "Planted! Select Water to help it grow.")
 		1:
 			if plot.stage == 1:
 				if resources.state().water <= 0:
@@ -1192,8 +1193,8 @@ func interact() -> void:
 					say("Backpack full. Ship some items or buy a larger bag.")
 					return
 				health -= work_cost
-				plot.stage = 0
-				plot.growth = 0.0
+				plot.stage = 1 if CROPS[plot.crop].regrow>0 else 0
+				plot.growth = CROPS[plot.crop].days-CROPS[plot.crop].regrow if CROPS[plot.crop].regrow>0 else 0.0
 				resources.play("harvest", plot.position)
 				produce[plot.crop] += 1
 				show_item_moment(plot.crop)
@@ -1460,7 +1461,7 @@ func show_character_picker() -> void:
 		option.add_child(button)
 
 func _draw() -> void:
-	if location=="farm" and not inside_house: preload("res://WideRoads.gd").draw(self,"farm")
+	if location=="farm" and not inside_house and not has_meta("angled_world"): preload("res://WideRoads.gd").draw(self,"farm")
 	if location != "farm": return
 	if interior_progress.get("greenhouse",false):
 		preload("res://EntrancePaths.gd").draw_path(self,PackedVector2Array([FarmBuildings.GREENHOUSE_DOOR,Vector2(780,1620),Vector2(920,1650)]),120)
@@ -1500,7 +1501,7 @@ func _draw() -> void:
 			draw_line(pos + Vector2(-22, y), pos + Vector2(22, y + 1), Color(0.28, 0.18, 0.10, 0.3), 2)
 		if i == nearest:
 			draw_rect(Rect2(pos - Vector2(29, 29), Vector2(58, 58)), Color("8ec9de") if selected_tool==1 else Color(1.0, 0.89, 0.55, 0.8), false, 3)
-		if plot.stage > 0: crop(pos + Vector2(0, -2), plot.stage, plot.crop, plot.growth)
+		if plot.stage > 0 and not has_meta("angled_world"): crop(pos + Vector2(0, -2), plot.stage, plot.crop, plot.growth)
 		if i == nearest and plot.stage > 0:
 			var nights: int = CROPS[plot.crop].days
 			for n in range(nights):
@@ -1854,9 +1855,11 @@ func open_service(service: String) -> void:
 			return
 		var column := make_modal("General Store · Keiko")
 		dialogue_panel.get_child(0).offset_top = -410
-		dialogue_text.text = "Choose seeds. Each pack has five; crops need daily watering and grow overnight."
+		dialogue_text.text = "Seasonal seeds · five per pack. Premium crops need 24 watered nights: plant by day 4."
+		var seed_list=seed_scroll(column)
 		for crop_name in CROPS:
-			column.add_child(make_button("%s · %d nights · 5 seeds ¥%d" % [crop_name, CROPS[crop_name].days, CROPS[crop_name].pack], preload("res://EverydayLife.gd").seed_order.bind(self,crop_name)))
+			if not interior_progress.get("greenhouse",false) and not preload("res://CropCatalog.gd").in_season(crop_name,day):continue
+			seed_list.add_child(make_button("%s · %d nights · 5 seeds ¥%d" % [crop_name, CROPS[crop_name].days, CROPS[crop_name].pack], preload("res://EverydayLife.gd").seed_order.bind(self,crop_name)))
 		column.add_child(make_button("Backpacks", open_backpack_shop))
 		column.add_child(make_button("Close", close_dialogue))
 	elif service == "Café":
@@ -1889,6 +1892,8 @@ func purchase_seeds() -> void:
 
 func purchase_crop_seeds(crop_name: String, packs:int=1) -> void:
 	if packs<1 or packs>20 or not CROPS.has(crop_name): return
+	if not interior_progress.get("greenhouse",false) and not preload("res://CropCatalog.gd").in_season(crop_name,day):
+		dialogue_text.text="These seeds return next season. A greenhouse unlocks all seeds year-round.";return
 	if coins < CROPS[crop_name].pack*packs:
 		dialogue_text.text = "Not enough money for that pack."
 		return
@@ -2117,6 +2122,7 @@ func end_festival() -> void:
 	refresh_hud()
 
 func enter_shop(service: String, restoring: bool = false) -> void:
+	if service=="Mountain Carpentry":service="Carpentry"
 	if is_instance_valid(perspective): perspective.cancel_outdoor_pan()
 	if not shops.has(service):
 		open_service(service)
@@ -2189,36 +2195,14 @@ func check_walk_exits() -> void:
 		if local.distance_to(interior.EXIT)<20: leave_house()
 		elif interior_progress.get("second_story",false) and local.distance_to(FarmBuildings.STAIRS)<45: enter_shop("Upper Floor")
 		return
-	if location=="farm" and player.position.distance_to(farmhouse.DOOR_POSITION)<50:
-		enter_house()
-		return
 	if door_retry<=0:
-		if location=="town":
-			for building in town.BUILDINGS:
-				var outward:Vector2={"N":Vector2.UP,"E":Vector2.RIGHT,"S":Vector2.DOWN,"W":Vector2.LEFT}[building.facing]
-				if (town.G.unproject(player.position-TOWN_ORIGIN)-building.raw_door).dot(outward)>4:continue
-				if player.position.distance_to(TOWN_ORIGIN+building.door*town.ART_SCALE)<22 and (polish.path.is_empty() or polish.path[-1].distance_to(TOWN_ORIGIN+building.door)<35):
-					door_retry=1.5
-					enter_shop(building.name)
-					return
-		elif regions.has(location):
-			for room in REGIONAL_ROOMS:
-				if REGIONAL_ROOMS[room][0]==location and player.position.distance_to(REGION_ORIGINS[location]+REGIONAL_ROOMS[room][1])<50:
-					door_retry=1.5
-					enter_shop(room)
-					return
-	if location == "mountain" and (player.position - REGION_ORIGINS.mountain).distance_to(RegionScript.MINE_DOOR) < 45:
-		enter_shop("Mine")
-		return
+		for door in preload("res://DoorEntry.gd").doors(self):
+			if preload("res://DoorEntry.gd").wants(self,door):
+				door_retry=1.0
+				if door.name=="Home":enter_house()
+				else:enter_shop(door.name)
+				return
 	match location:
-		"farm":
-			if interior_progress.get("greenhouse",false) and player.position.distance_to(FarmBuildings.GREENHOUSE_DOOR)<55:
-				enter_shop("Greenhouse")
-				return
-			if player.position.distance_to(BARN_DOOR) < 55:
-				enter_shop("Barn")
-				return
-
 		"road":
 			var point := player.position - ROAD_ORIGIN
 			if point.y < 70 and absf(point.x - 500) < 170:
@@ -2262,15 +2246,17 @@ func clinic_treatment() -> void:
 	save_game(false)
 	refresh_hud()
 func seed_count(crop_name: String) -> int:
-	return seeds if crop_name == "Turnip" else int(extra_seeds[crop_name])
+	return seeds if crop_name == "Turnip" else int(extra_seeds.get(crop_name,0))
 
 func open_seed_picker() -> void:
 	if dialogue_open or choosing_character or confirming_sleep: return
 	var column := make_modal("Choose Seeds")
 	dialogue_panel.get_child(0).offset_top = -410
-	dialogue_text.text = "Water daily. Harvests go into your basket, then the shipping box."
+	dialogue_text.text = "Outdoor seeds for this season. Water daily; plant premium crops by day 4."
+	var seed_list=seed_scroll(column)
 	for crop_name in CROPS:
-		column.add_child(make_button("%s · %d seeds · %d nights · sells ¥%d" % [crop_name, seed_count(crop_name), CROPS[crop_name].days, CROPS[crop_name].sale], choose_crop.bind(crop_name)))
+		if not preload("res://CropCatalog.gd").in_season(crop_name,day):continue
+		seed_list.add_child(make_button("%s · %d seeds · %d nights · sells ¥%d" % [crop_name, seed_count(crop_name), CROPS[crop_name].days, CROPS[crop_name].sale], choose_crop.bind(crop_name)))
 	column.add_child(make_button("Close", close_dialogue))
 
 func choose_crop(crop_name: String) -> void:
@@ -2338,6 +2324,8 @@ func settle_farm_day() -> void:
 	for plot in plots:
 		if int(plot.get("last_growth_day", day)) >= day: continue
 		plot.last_growth_day = day
+		if plot.stage>0 and not preload("res://CropCatalog.gd").in_season(plot.crop,day):
+			plot.stage=0;plot.growth=0;continue
 		if WeatherLife.heatwave_growth(plot,day): continue
 		if plot.stage == 2:
 			plot.growth += 1
@@ -2384,7 +2372,7 @@ func resident_room(person: String) -> String:
 		"Emi": return "Mountain Lodge" if not evening else ""
 		"Haruka": return "Archive" if morning else ""
 		"Rei": return ""
-		"Kenta": return "Mountain Carpentry" if clock_minutes >= 480 and clock_minutes < 720 else ("Carpentry" if clock_minutes >= 720 and clock_minutes < 1080 else "")
+		"Kenta": return "Carpentry" if clock_minutes >= 480 and clock_minutes < 1080 else ""
 	return ""
 
 func update_resident_presence() -> void:
@@ -2736,3 +2724,7 @@ func walk_to_area(area:String,point:Vector2):
 		joystick.knob=knob
 		joystick.queue_redraw()
 		if screen_motion.length()>1: perspective.begin_outdoor_pan(screen_motion)
+
+func seed_scroll(column:Control)->VBoxContainer:
+	var scroll=ScrollContainer.new();scroll.custom_minimum_size=Vector2(0,180);scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;column.add_child(scroll)
+	var list=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list);return list

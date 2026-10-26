@@ -12,4 +12,8 @@ func _process(_delta):
 func _draw():
  var bounds=Rect2(-5000,-6000,11000,10000)
  draw_rect(bounds,Color("8eae62"))
- draw_texture_rect(grass,bounds,true,Color(.95,.98,.90,.58))
+ draw_texture_rect(grass,bounds,true,Color(.95,.98,.90,.26))
+
+ # The farm's southern river continues beyond the viewport, with no distant land strip.
+ var water=PackedVector2Array([Vector2(-5000,1880),Vector2(6000,1880),Vector2(6000,7000),Vector2(-5000,7000)])
+ preload("res://world/angled/TerrainFinish.gd").water(self,water)

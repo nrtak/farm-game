@@ -54,6 +54,7 @@ static func show_bed(farm,index: int) -> void:
 	elif bed.stage == 3: list.add_child(farm.make_button("Harvest",tend.bind(farm,index,"harvest","")))
 	column.add_child(farm.make_button("Close",farm.close_dialogue))
 static func tend(farm,index: int,action: String,crop: String) -> void:
+	if not farm.interior_progress.get("greenhouse",false):return
 	var bed: Dictionary = greenhouse(farm)[index]
 	if farm.health<2: farm.dialogue_text.text="Rest before working."; return
 	if action=="seed" and bed.stage==0 and farm.CROPS.has(crop):
@@ -66,7 +67,7 @@ static func tend(farm,index: int,action: String,crop: String) -> void:
 		farm.resources.state().water-=1; bed.stage=2
 	elif action=="harvest" and bed.stage==3:
 		if not farm.backpack_has_room(): farm.dialogue_text.text="Your backpack is full."; return
-		farm.produce[bed.crop]+=1; farm.harvests+=1; bed.stage=0; bed.growth=0
+		farm.produce[bed.crop]+=1; farm.harvests+=1; bed.stage=1 if farm.CROPS[bed.crop].regrow>0 else 0; bed.growth=farm.CROPS[bed.crop].days-farm.CROPS[bed.crop].regrow if farm.CROPS[bed.crop].regrow>0 else 0
 		farm.show_item_moment(bed.crop)
 	else: return
 	farm.health-=2

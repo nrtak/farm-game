@@ -1,0 +1,10 @@
+Version 0.4.0 (302)
+
+Continuous outdoor paths and revised town, farm, highlands, and beach transitions.
+Doorway taps and intentional front approaches replace proximity-only building entry.
+Clearer interior furniture orientation, separated wall furnishings, and open aisles.
+Seasonal crop selection, premium long-growth crops, and year-round greenhouse planting.
+Updated farmhouse doorway, crop artwork, southern river, town sign, and compact Bag/money display.
+Improved touch cancellation and shared-world route handling.
+
+Please test walking past buildings, tapping doors from several directions, traveling between areas away from the old gateways, and returning to an existing save.

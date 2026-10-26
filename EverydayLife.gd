@@ -243,7 +243,9 @@ static func town_map(f) -> void:
  c.add_child(f.make_button("Shop directory",shops.bind(f)));c.add_child(f.make_button("Back",f.close_dialogue))
 
 static func seed_order(f,crop:String) -> void:
- var c=panel(f,crop+" seeds","Five seeds per pack · ¥%d. Grows in %d watered nights. Outdoor: spring–autumn; greenhouse: all year. Choose how many packs." % [f.CROPS[crop].pack,f.CROPS[crop].days])
+ var c=panel(f,crop+" seeds","Five seeds per pack · ¥%d. Grows in %d watered nights. Greenhouse: all year. Choose how many packs." % [f.CROPS[crop].pack,f.CROPS[crop].days])
+ f.dialogue_text.text += "\nOutdoor season: "+["Spring","Summer","Fall","Winter"][f.CROPS[crop].season]
+ if f.CROPS[crop].days==24:f.dialogue_text.text += " · Plant by day 4; water daily. Harvest before day 28 ends. Sells ¥%d each." % f.CROPS[crop].sale
  var quantity:=SpinBox.new();quantity.min_value=1;quantity.max_value=20;quantity.custom_minimum_size.y=48;c.add_child(quantity)
  c.add_child(f.make_button("Buy seed packs",func(): f.purchase_crop_seeds(crop,int(quantity.value))))
  c.add_child(f.make_button("Back to store",f.open_service.bind("General Store")))

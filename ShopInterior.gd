@@ -33,6 +33,7 @@ func setup(service: String) -> void:
 	if kind in preload("res://InteriorPlan.gd").ROOMS and not preload("res://InteriorArtwork.gd").ROOMS.has(kind): solids=preload("res://InteriorPlan.gd").furnishings(kind)
 	if kind=="Restaurant": solids.assign(preload("res://world/town/RestaurantLayout.gd").SOLIDS)
 	if kind=="School": solids=[Rect2(150,185,160,90),Rect2(790,185,160,90),Rect2(330,330,120,70),Rect2(650,330,120,70),Rect2(330,480,120,70),Rect2(650,480,120,70)]
+	solids=preload("res://WallFurniture.gd").arrange(kind,solids)
 	for rect in [Rect2(90, 150, 920, 20), Rect2(90, 790, 920, 20), Rect2(90, 170, 20, 620), Rect2(990, 170, 20, 620)]: obstacle(rect)
 	for rect in solids: obstacle(rect)
 	var people: Array = {"School": [], "Restaurant": ["Hana"], "General Store": ["Keiko", "Seira"], "Blacksmith": ["Gen", "Shohei"], "Café": ["Naomi", "Keiko", "Akira"], "Inn": ["Yumi", "Hana"], "Clinic": ["Kenji", "Aya"], "Town Hall": ["Akira"], "Police Box": ["Taro"], "Fire Station": ["Jiro", "Yuta"], "Archive": ["Haruka"], "Shrine Residence": ["Rei"], "Mountain Lodge": ["Emi", "Hiro"], "Tea Farmhouse": ["Sachiko", "Mika"], "Tea Processing Shed": ["Sachiko"], "Harbor Homes": ["Ken", "Masao"], "Fishing Shop": ["Masao"], "Hiro Cabin": ["Hiro"], "Mine": [], "Carpentry":["Kenta"], "Mountain Carpentry":["Kenta"], "Onsen Resort":[],"Barn":[],"Greenhouse":[],"Upper Floor":[],"Ranch":[],"Veterinarian":[]}[kind]
@@ -209,7 +210,8 @@ func apply_expanded_layout() -> void:
 			solids = [Rect2(420,185,260,75)]
 			for i in range(8):
 				var p: Vector2 = preload("res://BarnLife.gd").animal_point(i)
-				solids.append(Rect2(p-Vector2(110,50),Vector2(220,95)))
+				var footprint=Vector2(136,84) if i%2==0 else Vector2(84,136)
+				solids.append(Rect2(p-footprint*.5,footprint))
 		"Onsen Resort": solids = [Rect2(360,230,380,80),Rect2(145,220,160,180),Rect2(790,425,175,210),Rect2(150,570,165,65)]
 		"Carpentry", "Mountain Carpentry": solids = [Rect2(360,230,380,80),Rect2(145,215,165,180),Rect2(810,215,150,200),Rect2(150,550,170,80)]
 		"General Store": solids = [Rect2(360,230,380,80), Rect2(135,200,155,240), Rect2(810,200,165,245), Rect2(150,550,170,80), Rect2(820,570,140,80)]

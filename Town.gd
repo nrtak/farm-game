@@ -9,6 +9,7 @@ const SpriteLibrary = preload("res://SpriteLibrary.gd")
 const G=preload("res://world/town/TownGeometry.gd")
 var BUILDINGS:Array=[]
 var data:Dictionary={}
+var garden_sites:Array=[]
 var visuals:Node2D
 var npcs: Array[Node2D] = []
 var visitors: Array[Node2D] = []
@@ -29,13 +30,16 @@ var land_outline := PackedVector2Array()
 const TREE_CLUSTERS := []
 
 func _ready() -> void:
- data=G.layout()
+ data=G.layout();garden_sites=preload("res://world/town/VillageGardens.gd").sites(data)
  visuals=preload("res://world/town/TownVisuals.gd").new();add_child(visuals)
  for b in data.buildings:
   var raw=Rect2(b[1],b[2],b[3],b[4])
   BUILDINGS.append({"name":G.ALIASES.get(b[0],b[0]),"rect":raw,"door":G.project(G.door(b)),"back":G.project(G.back(b)),"facing":b[5],"raw_door":G.door(b)})
   var body=StaticBody2D.new();body.collision_layer=4;body.collision_mask=0
   var shape=CollisionPolygon2D.new();shape.polygon=G.polygon(raw);body.add_child(shape);add_child(body)
+ for p in garden_sites:
+  var trunk=StaticBody2D.new();trunk.collision_layer=4;trunk.collision_mask=0
+  var shape=CollisionPolygon2D.new();shape.polygon=G.polygon(Rect2(p-Vector2(10,10),Vector2(20,20)));trunk.add_child(shape);add_child(trunk)
  for person in ["Seira","Shohei","Akira","Taro"]:
   var npc=NpcScript.new();add_child(npc);npc.setup(person,preload("res://CharacterArt.gd").walk(person));npcs.append(npc)
  update_schedules(360)
@@ -180,14 +184,16 @@ func tick(delta: float, minute: float, rainy: bool = false) -> void:
             if not first.paused and is_walkable(first.position + push): first.position += push
             if not second.paused and is_walkable(second.position - push): second.position -= push
 
-func is_walkable(point:Vector2)->bool:
+func is_walkable(point:Vector2, joined_edge:bool=false)->bool:
  if preload("res://OutdoorContinuity.gd").corridor("town",G.unproject(point)):return true
  for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
   var p=G.unproject(point+offset)
-  if not G.WORLD.has_point(p):return false
+  if not G.WORLD.grow(95 if joined_edge else 0).has_point(p):return false
   for b in data.buildings:
    if Rect2(b[1],b[2],b[3],b[4]).has_point(p):return false
   if G.rect(data.fountain).has_point(p):return false
+  for tree in garden_sites:
+   if Rect2(tree-Vector2(10,10),Vector2(20,20)).has_point(p):return false
  return true
 
 func nearest_npc(point: Vector2) -> Node2D:

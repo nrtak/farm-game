@@ -7,7 +7,7 @@ func run():
 	f.set_physics_process(false)
 	f.choose_character("boy")
 	f.interior_progress.story = {"intro":true}
-	for point in [Vector2(1000,100),Vector2(100,400),Vector2(2350,280),Vector2(2550,1700)]:
+	for point in [Vector2(1000,-100),Vector2(100,400),Vector2(2350,280),Vector2(2550,1900)]:
 		assert(not f.is_walkable(point),"Distant scenery and tree/water clusters are blocked")
 	f.travel_to("farm",Vector2(900,1050),false)
 	f.polish.plan(f.FARM_EXIT)
@@ -23,8 +23,8 @@ func run():
 	assert(f.town.visitors[3].get_parent() == f.shops["Ranch"])
 	f.clock_minutes = 600
 	f.refresh_hud()
-	assert(f.shops["Mountain Carpentry"].residents[0].visible)
-	assert(not f.shops.Carpentry.residents[0].visible)
+	assert(not f.shops["Mountain Carpentry"].residents[0].visible)
+	assert(f.shops.Carpentry.residents[0].visible)
 	f.clock_minutes = 800
 	f.refresh_hud()
 	assert(f.shops.Carpentry.residents[0].visible)

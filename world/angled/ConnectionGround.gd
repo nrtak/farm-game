@@ -1,21 +1,48 @@
 extends Node2D
 var farm
+var surfaces:Array=[]
+const FINISH=preload("res://world/angled/TerrainFinish.gd")
+const ROADS=preload("res://WideRoads.gd")
+const LAYOUT=preload("res://ApprovedMapLayout.gd")
 func _ready():
  z_index=-900;texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
+ var seasonal=ShaderMaterial.new();seasonal.shader=preload("res://SeasonScenery.gdshader");material=seasonal
+ farm.season_scenery.materials.append(seasonal)
+ seasonal.set_shader_parameter("season",float(int((farm.day-1)/28)%4))
+ call_deferred("build")
 func _process(_delta):
  visible=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS
 func lane(a:Vector2,b:Vector2,width:float):
- var side=(b-a).normalized().orthogonal()*width*.5
- var poly=PackedVector2Array([a-side,b-side,b+side,a+side,a-side])
- poly.remove_at(poly.size()-1)
- poly=preload("res://world/angled/TerrainFinish.gd").rounded(poly)
- preload("res://world/angled/TerrainFinish.gd").dirt(self,poly)
- var count=maxi(1,int(a.distance_to(b)/20))
- for i in range(count):
-  var p=a.lerp(b,float(i)/count)
-  draw_line(p+side*.2,p+side*.2+Vector2(3,1),Color(.57,.46,.29,.25),1,true)
-func _draw():
- if farm==null:return
+ if a.distance_to(b)<1:return
+ var side=(b-a).normalized().orthogonal()*(width*.5+8)
+ var shape=PackedVector2Array([a+side,b+side,b-side,a-side])
+ var changed=true
+ while changed:
+  changed=false
+  for i in range(surfaces.size()):
+   var merged=Geometry2D.merge_polygons(shape,surfaces[i])
+   if merged.size()==1:shape=merged[0];surfaces.remove_at(i);changed=true;break
+ surfaces.append(shape)
+func build():
+ for area in ["farm","mountain","tea","historic"]:
+  var origin=Vector2.ZERO if area=="farm" else farm.REGION_ORIGINS[area]
+  var routes=ROADS.ROUTES[area]
+  for route in routes:
+   if area=="farm" and route[0].x<1000:continue
+   lane(origin+route[0],origin+route[1],180)
+  for door:Vector2 in LAYOUT.doors(area).values():
+   var best=door;var distance=INF
+   for route in routes:
+    var nearest=Geometry2D.get_closest_point_to_segment(door,route[0],route[1])
+    if nearest.distance_to(door)<distance:best=nearest;distance=nearest.distance_to(door)
+   lane(origin+door,origin+best,95)
  var t=farm.TOWN_ORIGIN;var g=farm.town.G
- for pair in [[t+g.project(Vector2(1300,315)),farm.REGION_ORIGINS.mountain+Vector2(800,1080)],[t+g.project(Vector2(360,315)),farm.REGION_ORIGINS.historic+Vector2(1440,1080)],[t+g.project(Vector2(205,910)),farm.REGION_ORIGINS.harbor+Vector2(1480,585)],[t+g.project(Vector2(1300,1545)),Vector2(1485,260)],[farm.REGION_ORIGINS.mountain+Vector2(1480,900),farm.REGION_ORIGINS.tea+Vector2(180,675)]]:
-  lane(pair[0],pair[1],150)
+ # Paths meet paving well inside town, where scattered intact stones replace a dissolve.
+ lane(t+g.project(Vector2(1300,420)),farm.REGION_ORIGINS.mountain+Vector2(800,1080),180)
+ lane(t+g.project(Vector2(360,420)),farm.REGION_ORIGINS.historic+Vector2(1440,1080),180)
+ lane(t+g.project(Vector2(1300,1460)),Vector2(1485,440),180)
+ lane(farm.REGION_ORIGINS.mountain+Vector2(1450,900),farm.REGION_ORIGINS.tea+Vector2(180,675),180)
+ for i in range(surfaces.size()):surfaces[i]=FINISH.rounded(surfaces[i])
+ queue_redraw()
+func _draw():
+ for surface in surfaces:FINISH.dirt(self,surface)

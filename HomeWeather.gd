@@ -6,7 +6,7 @@ static func advice(kind:String) -> String:
  match kind:
   "Rain": return "Rain waters outdoor crops. Outdoor work costs more health; animals shelter indoors."
   "Hurricane": return "Stay inside tomorrow. Finish outdoor chores today and rest safely at home during the storm."
-  "Heatwave": return "Outdoor crops lose one day of growth. Animals shelter inside; take care of yourself."
+  "Heatwave": return "Unwatered outdoor crops lose one day of growth. Water daily to protect them. Animals shelter inside."
  return "A clear day for the farm. Water outdoor crops and make time to explore."
 static func show_forecast(f,from_journal:bool=false) -> void:
  var c=f.make_modal("Village weather")

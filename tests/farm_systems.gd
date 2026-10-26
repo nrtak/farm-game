@@ -15,6 +15,7 @@ func run() -> void:
 		assert(not f.polish.path.is_empty(),"Tap route connects farm entrances")
 		for point in f.polish.path: assert(f.is_walkable(point))
 	f.player.position=f.BARN_DOOR
+	f.polish.path.assign([f.BARN_DOOR]);f.door_retry=0
 	f.check_walk_exits()
 	assert(f.shop_name=="Barn" and f.location=="shop","Walking into barn needs no button")
 	f.enter_shop("Ranch",true)
@@ -93,7 +94,9 @@ func run() -> void:
 	assert(f.inside_house)
 	f.leave_house(); assert(f.inside_house)
 	var bed={"stage":2,"growth":2}
-	assert(f.WeatherLife.heatwave_growth(bed,heat+1) and bed.growth==1 and bed.stage==1)
+	assert(not f.WeatherLife.heatwave_growth(bed,heat+1) and bed.growth==2 and bed.stage==2,"Watering protects growth in heat")
+	bed.stage=1
+	assert(f.WeatherLife.heatwave_growth(bed,heat+1) and bed.growth==1 and bed.stage==1,"Unwatered crops suffer in heat")
 	f.day=3; f.inside_house=false; f.location="farm"
 	assert(f.WeatherLife.work_multiplier(f)==1.5)
 	var art = preload("res://CharacterArt.gd")

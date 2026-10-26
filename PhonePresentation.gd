@@ -11,6 +11,13 @@ var avatar:TextureRect
 var avatar_frame=AtlasTexture.new()
 func setup(f):
 	farm=f;process_priority=1100
+	var bag=f.hud.get_node("CharacterButton")
+	var flat=StyleBoxFlat.new();flat.bg_color=Color("e8d4a7");flat.set_corner_radius_all(8)
+	bag.add_theme_stylebox_override("normal",flat)
+	var active=flat.duplicate();active.bg_color=Color("d9bd84")
+	bag.add_theme_stylebox_override("hover",active);bag.add_theme_stylebox_override("pressed",active)
+	var track=StyleBoxFlat.new();track.bg_color=Color("d4c59e");track.set_corner_radius_all(4)
+	f.health_bar.add_theme_stylebox_override("background",track)
 	minimap=preload("res://WorldMiniMap.gd").new();minimap.farm=f;f.hud.add_child(minimap)
 	character_panel=Panel.new();character_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;character_panel.add_theme_stylebox_override("panel",f.parchment());f.hud.add_child(character_panel);f.hud.move_child(character_panel,0)
 	avatar=TextureRect.new();avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;avatar.mouse_filter=Control.MOUSE_FILTER_IGNORE;character_panel.add_child(avatar)
@@ -29,17 +36,19 @@ func _process(_delta):
 	clock.hide()
 	f.weather_icon.position=f.date_label.position+Vector2(text_width+36,10)
 	var bag=f.hud.get_node("CharacterButton")
-	var panel_width=196.0
-	character_panel.position=Vector2(f.get_viewport_rect().size.x-panel_width-24,100);character_panel.size=Vector2(panel_width,92)
+	var panel_width=220.0
+	character_panel.position=Vector2(f.get_viewport_rect().size.x-panel_width-24,100);character_panel.size=Vector2(panel_width,72)
 	character_panel.visible=not f.dialogue_open and not f.choosing_character
 	f.pocket_label.visible=character_panel.visible
-	avatar.position=Vector2(8,8);avatar.size=Vector2(48,64);avatar.texture=f.farmer.texture
+	avatar.hide()
 	# The farmer sprite already holds the current walk-frame region.
 	if f.farmer.region_enabled:
 		avatar_frame.atlas=f.farmer.texture;avatar_frame.region=f.farmer.region_rect;avatar.texture=avatar_frame
-	bag.position=character_panel.position+Vector2(66,8);bag.size=Vector2(116,36)
-	f.pocket_label.position=character_panel.position+Vector2(68,46);f.pocket_label.size=Vector2(112,24)
-	f.health_bar.position=character_panel.position+Vector2(12,74);f.health_bar.size=Vector2(170,14)
+	bag.position=character_panel.position+Vector2(136,8);bag.size=Vector2(76,48)
+	f.pocket_label.position=character_panel.position+Vector2(14,10);f.pocket_label.size=Vector2(116,28)
+	f.health_bar.position=character_panel.position+Vector2(14,46);f.health_bar.size=Vector2(108,8)
+	f.health_label.show();f.health_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT);f.health_label.position=Vector2(0,9);f.health_label.size=Vector2(108,13);f.health_label.add_theme_font_size_override("font_size",10)
+	f.health_bar.tooltip_text="Energy %d / 100" % int(f.health)
 	var map=f.hud.get_node("MapButton");map.hide()
 	minimap.position=Vector2(f.date_label.position.x,132);minimap.size=Vector2(145,115);minimap.visible=character_panel.visible
 	f.quest_label.hide()

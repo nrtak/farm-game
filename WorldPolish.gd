@@ -34,7 +34,8 @@ static func daylight(minute: float) -> Color:
 	return colors[-1]
 func _unhandled_input(event: InputEvent) -> void:
 	if farm == null or farm.choosing_character or farm.dialogue_open or farm.confirming_sleep or farm.sleep_in_progress or farm.paused_by_player: return
-	if event is InputEventScreenTouch and event.pressed: tap(event.position)
+	if farm.joystick.finger!=-1:return
+	if event is InputEventScreenTouch and event.pressed and not event.canceled: tap(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed: tap(event.position)
 func area_node():
 	if farm.location == "shop": return farm.shops[farm.shop_name]
@@ -50,6 +51,8 @@ func area_origin() -> Vector2:
 	return Vector2.ZERO
 func tap(screen: Vector2) -> void:
 	var world: Vector2 = farm.get_canvas_transform().affine_inverse() * screen
+	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
+		world=preload("res://DoorEntry.gd").tap_target(farm,world)
 	plan(world)
 	get_viewport().set_input_as_handled()
 func resume_crossing():
@@ -58,22 +61,24 @@ func resume_crossing():
 	plan(target)
 func plan(world: Vector2, local_only:bool=false) -> void:
 	path.clear()
-	if not local_only:
+	var outdoors=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS
+	if outdoors:
 		crossing_target=null
-		if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
-			var route=preload("res://OutdoorContinuity.gd").route(farm,world)
-			if not route.is_empty():
-				plan(route[0],true)
-				if not path.is_empty():path.append(route[1]);crossing_target=world;marker=world
-				return
+		if segment_clear(farm.player.position,world):
+			path.append(world);marker=world;marker_time=1.0;queue_redraw();return
 	var area = area_node()
-	var origin := area_origin()
-	var dimensions: Vector2 = farm.WORLD if area == farm else area.SIZE
+	var origin := Vector2(-1900,-3100) if outdoors else area_origin()
+	var dimensions: Vector2 = Vector2(5900,5150) if outdoors else (farm.WORLD if area == farm else area.SIZE)
+	if outdoors and not local_only:
+		var nearby=Rect2(farm.player.position,Vector2.ZERO).expand(world).grow(320).intersection(Rect2(origin,dimensions))
+		origin=Vector2(floor(nearby.position.x/16)*16,floor(nearby.position.y/16)*16)
+		dimensions=nearby.end-origin
 	var local := world-origin
-	var cell_size:=16 if farm.location=="town" else 32
+	var cell_size:=16 if outdoors else 32
 	if not Rect2(Vector2.ZERO,dimensions).has_point(local): return
-	var key: String = farm.location + str(farm.inside_house) + farm.shop_name + str(dimensions)
+	var key: String = "joined-world"+str(origin)+str(dimensions)+str(farm.interior_progress.get("greenhouse",false)) if outdoors else farm.location+str(farm.inside_house)+farm.shop_name+str(dimensions)
 	if not grids.has(key):
+		if grids.size()>8:grids.clear()
 		var grid := AStarGrid2D.new()
 		grid.region = Rect2i(Vector2i.ZERO,Vector2i(ceil(dimensions.x/cell_size),ceil(dimensions.y/cell_size)))
 		grid.cell_size = Vector2(cell_size,cell_size)
@@ -83,7 +88,7 @@ func plan(world: Vector2, local_only:bool=false) -> void:
 		for y in range(grid.region.size.y):
 			for x in range(grid.region.size.x):
 				var point := Vector2(x*cell_size+cell_size/2.0,y*cell_size+cell_size/2.0)
-				var clear: bool = area.is_walkable(point) if area.has_method("is_walkable") else false
+				var clear: bool = preload("res://OutdoorContinuity.gd").walkable(farm,point+origin) if outdoors else area.is_walkable(point)
 				clear = clear and not blocked(point+origin)
 				grid.set_point_solid(Vector2i(x,y),not clear)
 		grids[key] = grid
@@ -101,18 +106,20 @@ func plan(world: Vector2, local_only:bool=false) -> void:
 			if not segment_clear(previous,world_point):
 				var cell=Vector2i(point/float(cell_size))
 				if cell==start or cell==goal:path.clear();break
-				grid.set_point_solid(cell,true);rejected=true;break
+				grid.set_point_solid(cell,true);grids.erase(key);rejected=true;break
 			path.append(world_point);previous=world_point
 		if not rejected:break
 		path.clear()
-	if path.is_empty(): farm.say("That spot is blocked. Tap an open path."); return
+	if path.is_empty():
+		if outdoors and not local_only:plan(world,true);return
+		farm.say("That spot is blocked. Tap an open path.");return
 	# Finish at the actual tapped doorway, not a nearby grid cell.
-	if area.is_walkable(local) and not blocked(world):
+	if clear_position(world):
 		var exact_clear=true
 		var last:Vector2=path[-1]
 		for i in range(1,17):
 			var sample:Vector2=last.lerp(world,i/16.0)
-			if not area.is_walkable(sample-origin) or blocked(sample):exact_clear=false;break
+			if not clear_position(sample):exact_clear=false;break
 		if exact_clear:path.append(world)
 	# Pull straight, body-clear lines through the grid so the player does not weave.
 	var smooth:Array[Vector2]=[]
@@ -135,7 +142,7 @@ func segment_clear(start:Vector2,finish:Vector2)->bool:
 	return true
 func blocked(point: Vector2) -> bool:
 	movement_query.transform=Transform2D(0,point)
-	movement_query.collision_mask=farm.player.collision_mask
+	movement_query.collision_mask=21 if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS else farm.player.collision_mask
 	return not farm.get_world_2d().direct_space_state.intersect_shape(movement_query,1).is_empty()
 
 func nearest_cell(grid: AStarGrid2D, cell: Vector2i) -> Vector2i:
@@ -156,8 +163,9 @@ func nearest_cell(grid: AStarGrid2D, cell: Vector2i) -> Vector2i:
 		if distance < float(radius*radius): return nearest
 	return nearest
 func direction(manual: Vector2) -> Vector2:
+	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:farm.player.collision_mask=21
 	if manual.length() > 0.1: path.clear();crossing_target=null; return manual
-	while not path.is_empty() and farm.player.position.distance_to(path[0]) < 0.5: path.pop_front()
+	while not path.is_empty() and farm.player.position.distance_to(path[0]) < 5.0: path.pop_front()
 	return (path[0]-farm.player.position).normalized() if not path.is_empty() else Vector2.ZERO
 func nearest_pet():
 	for pet in farm.town.pets:
@@ -180,6 +188,8 @@ func _draw() -> void:
 
 func clear_position(world: Vector2) -> bool:
 	var area=area_node()
+	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
+		return preload("res://OutdoorContinuity.gd").walkable(farm,world) and not blocked(world)
 	return area.is_walkable(world-area_origin()) and not blocked(world)
 func recover_player() -> bool:
 	if clear_position(farm.player.position): return false

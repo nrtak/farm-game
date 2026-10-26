@@ -16,7 +16,7 @@ static func state(farm) -> Dictionary:
 	return data
 static func capacity(farm) -> int: return 4+int(state(farm).level)*2
 static func animal_point(index: int) -> Vector2:
-	return Vector2(270 if index%2 == 0 else 830,300+int(index/2)*110)
+	return Vector2(235 if index%2 == 0 else 865,245+int(index/2)*155)
 static func open_care(farm) -> void:
 	var data := state(farm)
 	var point: Vector2 = farm.player.position-farm.SHOP_ORIGIN

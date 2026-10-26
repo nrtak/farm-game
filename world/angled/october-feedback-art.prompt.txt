@@ -1,0 +1,4 @@
+Generated with imagegen, October 20 2026.
+Farmhouse: existing blue-roof landmark style, exactly one front door and aligned stone steps; transparent sprite.
+Service furniture: rectangular police reception desk, lockers, waiting bench, fire equipment rack, filing cabinet, notice board; transparent six-prop sheet.
+Seasonal crops: four columns by five rows, 19 named crops in CropCatalog order, final cell seedling; upright hand-painted sprites.

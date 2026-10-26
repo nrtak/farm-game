@@ -15,6 +15,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var local: Vector2 = event.position - global_position
+		if event.canceled and event.index==finger:
+			reset_stick();return
 		if event.pressed and finger == -1 and local.distance_to(size / 2) < stick_radius + 14:
 			finger = event.index
 			update_knob(local)
@@ -30,13 +32,13 @@ func _input(event: InputEvent) -> void:
 
 func update_knob(point: Vector2) -> void:
 	knob = (point - size / 2).limit_length(stick_radius - 12)
-	direction = knob / (stick_radius - 12) * sensitivity
+	direction = (knob / (stick_radius - 12) * sensitivity).limit_length()
 	if direction.length() < 0.15:
 		direction = Vector2.ZERO
 	queue_redraw()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_VISIBILITY_CHANGED]:
 		reset_stick()
 
 func reset_stick() -> void:

@@ -9,7 +9,7 @@ static func forecast(value: int) -> String:
 static func work_multiplier(farm) -> float:
 	return 1.5 if forecast(farm.day) == "Rain" and not farm.inside_house and farm.location != "shop" else 1.0
 static func heatwave_growth(plot: Dictionary, day: int) -> bool:
-	if forecast(day-1) != "Heatwave" or plot.stage == 0: return false
+	if forecast(day-1) != "Heatwave" or plot.stage in [0,2,3]: return false
 	plot.growth = maxf(0,float(plot.growth)-1)
 	plot.stage = 1
 	return true

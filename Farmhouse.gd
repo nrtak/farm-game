@@ -21,6 +21,7 @@ func _ready() -> void:
 	sprite.scale = Vector2(280, 159) * 1.953125 / Vector2(bounds.size)
 
 func _draw() -> void:
+	if get_parent().get_parent().has_meta("angled_world"):return
 	if get_parent().get_parent().interior_progress.get("second_story",false):
 		draw_rect(Rect2(700,505,80,24),Color("e5d6ae"))
 		draw_string(ThemeDB.fallback_font,Vector2(711,524),"2F",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("604a34"))

@@ -8,7 +8,7 @@ func run():
 	f.interior_progress.story={"intro":true}; f.day=1; f.clock_minutes=800
 	for building in f.town.BUILDINGS:
 		f.travel_to("town",building.door*f.town.ART_SCALE,false)
-		f.door_retry=0; f.check_walk_exits()
+		f.polish.path.assign([f.player.position]);f.door_retry=0; f.check_walk_exits()
 		assert(f.location=="shop" and f.shop_name==building.name,"Automatic town building entry: "+building.name)
 		f.player.position=f.SHOP_ORIGIN+Vector2(550,760)
 		f.check_walk_exits()
@@ -19,9 +19,10 @@ func run():
 		f.clock_minutes=f.shop_opening_hours()[room].x+10
 		var area: String=f.REGIONAL_ROOMS[room][0]
 		f.travel_to(area,f.REGIONAL_ROOMS[room][1],false)
-		f.door_retry=0; f.check_walk_exits()
+		f.polish.path.assign([f.player.position]);f.door_retry=0; f.check_walk_exits()
 		assert(f.location=="shop" and f.shop_name==room,"Automatic region door: "+room)
 	f.travel_to("farm",f.farmhouse.DOOR_POSITION,false)
+	f.door_retry=0;f.polish.path.assign([f.farmhouse.DOOR_POSITION])
 	f.check_walk_exits(); assert(f.inside_house)
 	f.check_walk_exits(); assert(f.inside_house,"Arrival remains indoors")
 	f.player.position=f.ROOM_ORIGIN+f.interior.EXIT

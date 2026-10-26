@@ -15,6 +15,10 @@ static func rects(kind: String, key: String) -> Array:
 	return result
 static func scenery(kind: String) -> Array:
 	var result: Array = rects(kind,"scenery")
+	if kind=="mountain":
+		result=result.filter(func(rect): return not (rect.position.x>1490 and rect.size.x>90))
+	elif kind=="tea":
+		result=result.filter(func(rect): return not (rect.position.x<20 and rect.size.y>150))
 	# Door glass and dark entrance steps can resemble water or tree canopy.
 	# Keep narrow approach corridors clear while retaining adjacent scenery.
 	var approaches: Array = []

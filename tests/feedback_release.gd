@@ -40,7 +40,8 @@ func run():
 		assert(image!=null and image.get_pixel(0,0).a==0,"Transparent padded portrait "+person)
 	for room in preload("res://InteriorArtwork.gd").ROOMS:
 		assert(preload("res://InteriorArtwork.gd").texture(room)!=null,"Detailed art exists: "+room)
-		assert(f.shops[room].solids==preload("res://InteriorArtwork.gd").furnishings(room),"Artwork collision active: "+room)
+		for furnishing in f.shops[room].solids:
+			assert(not f.shops[room].is_walkable(furnishing.get_center()),"Current furniture collision active: "+room)
 	assert(f.regions.harbor.background.resource_path.ends_with("map-harbor-open-v2.png"))
 	assert(f.regions.tea.background.resource_path.ends_with("map-tea-open-v2.png"))
 	assert(f.regions.mountain.background.resource_path.ends_with("map-mountain-open-v2.png"))

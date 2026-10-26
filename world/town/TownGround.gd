@@ -4,7 +4,9 @@ var data:Dictionary
 var grass:Texture2D
 var paving:Array=[]
 func _ready():
- data=G.layout();grass=load("res://world/town/grass.png");texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED;z_index=-1000;queue_redraw()
+ var fade=ShaderMaterial.new();fade.shader=preload("res://SeasonScenery.gdshader");material=fade
+ z_as_relative=false;z_index=-850
+ data=G.layout();grass=load("res://world/town/grass.png");texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED;queue_redraw()
  data.aprons.append_array([[1750,480,150,180],[850,350,100,330]])
  for a in data.roads+data.aprons+[data.plaza]:
   var shape=G.polygon(G.rect(a))
@@ -19,13 +21,6 @@ func quad(r:Rect2,c:Color):draw_colored_polygon(G.polygon(r),c)
 func _draw():
  if data==null or data.is_empty():return
  var rng=RandomNumberGenerator.new();rng.seed=817
- quad(G.WORLD,Color("8eae62"))
- var vertices=G.polygon(G.WORLD)
- var uv=PackedVector2Array()
- var basis=preload("res://world/angled/WorldPerspective.gd").BASIS
- for vertex in vertices:uv.append((basis.affine_inverse()*(vertex-G.ORIGIN)+get_parent().get_parent().position)/grass.get_size())
- draw_polygon(vertices,PackedColorArray([Color(.95,.98,.90,.26)]),uv,grass)
- preload("res://world/angled/TerrainFinish.gd").shade(self,vertices)
  for i in range(450):
   var point=Vector2(rng.randf_range(230,1850),rng.randf_range(290,1540))
   if G.on_road(point,data):continue
@@ -45,16 +40,19 @@ func _draw():
     var flower=G.project(Vector2(x+8+n*13,row-49))
     draw_circle(flower,3.5,Color("4f713c"))
     draw_circle(flower+Vector2(0,-2),1.8,Color("efd0a0") if n%2==0 else Color("dca0b4"))
- for shape in paving:
-  draw_colored_polygon(shape,Color("b8a47e"))
-  var edge=shape.duplicate();edge.append(shape[0]);draw_polyline(edge,Color("baad8a"),5,true)
  for y in range(280,1590,14):
   for x in range(165,2170,22):
    var p=Vector2(x+(11 if y%28==0 else 0),y)
+   var edge=minf(minf(p.x-165,1900-p.x),minf(p.y-275,1585-p.y))
+   var wear=sin(p.x*12.9898+p.y*78.233)*43758.5453;wear-=floor(wear)
+   var exit_lane=(absf(p.x-1300)<75 and (p.y<385 or p.y>1475)) or (absf(p.x-360)<75 and p.y<385) or (p.x<275 and absf(p.y-910)<75)
+   if exit_lane and edge<110 and wear>clampf((edge+12)/122.0,0,1):continue
    if G.on_road(p+Vector2(11,7),data):
     var colors=[Color("e9d8b5"),Color("decaa4"),Color("d3c5a6"),Color("efe0c1")]
     var tone=colors[rng.randi_range(0,3)]
     var tile=Rect2(p,Vector2(20,12))
     for a in data.roads+data.aprons+[data.plaza]:
      var clipped=tile.intersection(G.rect(a))
-     if clipped.has_area():quad(clipped,tone)
+     if clipped.has_area():
+      quad(clipped.grow(1.1),Color("b6a17a"))
+      quad(clipped,tone)

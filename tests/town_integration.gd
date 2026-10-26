@@ -11,7 +11,7 @@ func run():
   f.polish.plan(f.TOWN_ORIGIN+b.door)
   assert(not f.polish.path.is_empty(),"Route to "+b.name)
   assert(f.polish.path[-1].distance_to(f.TOWN_ORIGIN+b.door)<28,"Reach doorway: "+b.name)
-  f.polish.path.clear();f.player.position=f.TOWN_ORIGIN+b.door;f.door_retry=0
+  f.polish.path.assign([f.TOWN_ORIGIN+b.door]);f.player.position=f.TOWN_ORIGIN+b.door;f.door_retry=0
   f.check_walk_exits();assert(f.location=="shop" and f.shop_name==b.name,"Enter "+b.name)
   f.player.position=f.SHOP_ORIGIN+Vector2(550,760);f.check_walk_exits()
   assert(f.location=="town" and f.town.is_walkable(f.player.position-f.TOWN_ORIGIN),"Return "+b.name)

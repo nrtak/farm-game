@@ -29,6 +29,10 @@ func _draw():
   center/=polygon.size()
   var title={"farm":"Farm","town":"Village","mountain":"Highlands","tea":"Tea Country","historic":"Shrine & Falls","harbor":"Harbor"}[area]
   if expanded:draw_string(ThemeDB.fallback_font,center+Vector2(-32,0),title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("fff2cd"))
+  if area=="farm":
+   var river=PackedVector2Array()
+   for vertex in farm.world_outline(farm.SOLID_OUTLINES[8]):river.append(point(vertex))
+   draw_colored_polygon(river,Color("7abcca"))
   if area in farm.regions:
    for water in farm.regions[area].water_polygons:
     var outline=PackedVector2Array()

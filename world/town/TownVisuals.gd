@@ -30,7 +30,15 @@ func _ready():
  place_decoration("garden",Rect2(690,0,564,625),Vector2(282,578),Vector2(680,650),90)
  place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(360,300),190)
  for e in G.EXITS:
-  if e[0]!="Farm":place_sign(e[0],e[1]+Vector2(38,0))
+  if e[0]!="Farm":
+   var point=e[1]+Vector2(95,55)
+   var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=e[0];sign.points_left=true;sign.position=G.project(point);sign.z_index=int(sign.position.y/10);add_child(sign)
+ # Cluster planting in unused lawn while preserving the streets and door approaches.
+ for p in preload("res://world/town/VillageGardens.gd").sites(G.layout()):
+  if G.on_road(p,G.layout()):continue
+  place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
+  for offset in [Vector2(-42,28),Vector2(38,35)]:
+   var flower=Sprite2D.new();flower.texture=preload("res://world/angled/CoastalGardenArt.gd").texture(2);flower.centered=false;flower.scale=Vector2.ONE*(38.0/365.0);flower.position=G.project(p+offset)-Vector2(19,38);flower.z_index=int(G.project(p+offset).y/10);add_child(flower)
  place_sign("Festival Square",Vector2(850,625))
  place_sign("Events",Vector2(930,710))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
@@ -44,12 +52,9 @@ func follow_player(point:Vector2):
  for sprite in building_sprites:
   var bounds=Rect2(sprite.position,sprite.texture.get_size()*sprite.scale)
   var obscures_actor=bounds.intersects(Rect2(point-Vector2(18,65),Vector2(36,65))) and sprite.z_index>int(point.y/10)
-  # A nearby conversation partner deserves the same roof fade as the farmer.
-  for npc in get_parent().npcs:
-   var foot=basis*npc.position+G.ORIGIN
-   if not npc.visible or foot.distance_to(point)>150:continue
-   if sprite.z_index>int(foot.y/10) and bounds.intersects(Rect2(foot-Vector2(18,65),Vector2(36,65))):obscures_actor=true
-  sprite.modulate.a=.3 if obscures_actor else 1.0
+  var near_entrance=point.distance_to(sprite.get_meta("entrance",Vector2(-99999,-99999)))<90
+  sprite.modulate.a=.58 if obscures_actor and not near_entrance else 1.0
+
 func atlas(name:String,region:Rect2)->Texture2D:
  if not art_cache.has(name):art_cache[name]=load("res://world/town/"+name+"-atlas.png")
  var a=AtlasTexture.new();a.atlas=art_cache[name];a.region=region;return a
@@ -61,7 +66,7 @@ func place_building(b:Array):
   var sprite=Sprite2D.new();sprite.texture=a;sprite.centered=false
   sprite.scale=Vector2.ONE*(260.0/cell.x)
   var foot=G.project(G.door(b));sprite.position=foot-Vector2(130,230)
-  sprite.z_index=int(foot.y/10)-1;town_layer.add_child(sprite);building_sprites.append(sprite)
+  sprite.z_index=int(foot.y/10)-1;sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
   return
  if b[5] in ["N","E"] and b[0] not in ["Police","Carpenter"]:
   var names=["Inn","Restaurant","Store","Cafe","Ranch","Vet","Police","Carpenter"]
@@ -74,7 +79,7 @@ func place_building(b:Array):
   var center=G.project(Vector2(b[1]+b[3]/2.0,b[2]+b[4]/2.0))
   sprite.position=center-Vector2(width/2,width*.72)
   sprite.z_index=int(center.y/10)
-  town_layer.add_child(sprite);building_sprites.append(sprite)
+  sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
   var plaque=Label.new();plaque.text=b[0];plaque.position=Vector2(cell.x*.22,cell.y*.60)
   plaque.add_theme_font_size_override("font_size",25)
   plaque.add_theme_color_override("font_color",Color("493523"))
@@ -91,7 +96,7 @@ func place_building(b:Array):
  if a[3]:sprite.flip_h=true;anchor.x=a[1].size.x-anchor.x
  sprite.scale=Vector2.ONE*scale_factor;sprite.position=G.project(G.door(b))-anchor*scale_factor
  sprite.z_index=int(G.project(G.door(b)).y/10)-1
- town_layer.add_child(sprite);building_sprites.append(sprite)
+ sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
 func place_decoration(sheet:String,region:Rect2,anchor:Vector2,point:Vector2,width:float):
  var sprite=Sprite2D.new();sprite.texture=atlas(sheet,region);sprite.centered=false;sprite.scale=Vector2.ONE*(width/region.size.x)
  sprite.position=G.project(point)-anchor*sprite.scale;sprite.z_index=int(G.project(point).y/10);town_layer.add_child(sprite)

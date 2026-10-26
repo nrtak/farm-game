@@ -30,5 +30,5 @@ static func morning(f):
    if plot.stage!=3 or int(f.stored_items.get(plot.crop,0))>=f.storage_limit():continue
    f.stored_items[plot.crop]=int(f.stored_items.get(plot.crop,0))+1
    s.harvest_route.append([plot.position.x,plot.position.y])
-   plot.stage=0;plot.growth=0;f.harvests+=1;harvested+=1
+   plot.stage=1 if f.CROPS[plot.crop].regrow>0 else 0;plot.growth=f.CROPS[plot.crop].days-f.CROPS[plot.crop].regrow if f.CROPS[plot.crop].regrow>0 else 0;f.harvests+=1;harvested+=1
  s.report="Farm equipment: %d animals fed; %d crops placed in storage." % [fed,harvested]

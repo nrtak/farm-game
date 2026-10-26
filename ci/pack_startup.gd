@@ -27,6 +27,9 @@ func run() -> void:
 		assert(game.sound.loop_stream("res://assets/audio/music-"+theme+".wav")!=null,"Music exported: "+theme)
 	assert(load("res://world/town/perimeter-shops-atlas.png")!=null,"Town frontage artwork exported")
 	assert(load("res://assets/inventory-painted-atlas.png")!=null,"Painted inventory artwork exported")
+	for art in ["farmhouse-single-door","furniture-east-v1","seasonal-crops","service-furniture"]:
+		assert(load("res://world/angled/"+art+".png")!=null,"Build 302 artwork exported: "+art)
+	assert(game.CROPS.size()==19,"Seasonal crop catalog exported")
 	game.interior_progress.story={"intro":true}
 	game.enter_shop("Tea Processing Shed",true)
 	game.tea_leaves=1
