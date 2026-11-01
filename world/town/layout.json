@@ -22,27 +22,27 @@
     ],
     [
       "Hospital",
-      1900,
+      1750,
       500,
-      500,
+      170,
       110,
-      "W"
+      "S"
     ],
     [
       "Police",
-      1900,
+      1750,
       780,
-      500,
+      170,
       110,
-      "W"
+      "S"
     ],
     [
       "Fire",
-      1900,
+      1750,
       1060,
-      500,
+      170,
       110,
-      "W"
+      "S"
     ],
     [
       "Carpenter",
@@ -54,11 +54,11 @@
     ],
     [
       "Blacksmith",
-      1900,
+      1750,
       1340,
-      500,
+      170,
       110,
-      "W"
+      "S"
     ],
     [
       "Ranch",
@@ -110,8 +110,8 @@
     ],
     [
       "School",
-      1400,
-      280,
+      700,
+      500,
       220,
       110,
       "S"
@@ -157,7 +157,7 @@
     [
       1590,
       640,
-      310,
+      140,
       940
     ],
     [
@@ -188,21 +188,21 @@
     ],
     [
       1750,
-      500,
-      150,
-      110
+      610,
+      170,
+      70
     ],
     [
       1750,
-      780,
-      150,
-      110
+      890,
+      170,
+      70
     ],
     [
       1750,
-      1060,
-      150,
-      110
+      1170,
+      170,
+      70
     ],
     [
       700,
@@ -212,9 +212,9 @@
     ],
     [
       1750,
-      1340,
-      150,
-      110
+      1450,
+      170,
+      70
     ],
     [
       700,
@@ -253,10 +253,22 @@
       70
     ],
     [
-      1390,
-      390,
-      250,
-      90
+      700,
+      610,
+      220,
+      70
+    ],
+    [
+      310,
+      275,
+      100,
+      195
+    ],
+    [
+      850,
+      350,
+      100,
+      330
     ]
   ],
   "plaza": [
@@ -367,7 +379,8 @@
     "Civic": [
       "Town Hall",
       "Library",
-      "Hospital"
+      "Hospital",
+      "School"
     ],
     "Safety": [
       "Police",
@@ -390,5 +403,5 @@
       "Vet"
     ]
   },
-  "note": "Eastern hospital, police, fire and forge form the outer town frontage. Their plots extend beyond the playable east boundary, with one continuous street on the west and no rear lane."
+  "note": "Four aligned frontage columns and three main building rows, with the school on the civic row and a southern crafts row. All fourteen entrances face a cross street; wide avenues connect the farm, harbor and northern paths."
 }

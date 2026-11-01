@@ -1,6 +1,7 @@
 extends Node2D
 var farm
 var surfaces:Array=[]
+var waters:Array=[]
 const FINISH=preload("res://world/angled/TerrainFinish.gd")
 const ROADS=preload("res://WideRoads.gd")
 const LAYOUT=preload("res://ApprovedMapLayout.gd")
@@ -42,7 +43,18 @@ func build():
  lane(t+g.project(Vector2(360,420)),farm.REGION_ORIGINS.historic+Vector2(1440,1080),180)
  lane(t+g.project(Vector2(1300,1460)),Vector2(1485,440),180)
  lane(farm.REGION_ORIGINS.mountain+Vector2(1450,900),farm.REGION_ORIGINS.tea+Vector2(180,675),180)
+ # Banks cover the decorative path shoulders wherever a lane skirts a pond.
+ for area in ["mountain","tea","historic"]:
+  var region=farm.regions[area]
+  var polygons=[region.pond_outline] if area=="tea" else region.water_polygons
+  for polygon in polygons:
+   var world=polygon.duplicate()
+   for i in range(world.size()):world[i]+=farm.REGION_ORIGINS[area]
+   waters.append(world)
+ var river=farm.world_outline(farm.SOLID_OUTLINES[8])
+ river[river.size()-2].y=7000;river[river.size()-1].y=7000;waters.append(river)
  for i in range(surfaces.size()):surfaces[i]=FINISH.rounded(surfaces[i])
  queue_redraw()
 func _draw():
  for surface in surfaces:FINISH.dirt(self,surface)
+ for water in waters:FINISH.shore_water(self,water)

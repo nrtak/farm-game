@@ -29,6 +29,7 @@ func setup(f):
 	f.set_meta("angled_world",true)
 	var backdrop=preload("res://world/angled/WorldBackdrop.gd").new();backdrop.farm=f;f.add_child(backdrop)
 	var connections=preload("res://world/angled/ConnectionGround.gd").new();connections.farm=f;f.add_child(connections)
+	var cove=preload("res://world/angled/TidepoolCove.gd").new();cove.farm=f;f.add_child(cove)
 	f.outdoor_world.get_node("Environment").hide()
 	f.farmhouse.get_node("Artwork").hide()
 	add_layer(f,"farm",Vector2.ZERO)

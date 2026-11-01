@@ -1,0 +1,10 @@
+Version 0.4.0 (303)
+
+Town buildings now line up in rows and columns, with consistent street-facing entrances.
+Gradual, irregular transitions connect grass, dirt, paving, beach, boardwalks, rivers and lakes.
+A dedicated Tidepool Cove west of the harbor replaces the pool on the main beach.
+Nearby direction signs share one post; the Highlands/Tea sign sits beside the bench, clear of the path.
+
+Fixes include ocean-boundary leaks, tidepool water collision, accurate indoor map markers, nearby recovery from older saves, and consistent seasonal cove artwork.
+
+Please test existing saves, walking and tapping around coastlines, all building entrances, travel between the former areas, and the complete Tidepool Cove perimeter. Check touch controls, performance and appearance on iPhone.

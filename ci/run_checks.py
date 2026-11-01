@@ -15,6 +15,8 @@ try:
     checks.append("wall_furniture")
     checks.append("door_intent")
     checks.append("door_motion")
+    checks.append("tidepool_cove")
+    checks.append("world_consistency_audit")
     only = os.environ.get("FARM_CHECK_ONLY", "")
     if only: checks = only.split(",")
     start = os.environ.get("FARM_CHECK_START", "")

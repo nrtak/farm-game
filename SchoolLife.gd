@@ -1,6 +1,6 @@
 extends Node
 const NAMES=["Nao","Sota","Rin","Jun"]
-const DIALOGUE={"Nao":["I'm Nao, the village teacher. Our school is beside the library.","Lessons run from nine until two on weekdays. Afterwards, we spend time in the playground."],"Sota":["I'm Sota! We're growing a bean in a jar at school.","Keiko says I can help sort the seed packets when I get home."],"Rin":["I'm Rin. I drew a map of our village!", "I live at the inn. After lessons, I like the swings best."],"Jun":["I'm Jun! Sachiko showed me how to spot the tiniest tea leaves.","I'm learning to count the boats at the harbor. There are so many colors!"]}
+const DIALOGUE={"Nao":["I'm Nao, the village teacher. Our school is on the civic street.","Lessons run from nine until two on weekdays. Afterwards, we spend time in the playground."],"Sota":["I'm Sota! We're growing a bean in a jar at school.","Keiko says I can help sort the seed packets when I get home."],"Rin":["I'm Rin. I drew a map of our village!", "I live at the inn. After lessons, I like the swings best."],"Jun":["I'm Jun! Sachiko showed me how to spot the tiniest tea leaves.","I'm learning to count the boats at the harbor. There are so many colors!"]}
 var farm
 var people=[]
 var stamp=""

@@ -86,13 +86,20 @@ static func node_for(f,area:String):
 static func footprint(f,area:String)->PackedVector2Array:
  var origin=origin_for(f,area)
  var poly=f.town.G.polygon(f.town.G.WORLD) if area=="town" else PackedVector2Array([Vector2.ZERO,Vector2(3000 if area=="farm" else 1600,0),Vector2(3000,2000) if area=="farm" else Vector2(1600,1200),Vector2(0,2000 if area=="farm" else 1200)])
+ if area=="harbor":
+  var joined=Geometry2D.merge_polygons(poly,preload("res://world/angled/TidepoolCove.gd").land())
+  if joined.size()==1:poly=joined[0]
  if area=="historic":poly=node_for(f,area).walk_outline.duplicate()
  for i in range(poly.size()):poly[i]+=origin
  return poly
 static func area_at(f,world:Vector2)->String:
  var nearby=[]
  var inside=false
- for area in [f.location]+AREAS:
+ # Count distinct neighbouring maps. Duplicating the current map turns its
+ # outer ocean edge into a false two-map passage.
+ var areas=AREAS.duplicate()
+ if f.location in areas:areas.erase(f.location);areas.push_front(f.location)
+ for area in areas:
   if area not in AREAS:continue
   var poly=footprint(f,area);var node=node_for(f,area);var local=world-origin_for(f,area)
   if Geometry2D.is_point_in_polygon(world,poly):

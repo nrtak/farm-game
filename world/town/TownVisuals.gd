@@ -39,8 +39,7 @@ func _ready():
   place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
   for offset in [Vector2(-42,28),Vector2(38,35)]:
    var flower=Sprite2D.new();flower.texture=preload("res://world/angled/CoastalGardenArt.gd").texture(2);flower.centered=false;flower.scale=Vector2.ONE*(38.0/365.0);flower.position=G.project(p+offset)-Vector2(19,38);flower.z_index=int(G.project(p+offset).y/10);add_child(flower)
- place_sign("Festival Square",Vector2(850,625))
- place_sign("Events",Vector2(930,710))
+ place_sign("Festival Square\nEvents",Vector2(850,625))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
  var playground=Sprite2D.new();playground.texture=load("res://world/angled/playground-open-v2.png");playground.centered=false;playground.scale=Vector2.ONE*(195.0/playground.texture.get_width())

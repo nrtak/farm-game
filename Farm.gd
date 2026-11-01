@@ -1345,14 +1345,14 @@ func load_game() -> void:
 		if saved_area=="town" and int(parsed.get("version",1))<23: point=town.arrival("farm")
 		elif saved_area=="town" and int(parsed.get("version",1))<25: point=town.G.B.affine_inverse()*(Vector2(float(parsed.get("x",6000)),float(parsed.get("y",0)))-Vector2(6000,0)-town.G.ORIGIN)
 		var valid: bool = town.is_walkable(point) if saved_area == "town" else Rect2(Vector2(30, 90), Vector2(940, 820)).has_point(point)
-		travel_to(saved_area, point if valid else (town.arrival("farm") if saved_area == "town" else Vector2(500, 500)), false)
+		travel_to(saved_area, point if valid else (town.safe_point(point) if saved_area == "town" else Vector2(500, 500)), false)
 	elif regions.has(saved_area):
 		var point := Vector2(float(parsed.get("x", 0)), float(parsed.get("y", 0))) - Vector2(REGION_ORIGINS[saved_area])
 		if int(parsed.get("version",1))<25:
 			var old_origins={"tea":Vector2(19600,-5775),"mountain":Vector2(18000,-6000),"harbor":Vector2(15000,0),"historic":Vector2(21000,0),"waterfall":Vector2(24000,0)}
 			if int(parsed.get("version",1))<24:old_origins.tea=Vector2(12000,0);old_origins.mountain=Vector2(18000,0)
 			point=Vector2(float(parsed.get("x",0)),float(parsed.get("y",0)))-old_origins[saved_area]
-		travel_to(saved_area, point if regions[saved_area].is_walkable(point) else Vector2(800, 950), false)
+		travel_to(saved_area, regions[saved_area].safe_point(point), false)
 	if saved_area == "shop" and shops.has(str(parsed.get("shop_name", ""))):
 		enter_shop(str(parsed.shop_name), true)
 	say("Welcome back. Your farm has been restored.")

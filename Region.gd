@@ -115,6 +115,7 @@ func nearest_npc(point: Vector2) -> Node2D:
 	return result
 
 func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
+	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,preload("res://world/angled/TidepoolCove.gd").land()):return preload("res://world/angled/TidepoolCove.gd").walkable(point)
 	if preload("res://OutdoorContinuity.gd").corridor(kind,point) and not joined_edge:return true
 	for offset in [Vector2.ZERO,Vector2(12,0),Vector2(-12,0),Vector2(0,12),Vector2(0,-12)]:
 		var foot: Vector2=point+offset

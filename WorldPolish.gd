@@ -67,8 +67,8 @@ func plan(world: Vector2, local_only:bool=false) -> void:
 		if segment_clear(farm.player.position,world):
 			path.append(world);marker=world;marker_time=1.0;queue_redraw();return
 	var area = area_node()
-	var origin := Vector2(-1900,-3100) if outdoors else area_origin()
-	var dimensions: Vector2 = Vector2(5900,5150) if outdoors else (farm.WORLD if area == farm else area.SIZE)
+	var origin := Vector2(-3200,-3100) if outdoors else area_origin()
+	var dimensions: Vector2 = Vector2(7200,5150) if outdoors else (farm.WORLD if area == farm else area.SIZE)
 	if outdoors and not local_only:
 		var nearby=Rect2(farm.player.position,Vector2.ZERO).expand(world).grow(320).intersection(Rect2(origin,dimensions))
 		origin=Vector2(floor(nearby.position.x/16)*16,floor(nearby.position.y/16)*16)

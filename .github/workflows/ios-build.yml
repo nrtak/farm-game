@@ -26,7 +26,7 @@ on:
         required: true
       build:
         description: Unique increasing build number
-        default: '302'
+        default: '303'
         required: true
 permissions:
   contents: read

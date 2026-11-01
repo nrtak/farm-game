@@ -1,6 +1,7 @@
 extends Node2D
 const PLACES=[
- ["town",Vector2(1530,440),"School noticeboard","Read","This week: growing beans, drawing the village, and an afternoon nature walk. Lessons end at two."],
+ ["harbor",Vector2(-610,230),"Tidepool Cove","Watch the pools","Clear water fills the rock shelves. Look for sea stars, shells and anemones. Leave the pools as you found them."],
+ ["town",Vector2(950,625),"School noticeboard","Read","This week: growing beans, drawing the village, and an afternoon nature walk. Lessons end at two."],
  ["town",Vector2(1120,1240),"Restaurant menu","Read","Today's kitchen uses local vegetables. Ask inside for a warm seasonal meal."],
  ["harbor",Vector2(1310,445),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
  ["harbor",Vector2(800,260),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],

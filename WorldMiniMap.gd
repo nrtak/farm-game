@@ -10,7 +10,7 @@ func _gui_input(event):
   farm.open_map();accept_event()
 func _process(_delta):queue_redraw()
 func point(world:Vector2)->Vector2:
- return Vector2(10,10)+(world-Vector2(-2100,-3250))/Vector2(6200,5350)*(size-Vector2(20,20))
+ return Vector2(10,10)+(world-Vector2(-3300,-3250))/Vector2(7400,5350)*(size-Vector2(20,20))
 func _draw():
  if farm==null:return
  var style=StyleBoxFlat.new();style.bg_color=Color(.10,.20,.18,.65);style.border_color=Color(.88,.81,.61,.65);style.set_border_width_all(1);style.set_corner_radius_all(9)
@@ -20,6 +20,8 @@ func _draw():
   var polygon=PackedVector2Array()
   if area=="town":
    for corner in [Vector2(165,275),Vector2(1900,275),Vector2(1900,1585),Vector2(165,1585)]:polygon.append(point(origin+farm.town.G.project(corner)))
+  elif area=="harbor":
+   for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
   else:
    var dimensions=Vector2(3000,2000) if area=="farm" else Vector2(1600,1200)
    for corner in [Vector2.ZERO,Vector2(dimensions.x,0),dimensions,Vector2(0,dimensions.y)]:polygon.append(point(origin+corner))
@@ -38,14 +40,23 @@ func _draw():
     var outline=PackedVector2Array()
     for vertex in water:outline.append(point(origin+vertex))
     draw_colored_polygon(outline,Color("7abcca"))
+  if area=="harbor":
+   var cove=preload("res://world/angled/TidepoolCove.gd")
+   draw_circle(point(origin+cove.CENTER),3 if not expanded else 8,Color("65b5b7"))
+   if expanded:draw_string(ThemeDB.fallback_font,point(origin+cove.CENTER)+Vector2(-24,-13),"Tidepool Cove",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff2cd"))
   for route in preload("res://WideRoads.gd").ROUTES.get(area,[]):
    if area!="town":draw_line(point(origin+route[0]),point(origin+route[1]),Color(.95,.88,.65,.6),1 if not expanded else 2,true)
- var location=farm.player.position
- if farm.inside_house:location=Vector2(775,530)
- elif farm.location=="shop":
-  location=farm.TOWN_ORIGIN+farm.town.G.project(Vector2(1200,900))
-  if farm.REGIONAL_ROOMS.has(farm.shop_name):
-   var room=farm.REGIONAL_ROOMS[farm.shop_name];location=farm.REGION_ORIGINS[room[0]]+room[1]
+ var location=world_location()
  var p=point(location)
  draw_circle(p,6 if expanded else 4,Color("fff6dc"));draw_circle(p,3 if expanded else 2,Color("c36548"))
  draw_string(ThemeDB.fallback_font,Vector2(7,16),"N ↑",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff2cd"))
+
+# Interior coordinates are separate from the outdoor world. Use the same live
+# entrance records as movement, so every shop marker stays at its real building.
+func world_location()->Vector2:
+ if farm.inside_house or (farm.location=="shop" and farm.shop_name=="Upper Floor"):return farm.farmhouse.DOOR_POSITION
+ if farm.location=="shop":
+  for door in preload("res://DoorEntry.gd").doors(farm):
+   if door.name==farm.shop_name:return door.point
+  return farm.TOWN_ORIGIN+farm.town.return_point(farm.shop_name)
+ return farm.player.position

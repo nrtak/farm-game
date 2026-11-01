@@ -15,6 +15,8 @@ var built_level := -1
 var crop_nodes:=0
 var road_polygons:Array=[]
 var merged_roads:Array=[]
+var field_shapes:Array=[]
+var field_count:=-1
 func _ready():
 	z_index=-1000
 	landmarks=load("res://world/angled/landmarks.png")
@@ -349,15 +351,7 @@ func flush_roads():
 				if Geometry2D.is_point_in_polygon(p,smooth):draw_line(p,p+Vector2(3,1),Color(.55,.45,.27,.18),1,true)
 func water(poly: PackedVector2Array):
 	if poly.size()<3:return
-	preload("res://world/angled/TerrainFinish.gd").water(self,poly,position)
-	var edge=poly.duplicate();edge.append(poly[0])
-	draw_polyline(edge,Color(.39,.53,.38,.45),17,true)
-	draw_polyline(edge,Color("adc7ad"),8,true)
-	draw_polyline(edge,Color(.85,.94,.83,.55),3,true)
-	for y in range(30,1200,57):
-		for x in range(20,1600,90):
-			var p=Vector2(x+sin(y)*20,y)
-			if Geometry2D.is_point_in_polygon(p,poly):draw_line(p,p+Vector2(27,0),Color(0.8,.95,.94,.28),2,true)
+	preload("res://world/angled/TerrainFinish.gd").shore_water(self,poly,position)
 func draw_sign(p:Vector2,text:String):
 	draw_set_transform_matrix(B.affine_inverse()*Transform2D(0,B*p))
 	var width=ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+16
@@ -383,13 +377,15 @@ func _draw():
 	if kind not in ["farm","mountain","tea","historic","harbor"]:
 		draw_rect(ground_rect,grass)
 		draw_texture_rect(grass_texture,ground_rect,true,Color(.95,.98,.90,.26))
+		preload("res://world/angled/TerrainFinish.gd").grass_variation(self,vertices,position)
 	preload("res://world/angled/TerrainFinish.gd").meadow(self,ground_rect,position)
 	for y in range(15,int(size.y),48):
 		for x in range(15,int(size.x),53):
 			var p=Vector2(x+sin(y+x)*14,y+cos(x)*10)
 			draw_line(p,p+Vector2(3,-6),Color(.34,.49,.25,.23),2)
 	if kind=="harbor":
-		preload("res://world/angled/TerrainFinish.gd").water(self,vertices,position)
+		for sea in Geometry2D.clip_polygons(vertices,host.land_outline):
+			preload("res://world/angled/TerrainFinish.gd").water(self,sea,position)
 		var coast:PackedVector2Array=host.land_outline.duplicate()
 		coast.remove_at(coast.size()-1)
 		coast.insert(0,Vector2(80,0))
@@ -401,7 +397,8 @@ func _draw():
 		var b=Vector2(1480,585);var side=(a-b).normalized().orthogonal()*95
 		var joined=Geometry2D.merge_polygons(land,PackedVector2Array([a+side,b+side,b-side,a-side]))
 		if joined.size()==1:land=preload("res://world/angled/TerrainFinish.gd").rounded(joined[0])
-		draw_colored_polygon(land,Color("dfd1a2"))
+		# Dunes blend over meadow; seawater occupies only the actual coast.
+		preload("res://world/angled/TerrainFinish.gd").natural(self,land,position,"sand",host.land_outline)
 		for y in range(30,850,25):
 			var edge=Vector2(1660+sin(y*.012)*38+sin(y*.039)*12,y)
 			if Geometry2D.is_point_in_polygon(edge+Vector2(12,0),land):continue
@@ -409,10 +406,7 @@ func _draw():
 				var p=edge+Vector2(4+blade*5,sin(y+blade)*7)
 				draw_line(p,p+Vector2(-3,-7-blade*2),Color("839f53"),2,true)
 		preload("res://world/angled/TerrainFinish.gd").shade(self,land,position)
-		# Broad wet-sand bands follow the actual coast; the sea-facing edge is darker.
-		for band in [[48.0,Color(.66,.59,.39,.19)],[24.0,Color(.63,.60,.44,.28)],[11.0,Color(.79,.80,.64,.55)]]:
-			draw_polyline(coast,band[1],band[0],true)
-		draw_polyline(coast,Color("d1e9da"),10,true)
+		preload("res://world/angled/TerrainFinish.gd").shoreline(self,coast,position,true)
 	elif kind=="tea":water(host.pond_outline)
 	elif kind=="mountain":
 		for poly in host.water_polygons:water(poly)
@@ -492,9 +486,20 @@ func _draw():
 		var river=farm.world_outline(farm.SOLID_OUTLINES[8])
 		river[river.size()-2].y=7000;river[river.size()-1].y=7000
 		water(river)
-		# Continuous cultivated soil joins adjacent planting cells without grass seams.
+		if field_count!=farm.plots.size():
+			field_count=farm.plots.size();field_shapes.clear()
+			for plot in farm.plots:
+				var r=Rect2(plot.position-Vector2(50,40),Vector2(100,80))
+				var shape=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+				var changed=true
+				while changed:
+					changed=false
+					for i in range(field_shapes.size()):
+						var merged=Geometry2D.merge_polygons(shape,field_shapes[i])
+						if merged.size()==1:shape=merged[0];field_shapes.remove_at(i);changed=true;break
+				field_shapes.append(shape)
+		for shape in field_shapes:preload("res://world/angled/TerrainFinish.gd").natural(self,shape,position,"field")
 		for plot in farm.plots:
-			draw_rect(Rect2(plot.position-Vector2(50,40),Vector2(100,80)),Color("a18053"))
 			for furrow in [-24,-8,8,24]:
 				draw_line(plot.position+Vector2(-48,furrow),plot.position+Vector2(48,furrow),Color(.38,.27,.14,.15),2,true)
 	flush_roads()
@@ -588,28 +593,7 @@ func draw_room():
 		draw_rect(Rect2(host.WALLET-Vector2(10,6),Vector2(20,12)),Color("836047"))
 
 func draw_beach_details():
-	# Tide pools and small crabs sit away from the open boardwalk and pier lane.
-	for pool in [Vector2(1020,735)]:
-		var shape=PackedVector2Array()
-		var scale=Vector2(5.8,1.6)
-		for j in range(24):
-			var angle=j*TAU/24
-			shape.append(pool+Vector2.from_angle(angle)*scale*(28+4*sin(angle*3+pool.x)))
-		draw_colored_polygon(shape,Color("6d9f9f"))
-		var edge=shape.duplicate();edge.append(shape[0]);draw_polyline(edge,Color("b8b39a"),8,true)
-		for j in range(0,24,4):
-			draw_circle(shape[j],5+j%3,Color("9faaa0"))
-			draw_circle(shape[j]+Vector2(-1,-2),3,Color("d4cbb1"))
-		for ripple in range(5):
-			draw_arc(pool+Vector2((ripple-2)*42,5*sin(ripple)),18+ripple*2,PI*.1,PI*.8,16,Color(.82,.94,.88,.5),2,true)
-		for n in range(28):
-			var pebble=pool+Vector2(sin(n*2.4)*125,cos(n*1.7)*24)
-			draw_circle(pebble,2+n%4,Color("668e82"))
-			draw_circle(pebble-Vector2(1,1),1.5,Color("a6c6ac"))
-		draw_circle(pool+Vector2(-7,6),4,Color("72936b"))
-		var crab=pool+Vector2(45+sin(Time.get_ticks_msec()*.001)*5,18)
-		draw_circle(crab,4,Color("c77c60"))
-		for side in [-1,1]:draw_line(crab,crab+Vector2(side*8,-4),Color("b66d4e"),2)
+	# The main beach stays open; the tide pools have their own western cove.
 
 	for i in range(80):
 		var wave=Vector2(180+posmod(i*137,1400),680+posmod(i*83,560))
@@ -636,8 +620,13 @@ func draw_beach_details():
 		if i%71==0:draw_line(p,p+Vector2(18,-5),Color("aa8c62"),4,true)
 	# Wooden boardwalk along the north-side shops.
 	for x in range(470,1420,22):
-		draw_rect(Rect2(x,245,20,125),Color("b89360"))
-		draw_line(Vector2(x,245),Vector2(x,370),Color("d9b981"),1)
+		var wear=.5+.5*sin(float(x)*.17)
+		draw_rect(Rect2(x,245+wear*3,20,124-wear*6),Color("a9895e").lerp(Color("c0a273"),wear))
+		draw_line(Vector2(x+1,247+wear*3),Vector2(x+1,368-wear*3),Color("d9bd8d"),1)
+		for edge in [246+wear*3,366-wear*3]:
+			draw_circle(Vector2(x+6,edge),1.3,Color("74624a"))
+			draw_line(Vector2(x+5,edge),Vector2(x+12,edge+2),Color(.81,.74,.53,.5),2,true)
+	for landing in [Vector2(660,350),Vector2(1080,350)]:preload("res://world/angled/TerrainFinish.gd").timber(self,landing,landing+Vector2(0,52),88,position)
 	# Pier rails, lamps and flags sit outside its open central walking lane.
 	for x in [host.pier_area.position.x+8,host.pier_area.end.x-8]:
 		for y in range(740,1000,72):
@@ -716,9 +705,10 @@ func service_prop(index:int,foot:Vector2,width:float):
 	sprite.z_as_relative=false;sprite.z_index=1000+int((B*foot).y*.1);add_child(sprite);props.append(sprite)
 
 func build_direction_signs():
-	var signs={"tea":[Vector2(210,770),"Highlands"],"historic":[Vector2(1340,1110),"Town"],"mountain":[Vector2(1490,1000),"Tea Farm"]}
+	var signs={"historic":[Vector2(1340,1110),"Town"],"mountain":[Vector2(1480,735),"Tea Farm"]}
 	if not signs.has(kind):return
-	var entry=signs[kind];var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=entry[1];sign.points_left=kind=="tea"
+	var entry=signs[kind];var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=entry[1]
+	if kind=="mountain":sign.directions=[["Highlands",true],["Tea Farm",false]]
 	sign.transform=B.affine_inverse()*Transform2D(0,B*entry[0]);sign.z_as_relative=false;sign.z_index=1000+int((B*(entry[0]+position)).y*.1);add_child(sign)
 
 func east_prop(index:int,foot:Vector2,width:float):
