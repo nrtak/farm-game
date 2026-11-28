@@ -5,7 +5,7 @@ const ROUTES:={
 "tea":[[Vector2(70,675),Vector2(1260,675)],[Vector2(1020,675),Vector2(1020,350)],[Vector2(500,675),Vector2(500,550)],[Vector2(920,675),Vector2(920,550)]],
 "harbor":[[Vector2(500,585),Vector2(1600,585)],[Vector2(460,310),Vector2(1480,310)],[Vector2(660,200),Vector2(660,585)],[Vector2(1080,200),Vector2(1080,585)],[Vector2(1480,310),Vector2(1480,660)],[Vector2(600,585),Vector2(600,700)]],
 "historic":[[Vector2(1440,363),Vector2(1440,1200)],[Vector2(700,700),Vector2(1440,700)],[Vector2(700,700),Vector2(700,540)],[Vector2(1440,700),Vector2(1440,1200)]],
-"farm":[[Vector2(1485,140),Vector2(1485,530)],[Vector2(1485,440),Vector2(2420,440)],[Vector2(850,700),Vector2(850,1430)]]}
+"farm":[[Vector2(1485,140),Vector2(1485,690)],[Vector2(775,690),Vector2(1870,690)],[Vector2(1800,690),Vector2(1800,470)],[Vector2(775,690),Vector2(775,550)],[Vector2(850,700),Vector2(850,1430)]]}
 static func clearances(kind: String) -> Array[Rect2]:
 	var result: Array[Rect2]=[]
 	for route in ROUTES.get(kind,[]):

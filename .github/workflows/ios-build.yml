@@ -1,4 +1,8 @@
 name: iOS build
+run-name: iOS ${{ inputs.version || '0.4.0' }} (${{ inputs.build || github.run_number }})${{ inputs.upload_testflight && ' · TestFlight' || ' · checks' }}
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [ios-preparation]
@@ -26,7 +30,7 @@ on:
         required: true
       build:
         description: Unique increasing build number
-        default: '303'
+        default: '304'
         required: true
 permissions:
   contents: read
@@ -43,6 +47,7 @@ jobs:
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      APP_STORE_APP_ID: '6819801012'
       APP_VERSION: ${{ inputs.version || '0.4.0' }}
       BUILD_NUMBER: ${{ inputs.build || github.run_number }}
       SIGNED_BUILD: ${{ inputs.signed || false }}
@@ -54,6 +59,13 @@ jobs:
           xcodebuild -version
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
           [[ "${sdk%%.*}" -ge 26 ]]
+      - name: Verify App Store Connect app and build number
+        if: inputs.signed && inputs.upload_testflight
+        env:
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 ci/testflight_status.py preflight
       - name: Install Godot and iOS template
         run: bash ci/install_godot.sh
       - name: Import and check game
@@ -97,7 +109,24 @@ jobs:
           export API_PRIVATE_KEYS_DIR="$key_dir"
           ipa=$(find export/ipa -name '*.ipa' -type f)
           [[ -n "$ipa" && "$(printf '%s\n' "$ipa" | wc -l | tr -d ' ')" = 1 ]]
-          xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-package "$ipa" --type ios \
+            --apple-id "$APP_STORE_APP_ID" --bundle-id "$IOS_BUNDLE_ID" \
+            --bundle-version "$BUILD_NUMBER" --bundle-short-version-string "$APP_VERSION" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Verify Apple processing and existing internal testing groups
+        if: inputs.signed && inputs.upload_testflight
+        env:
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 ci/testflight_status.py verify --wait 1200
+      - name: Save TestFlight delivery status
+        if: always() && inputs.signed && inputs.upload_testflight
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-status-${{ inputs.build }}
+          path: export/testflight-status.json
+          if-no-files-found: ignore
       - name: Remove upload key
         if: always() && inputs.signed && inputs.upload_testflight
         run: rm -rf "$RUNNER_TEMP/apple-upload-key"

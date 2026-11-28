@@ -5,13 +5,14 @@ var index:int
 var greenhouse:=false
 func beds()->Array:
 	return preload("res://FarmBuildings.gd").greenhouse(farm) if greenhouse else farm.plots
-const B=preload("res://world/angled/WorldPerspective.gd").BASIS
+var B=preload("res://world/angled/WorldPerspective.gd").BASIS
 var art=preload("res://world/angled/seasonal-crops.png")
 func _process(_delta):
 	visible=(farm.location=="shop" and farm.shop_name=="Greenhouse" if greenhouse else (not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS)) and index<beds().size()
 	if not visible:return
 	var plot=beds()[index]
 	var foot=Vector2(plot.position[0],plot.position[1]) if greenhouse else plot.position
+	B=farm.perspective.presentation_basis() if greenhouse else preload("res://world/angled/WorldPerspective.gd").BASIS
 	transform=B.affine_inverse()*Transform2D(0,B*foot)
 	z_as_relative=false;z_index=1000+int((B*foot).y*.1)
 	queue_redraw()

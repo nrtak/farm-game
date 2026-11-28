@@ -29,7 +29,6 @@ func build():
   var origin=Vector2.ZERO if area=="farm" else farm.REGION_ORIGINS[area]
   var routes=ROADS.ROUTES[area]
   for route in routes:
-   if area=="farm" and route[0].x<1000:continue
    lane(origin+route[0],origin+route[1],180)
   for door:Vector2 in LAYOUT.doors(area).values():
    var best=door;var distance=INF

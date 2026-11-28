@@ -36,7 +36,7 @@ func _draw():
    for vertex in farm.world_outline(farm.SOLID_OUTLINES[8]):river.append(point(vertex))
    draw_colored_polygon(river,Color("7abcca"))
   if area in farm.regions:
-   for water in farm.regions[area].water_polygons:
+   for water in water_shapes(area):
     var outline=PackedVector2Array()
     for vertex in water:outline.append(point(origin+vertex))
     draw_colored_polygon(outline,Color("7abcca"))
@@ -60,3 +60,11 @@ func world_location()->Vector2:
    if door.name==farm.shop_name:return door.point
   return farm.TOWN_ORIGIN+farm.town.return_point(farm.shop_name)
  return farm.player.position
+
+# Ponds and larger water bodies both appear at their actual world positions.
+func water_shapes(area:String)->Array:
+ if not farm.regions.has(area):return []
+ var region=farm.regions[area]
+ var shapes:Array=region.water_polygons.duplicate()
+ if not region.pond_outline.is_empty():shapes.append(region.pond_outline)
+ return shapes

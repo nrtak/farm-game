@@ -1,6 +1,32 @@
 extends RefCounted
 const GREENHOUSE_DOOR := Vector2(650,1580)
+# The purchased building occupies the former southern lane. Approach its south
+# threshold around its east side and rejoin the main lane above the foundation.
+const GREENHOUSE_APPROACH := [GREENHOUSE_DOOR,Vector2(650,1660),Vector2(1000,1660),Vector2(1000,1250),Vector2(850,1250)]
 const STAIRS := Vector2(610,600)
+const CISTERN_BODY := Rect2(150,210,95,45)
+const CISTERN := Vector2(197.5,232.5)
+const CISTERN_APPROACH := Vector2(280,232.5)
+static func distance_to_furniture(point:Vector2,body:Rect2)->float:
+	var closest=Vector2(clampf(point.x,body.position.x,body.end.x),clampf(point.y,body.position.y,body.end.y))
+	return point.distance_to(closest)
+static func onsen_slot(room)->Rect2:
+	for slot:Rect2 in room.solids:
+		if slot.intersects(Rect2(760,400,220,260)):return slot
+	return Rect2()
+static func near_onsen_bath(farm)->bool:
+	if farm.location!="shop" or farm.shop_name!="Onsen Resort":return false
+	var point:Vector2=farm.player.position-farm.SHOP_ORIGIN
+	var body=onsen_slot(farm.shops["Onsen Resort"])
+	# The old approach stays usable for existing saves and scripted visits.
+	return point.distance_to(Vector2(690,500))<90 or (body.has_area() and distance_to_furniture(point,body)<85)
+static func near_cistern(farm)->bool:
+	return farm.location=="shop" and farm.shop_name=="Greenhouse" and (farm.player.position-farm.SHOP_ORIGIN).distance_to(CISTERN)<100
+static func open_cistern(farm):
+	var column= farm.make_modal("Greenhouse water cistern")
+	farm.dialogue_text.text="Watering can: %d / 24. Refill here before tending the growing beds." % int(farm.resources.state().water)
+	column.add_child(farm.make_button("Refill watering can",refill.bind(farm)))
+	column.add_child(farm.make_button("Close",farm.close_dialogue))
 static func greenhouse(farm) -> Array:
 	if not farm.interior_progress.has("greenhouse_beds"):
 		var beds: Array = []
@@ -17,6 +43,7 @@ static func new_day(farm) -> void:
 			bed.growth += 1
 			bed.stage = 3 if bed.growth >= farm.CROPS[bed.crop].days else 1
 static func open_bed(farm) -> void:
+	if near_cistern(farm):open_cistern(farm);return
 	var nearest := -1
 	var distance := 90.0
 	var point: Vector2 = farm.player.position-farm.SHOP_ORIGIN

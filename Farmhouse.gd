@@ -1,7 +1,7 @@
 extends Node2D
 
 const DOOR_POSITION := Vector2(775, 550)
-const OUTLINE := [Vector2(215,107),Vector2(495,107),Vector2(495,266),Vector2(215,266)]
+const OUTLINE := [Vector2(266.24,112.64),Vector2(527.36,112.64),Vector2(527.36,266.24),Vector2(266.24,266.24)]
 
 func _ready() -> void:
 	var body := StaticBody2D.new()

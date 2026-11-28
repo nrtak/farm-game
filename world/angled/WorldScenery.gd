@@ -1,6 +1,6 @@
 extends Node2D
 # Ground uses logical map coordinates; upright props cancel only the ground projection.
-const B = Transform2D(Vector2(.558,-.207),Vector2(.378,.315),Vector2.ZERO)
+var B = Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
 const Layout = preload("res://ApprovedMapLayout.gd")
 const Roads = preload("res://WideRoads.gd")
 var farm
@@ -13,11 +13,13 @@ var grass_texture: Texture2D
 var props: Array = []
 var built_level := -1
 var crop_nodes:=0
+var greenhouse_visual:Sprite2D
 var road_polygons:Array=[]
 var merged_roads:Array=[]
 var field_shapes:Array=[]
 var field_count:=-1
 func _ready():
+	if kind in ["home","room"]:B=preload("res://world/angled/WorldPerspective.gd").INDOOR_BASIS
 	z_index=-1000
 	landmarks=load("res://world/angled/landmarks.png")
 	furniture=load("res://world/angled/furniture.png")
@@ -31,12 +33,26 @@ func _ready():
 	build_yards()
 	build_horizon()
 	build_direction_signs()
+	if kind=="mountain":
+		var study=preload("res://world/overhead/PaintedHighlands.gd").new();study.farm=farm;study.host=host;add_child(study)
+		for p in [Vector2(70,410),Vector2(190,360),Vector2(340,385),Vector2(455,440),Vector2(495,610),Vector2(420,695),Vector2(280,725),Vector2(145,680),Vector2(80,600),Vector2(305,865),Vector2(440,955)]:painted_prop(4,p,48+fposmod(p.x,14))
+		for p in [Vector2(550,475),Vector2(730,475),Vector2(935,510),Vector2(1235,510),Vector2(1305,765),Vector2(1505,785),Vector2(610,790),Vector2(1010,735)]:painted_prop(2,p,35+fposmod(p.x,15))
+	if kind not in ["home","room"]:
+		for child in get_children():
+			if child is Sprite2D and child.material==null:child.use_parent_material=true
 func active() -> bool:
 	if kind=="home": return farm.inside_house
 	if kind=="room": return farm.location=="shop" and host==farm.shops.get(farm.shop_name)
 	if preload("res://OutdoorContinuity.gd").connected(farm.location,kind):return not farm.inside_house
 	return farm.location==kind and not farm.inside_house
 func prop(texture: Texture2D, index: int, rows: int, foot: Vector2, width: float, caption: String=""):
+	if kind in ["home","room"] and texture==furniture:
+		if index==15:return fresh_prop("interior-special",5,foot,width)
+		if kind=="room" and host.kind in ["Clinic","Veterinarian"] and index==9:return fresh_prop("interior-special",10,foot,width)
+		return fresh_prop("interior-north",index,foot,width)
+	if texture==landmarks and index==11:
+		if not tree_clear(foot):return null
+		return painted_prop(0,foot,width)
 	if texture==landmarks and index==11 and not tree_clear(foot):return null
 	var s=Sprite2D.new();s.texture=texture;s.region_enabled=true
 	s.region_filter_clip_enabled=true
@@ -87,6 +103,7 @@ func tree_clear(foot:Vector2)->bool:
 		if foot.distance_to(Geometry2D.get_closest_point_to_segment(foot,route[0],route[1]))<135:return false
 	return true
 func farm_prop(index:int,foot:Vector2,width:float):
+	if index==3:return painted_prop(3,foot,width)
 	var regions=[Rect2(0,0,625,630),Rect2(625,0,629,690),Rect2(0,635,625,619),Rect2(625,700,629,554)]
 	var region:Rect2=regions[index]
 	var sprite=Sprite2D.new();sprite.texture=farm_props;sprite.region_enabled=true;sprite.region_filter_clip_enabled=true;sprite.region_rect=region;sprite.centered=false;sprite.flip_h=true
@@ -96,36 +113,25 @@ func farm_prop(index:int,foot:Vector2,width:float):
 	add_child(sprite);props.append(sprite)
 	return sprite
 func refresh_props():
+	if greenhouse_visual!=null:greenhouse_visual.visible=bool(farm.interior_progress.get("greenhouse",false))
 	if kind=="farm":
 		while crop_nodes<farm.plots.size():
 			var plant=preload("res://world/angled/CropPlant.gd").new();plant.farm=farm;plant.index=crop_nodes;add_child(plant);crop_nodes+=1
 	if kind=="home" and built_level!=host.home_level:
 		for p in props:p.queue_free()
 		props.clear();build_props()
-	var foot:Vector2=B*(farm.player.position-position)
 	for i in range(props.size()):
 		var s:Sprite2D=props[i]
-		var t:Transform2D=B*s.transform
-		var bounds=Rect2(t.origin,s.region_rect.size*t.x.length())
-		var at_door=s.has_meta("entrance") and (farm.player.position-position).distance_to(s.get_meta("entrance"))<120
-		s.modulate.a=.58 if not at_door and not farm.sleep_in_progress and s.z_index>=farm.player.z_index and bounds.intersects(Rect2(foot-Vector2(18,62),Vector2(36,62))) else 1.0
 		if kind=="room" and host.kind=="Mine" and i<host.depleted.size():s.visible=not host.depleted[i]
 		if s.has_meta("tea_index"):
 			var picked:bool=farm.tea_picked_days[s.get_meta("tea_index")]>=farm.day
 			s.self_modulate=Color("91a878") if picked else Color.WHITE
 func home_prop(index:int,foot:Vector2,width:float):
-	var texture=load("res://world/angled/home-furnishings-v3.png")
-	var regions=[Rect2(0,0,512,490),Rect2(512,0,520,490),Rect2(1045,0,491,490),Rect2(0,490,500,534),Rect2(535,530,490,450)]
-	var region:Rect2=regions[index]
-	var sprite=Sprite2D.new();sprite.texture=texture;sprite.region_enabled=true;sprite.region_filter_clip_enabled=true;sprite.region_rect=region;sprite.centered=false;sprite.flip_h=false
-	var ratio=width/region.size.x
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,region.size.y*ratio*.94))
-	sprite.z_as_relative=false;sprite.z_index=clampi(int((B*(foot if kind in ["home","room"] else foot+position)).y*.1)+1000,1,4000)
-	add_child(sprite);props.append(sprite)
+	return fresh_prop("interior-special",index,foot,width)
 func build_props():
 	if kind=="farm":
-		var ranch_sign=preload("res://world/angled/RanchSign.gd").new()
-		var sign_foot=Vector2(1150,330)
+		var ranch_sign=preload("res://world/angled/DirectionSign.gd").new()
+		var sign_foot=Vector2(1320,160)
 		ranch_sign.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*1.02,0,B*sign_foot)
 		ranch_sign.z_as_relative=false;ranch_sign.z_index=1000+int((B*sign_foot).y*.1)
 		add_child(ranch_sign)
@@ -134,7 +140,9 @@ func build_props():
 		single_door_house()
 		for i in range(farm.plots.size()):
 			var plant=preload("res://world/angled/CropPlant.gd").new();plant.farm=farm;plant.index=i;add_child(plant);crop_nodes+=1
-		prop(landmarks,1,3,Vector2(2420,415),300,"Barn")
+		overhead_building("Barn",farm.BARN_DOOR,190,132)
+		greenhouse_visual=preload("res://world/painted/PaintedArt.gd").create("world-greenhouse",0,farm.FarmBuildings.GREENHOUSE_DOOR,B,Vector2.ZERO,250)
+		greenhouse_visual.set_meta("entrance",farm.FarmBuildings.GREENHOUSE_DOOR);add_child(greenhouse_visual);props.append(greenhouse_visual)
 		for i in range(1,farm.SOLID_OUTLINES.size()):
 			if i in [1,2,5,6,7,8]:continue
 			var poly:PackedVector2Array=farm.world_outline(farm.SOLID_OUTLINES[i])
@@ -144,9 +152,9 @@ func build_props():
 	elif kind in ["tea","harbor","mountain","historic"]:
 		var indices={"Tea Farmhouse":3,"Tea Processing Shed":2,"Fishing Shop":4,"Harbor Homes":5,"Onsen Resort":6,"Mountain Lodge":7,"Mountain Carpentry":7,"Mine":9,"Shrine Residence":8}
 		for title in Layout.doors(kind):
-			var building=prop(landmarks,indices[title],3,Layout.doors(kind)[title]-Vector2(0,18),235 if kind=="harbor" else (260 if kind=="historic" else (300 if kind=="tea" else 215)),title.replace(" Residence","").replace("Mountain ",""))
-			building.set_meta("entrance",Layout.doors(kind)[title])
-			if title=="Onsen Resort":building.flip_h=true
+			var width=(200.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
+			var building=overhead_building(title,Layout.doors(kind)[title],width,width*.74)
+
 		for rect: Rect2 in ([] if kind=="harbor" else Layout.scenery(kind)):
 			for x in range(int(rect.position.x)+20,int(rect.end.x),100):
 				for y in range(int(rect.position.y)+20,int(rect.end.y),110):
@@ -172,7 +180,7 @@ func build_props():
 			expansion_prop(2,Vector2(375,600),235)
 			for p in [Vector2(1420,570),Vector2(1500,675)]:
 				prop(landmarks,11,3,p,95);coastal_prop(2,p+Vector2(-55,45),42)
-			coastal_prop(7,Vector2(1400,740),70)
+			painted_prop(1,Vector2(1400,740),120)
 		if kind=="historic":
 			wide_waterfall(Vector2(850,390),355)
 			for y in range(90,1200,145):
@@ -198,6 +206,14 @@ func build_props():
 		for y in range(150,850,150):
 			for x in [150,850]:prop(landmarks,11,3,Vector2(x,y),120)
 	elif kind in ["home","room"]:
+		if kind=="room" and host.kind=="Onsen Resort":
+			var slot=preload("res://FarmBuildings.gd").onsen_slot(host)
+			if slot.has_area():fresh_prop("interior-special",13,Vector2(slot.get_center().x,slot.end.y),125)
+		if kind=="room" and host.kind=="Greenhouse":
+			var buildings=preload("res://FarmBuildings.gd")
+			fresh_prop("interior-overhead-special-east",4,buildings.CISTERN_BODY.get_center()+Vector2(0,buildings.CISTERN_BODY.size.y*.5),47)
+			set_meta("water_source",buildings.CISTERN)
+		if kind=="room" and host.kind=="School":fresh_prop("interior-special",12,Vector2(550,225),110)
 		var solid_list: Array=[]
 		var choices: Array=[]
 		if kind=="home":
@@ -205,8 +221,8 @@ func build_props():
 			choices=[0,3,2,4,1];built_level=host.home_level
 			home_prop(0,Vector2(host.BED.get_center().x,host.BED.end.y),145)
 			home_prop(1,Vector2(host.TABLE.get_center().x,host.TABLE.end.y),125)
-			home_prop(2,Vector2(570,265),95)
-			home_prop(3,Vector2(185,285),75)
+			fresh_prop("interior-overhead-utilities",1,Vector2(570,265),95).set_meta("interaction","calendar")
+			fresh_prop("interior-overhead-utilities",0,Vector2(185,285),75).set_meta("interaction","weather_tv")
 			home_prop(4,Vector2(host.CHEST.get_center().x,host.CHEST.end.y),85)
 		else:
 			solid_list.assign(host.solids)
@@ -220,14 +236,23 @@ func build_props():
 			if kind=="home" and i<5:continue
 			var r: Rect2=solid_list[i]
 			var foot=Vector2(r.get_center().x,r.end.y)
+			if kind=="room" and host.kind=="Greenhouse":continue # Cistern has its own painted fixture above.
 			var width=clampf((r.size.x*.46+r.size.y*.28),55,150)
+			if kind=="home":
+				var expansion=preload("res://HomeExpansion.gd")
+				var role={expansion.STORAGE:["interior-special",4],expansion.LINEN:["interior-special",5],expansion.PANTRY:["interior-north",5],expansion.STOVE:["interior-special",2]}
+				if role.has(r):fresh_prop(role[r][0],role[r][1],foot,width);continue
 			if kind=="room" and r.get_center().x<360:
 				var west_count=0
 				for other in solid_list:
 					if other.get_center().x<360:west_count+=1
 				width=minf(width,140.0 if west_count<3 else 78.0)
-			if kind=="room" and host.kind=="Onsen Resort" and r.intersects(Rect2(760,400,220,260)):continue
-			if kind=="room" and foot.x>750 and host.kind not in ["Police Box","Fire Station","Town Hall","Fishing Shop"] and not (host.kind=="School" and i>=2):
+			if kind=="room" and host.kind=="Onsen Resort" and r==preload("res://FarmBuildings.gd").onsen_slot(host):continue
+			if kind=="room" and foot.x>360 and foot.x<750 and r.position.y<300:
+				if host.kind in ["Clinic","Veterinarian"]:fresh_prop("interior-special",7,foot,width);continue
+				if host.kind=="Restaurant":fresh_prop("interior-north",2,foot,width);continue
+				if host.kind=="Fire Station":fresh_prop("interior-special",12,foot,width);continue
+			if kind=="room" and foot.x>750 and not (host.kind=="School" and i>=2):
 				var east_index=choices[i%choices.size()]
 				if host.kind=="Barn":east_index=12
 				east_prop(east_index,foot,70 if host.kind=="Barn" else minf(width,112))
@@ -241,19 +266,11 @@ func build_props():
 			elif kind=="room" and host.kind=="Tea Processing Shed":tea_machine(i%4,foot,minf(width,105))
 			elif kind=="room" and host.kind=="Tea Farmhouse" and i==0:tea_machine(3,foot,width)
 			elif kind=="room" and host.kind=="Fishing Shop" and i>0:
-				var display=preload("res://world/angled/FishingDisplay.gd").new()
-				display.transform=B.affine_inverse()*Transform2D(0,Vector2(1 if foot.x>750 else -1,1)*(width/100.0),0,B*foot)
-				display.z_as_relative=false;display.z_index=1000+int((B*foot).y*.1);add_child(display)
+				fresh_prop("interior-special",14,foot,width,foot.x>750)
 			elif kind=="room" and host.kind=="School" and i>=2:school_desk(foot)
 			else:prop(furniture,choices[i%choices.size()],4,foot,width)
 func tea_machine(index:int,foot:Vector2,width:float):
-	var texture=load("res://world/angled/tea-production-v1.png")
-	var cell=texture.get_size()/2
-	var sprite=Sprite2D.new();sprite.texture=texture;sprite.region_enabled=true;sprite.region_filter_clip_enabled=true;sprite.centered=false
-	sprite.region_rect=Rect2(Vector2(index%2,index/2)*cell,cell);sprite.flip_h=false
-	var ratio=width/cell.x
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,cell.y*ratio*.96))
-	sprite.z_as_relative=false;sprite.z_index=1000+int((B*foot).y*.1);add_child(sprite);props.append(sprite)
+	return fresh_prop("interior-special",15,foot,width)
 func wide_waterfall(foot:Vector2,width:float):
 	var texture=load("res://world/angled/wide-waterfall-v1.png")
 	var sprite=Sprite2D.new();sprite.texture=texture;sprite.centered=false
@@ -262,15 +279,7 @@ func wide_waterfall(foot:Vector2,width:float):
 	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,texture.get_height()*ratio*.90))
 	sprite.z_as_relative=false;sprite.z_index=1000+int((B*(foot+position)).y*.1);add_child(sprite);props.append(sprite)
 func school_desk(foot:Vector2):
-	var sprite=Sprite2D.new()
-	sprite.texture=load("res://world/angled/school-desk-v1.png")
-	sprite.flip_h=foot.x<750
-	var dimensions:Vector2=sprite.texture.get_size()
-	var ratio=68.0/dimensions.x
-	sprite.centered=false
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(34,dimensions.y*ratio*.97))
-	sprite.z_as_relative=false;sprite.z_index=clampi(int((B*(foot if kind in ["home","room"] else foot+position)).y*.1)+1000,1,4000)
-	add_child(sprite);props.append(sprite)
+	return fresh_prop("interior-special",11,foot,68,foot.x>750)
 func build_yards():
 	if kind in ["tea","harbor","mountain","historic"]:
 		var buildings=Layout.buildings(kind)
@@ -280,7 +289,7 @@ func build_yards():
 			for point in [r.position+Vector2(20,24),Vector2(r.end.x-20,r.position.y+24),Vector2(r.position.x+18,r.end.y-28),r.end-Vector2(18,28)]:
 				coastal_prop(2,point,42).z_index=yard_depth
 			var index=11 if kind=="tea" else (6 if kind=="mountain" else 15)
-			prop(furniture,index,4,Vector2(r.get_center().x,r.position.y+22),58).z_index=yard_depth
+			if kind!="mountain":prop(furniture,index,4,Vector2(r.get_center().x,r.position.y+22),58).z_index=yard_depth
 	if kind=="tea":
 		# Continue the planted estate on the far side of its eastern boundary fence.
 		for x in [1380,1510,1640,1770,1900,2030]:
@@ -462,7 +471,8 @@ func _draw():
 		draw_rect(host.pier_area,Color("94734b"))
 		for y in range(int(host.pier_area.position.y),int(host.pier_area.end.y),18):
 			var left=host.pier_area.position.x;var right=host.pier_area.end.x
-			draw_rect(Rect2(left,y,right-left,16),Color("a78355") if y%36==0 else Color("967347"))
+			var plank=Rect2(left,y,right-left,16)
+			preload("res://world/painted/PaintedArt.gd").fill(self,PackedVector2Array([plank.position,Vector2(plank.end.x,plank.position.y),plank.end,Vector2(plank.position.x,plank.end.y)]),"material-wood-floor",320.0,Color(.75,.72,.63),position)
 			draw_line(Vector2(left,y),Vector2(right,y),Color("cfb181"),2)
 			for x in range(int(left)+8,int(right)-5,29):
 				draw_line(Vector2(x,y+7),Vector2(minf(x+22,right-4),y+9),Color(.34,.23,.12,.25),1,true)
@@ -518,61 +528,42 @@ func draw_room():
 	preload("res://world/angled/RoomMaterials.gd").floor_detail(self,name,floor_rect)
 	if kind=="home":
 		var rug=Rect2(host.BED.position+Vector2(-25,20),host.BED.size+Vector2(50,45))
-		draw_rect(rug,Color("849fa7"));draw_rect(rug.grow(-5),Color("dfcda7"),false,3)
+		draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),rug,false,Color(.8,.94,1))
 		var mat=host.TABLE.grow(8)
-		draw_rect(mat,Color("ad785a"));draw_rect(mat.grow(-7),Color("e0c798"),false,3)
-		for y in range(int(mat.position.y)+12,int(mat.end.y)-10,12):draw_line(Vector2(mat.position.x+10,y),Vector2(mat.end.x-10,y),Color(.95,.85,.66,.25),1)
-	var rise=B.affine_inverse()*Vector2(0,-100)
-	var a=floor_rect.position;var b=Vector2(floor_rect.end.x,a.y);var c=Vector2(a.x,floor_rect.end.y)
-	draw_colored_polygon(PackedVector2Array([a,b,b+rise,a+rise]),Color("dfd4b9"))
-	var d=floor_rect.end
-	draw_colored_polygon(PackedVector2Array([b,d,d+rise,b+rise]),Color("d8cbb0"))
-	preload("res://world/angled/RoomMaterials.gd").wall_detail(self,name,a,b,d,rise)
-	draw_polyline(PackedVector2Array([a+rise,b+rise,d+rise]),Color("82715b"),6,true)
-	# Shared joinery keeps the two walls coherent; windows sit in the wall plane.
-	draw_polyline(PackedVector2Array([a,b,d]),Color("a58b65"),5,true)
-	draw_polyline(PackedVector2Array([a+rise*.22,b+rise*.22,d+rise*.22]),Color("c5b18c"),3,true)
+		draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),mat,false)
+	# North-up cutaway: the back wall is shallow; side trim remains outside
+	# the floor so it cannot cover the furniture, central aisle or south exit.
+	var art=preload("res://world/painted/PaintedArt.gd")
+	var a=floor_rect.position;var b=Vector2(floor_rect.end.x,a.y)
+	var rise=Vector2(0,-70)
+	var timber=name in ["Home","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]
+	if name=="Mine":art.fill(self,PackedVector2Array([a,b,b+rise,a+rise]),"material-stone-floor",320.0,Color(.45,.48,.42))
+	else:art.draw_wall(self,a,b,rise,timber,Color("eee4cf"))
+	draw_line(a+rise,b+rise,Color("8c7354"),6,true)
+	draw_line(a,b,Color("a58b65"),5,true)
+	for x in [floor_rect.position.x-12,floor_rect.end.x]:
+		var trim=Rect2(x,floor_rect.position.y,12,floor_rect.size.y)
+		art.fill(self,PackedVector2Array([trim.position,Vector2(trim.end.x,trim.position.y),trim.end,Vector2(trim.position.x,trim.end.y)]),"material-timber-wall",320.0,Color(.84,.80,.72))
 	if name!="Mine":
 		for fraction in [.24,.72]:
 			var center=a.lerp(b,fraction)
-			var left=center-Vector2(43,0)+rise*.37
-			var right=center+Vector2(43,0)+rise*.37
-			var top=rise*.43
-			var frame=PackedVector2Array([left,right,right+top,left+top])
-			draw_colored_polygon(frame,Color("9dbdc0"))
-			draw_polyline(PackedVector2Array([left,right,right+top,left+top,left]),Color("98734e"),5,true)
-			draw_line((left+right)*.5,(left+right)*.5+top,Color("e8d4aa"),3,true)
-			draw_line(left+top*.5,right+top*.5,Color("e8d4aa"),3,true)
-			draw_line(left-Vector2(7,0),right+Vector2(7,0),Color("b89467"),6,true)
-	if name not in ["Mine","School","Restaurant","Café","Tea Farmhouse","Tea Processing Shed","Clinic","Veterinarian"]:
-		for edge in [[a,b],[b,d]]:
-			var direction=(edge[1]-edge[0]).normalized()
-			for n in range(20,int(edge[0].distance_to(edge[1])),54):
-				var base=edge[0]+direction*n
-				draw_line(base,base+rise*.25,Color("bc9a72"),2,true)
-			var center=edge[0].lerp(edge[1],.49)+rise*.48
-			var span=direction*34;var top=rise*.30
-			draw_colored_polygon(PackedVector2Array([center-span,center+span,center+span+top,center-span+top]),Color("8b6748"))
-			draw_colored_polygon(PackedVector2Array([center-span*.82+top*.1,center+span*.82+top*.1,center+span*.82+top*.9,center-span*.82+top*.9]),Color("a3b89a"))
-			draw_line(center-span*.65+top*.3,center+top*.65,Color("63836b"),6,true)
-			draw_line(center+top*.65,center+span*.65+top*.3,Color("63836b"),6,true)
+			var window=Rect2(center-Vector2(42,57),Vector2(84,43))
+			draw_rect(window,Color("b2d0c9"));draw_rect(window,Color("957348"),false,4)
+			draw_line(window.position+Vector2(42,0),window.position+Vector2(42,43),Color("f1dfba"),3,true)
+	if name in ["Clinic","Veterinarian"]:
+		var mark=a.lerp(b,.5)+Vector2(0,-35)
+		draw_line(mark-Vector2(15,0),mark+Vector2(15,0),Color("a85f52"),8,true)
+		draw_line(mark-Vector2(0,15),mark+Vector2(0,15),Color("a85f52"),8,true)
 	var exit_point:Vector2=host.EXIT if kind=="home" else Vector2(550,780)
-	draw_rect(Rect2(exit_point-Vector2(65,40),Vector2(130,40)),Color("b99965"))
-	draw_rect(Rect2(exit_point-Vector2(65,40),Vector2(130,40)),Color("8c714d"),false,2)
-	for n in range(1,6):draw_line(exit_point+Vector2(-65+n*22,-36),exit_point+Vector2(-65+n*22,-4),Color("c9ad79"),3)
+	draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),Rect2(exit_point-Vector2(65,40),Vector2(130,40)),false)
 	if name=="Greenhouse":
 		for bed in preload("res://FarmBuildings.gd").greenhouse(farm):
-			var p=Vector2(bed.position[0],bed.position[1]);draw_rect(Rect2(p-Vector2(43,36),Vector2(86,72)),Color("93704a"))
+			var p=Vector2(bed.position[0],bed.position[1]);preload("res://world/painted/PaintedArt.gd").greenhouse_bed(self,p,B)
 	if kind=="home":
 		for level in range(host.home_level):
 			var x=910+level*220
 			for wall in [Rect2(x,230,10,300),Rect2(x,630,10,90)]:draw_rect(wall,Color("816c50"))
-		# Keep calendar and upstairs entrance legible beside their original interaction points.
-		draw_set_transform_matrix(B.affine_inverse()*Transform2D(0,B*Vector2(570,250)))
-		draw_rect(Rect2(-16,-47,32,38),Color("f4e7c7"));draw_rect(Rect2(-16,-47,32,8),Color("b46d52"))
-		for y in [-30,-22,-14]:
-			for x in [-9,0,9]:draw_circle(Vector2(x,y),1.5,Color("716a53"))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Calendar and weather TV are dedicated painted fixtures above the floor.
 		if farm.interior_progress.get("second_story",false):
 			for i in range(6):draw_rect(Rect2(555,540+i*12,110,10),Color("97744f"))
 	if name=="Barn":
@@ -621,7 +612,8 @@ func draw_beach_details():
 	# Wooden boardwalk along the north-side shops.
 	for x in range(470,1420,22):
 		var wear=.5+.5*sin(float(x)*.17)
-		draw_rect(Rect2(x,245+wear*3,20,124-wear*6),Color("a9895e").lerp(Color("c0a273"),wear))
+		var plank=Rect2(x,245+wear*3,20,124-wear*6)
+		preload("res://world/painted/PaintedArt.gd").fill(self,PackedVector2Array([plank.position,Vector2(plank.end.x,plank.position.y),plank.end,Vector2(plank.position.x,plank.end.y)]),"material-wood-floor",320.0,Color(.84,.80,.70),position)
 		draw_line(Vector2(x+1,247+wear*3),Vector2(x+1,368-wear*3),Color("d9bd8d"),1)
 		for edge in [246+wear*3,366-wear*3]:
 			draw_circle(Vector2(x+6,edge),1.3,Color("74624a"))
@@ -652,7 +644,8 @@ func marina_deck():
 	draw_colored_polygon(PackedVector2Array([front,r.end,r.end+drop,front+drop]),Color("654c35"))
 	draw_rect(r,Color("98764e"))
 	for x in range(130,460,18):
-		draw_rect(Rect2(x,510,16,90),Color("b08d5b"))
+		var plank=Rect2(x,510,16,90)
+		preload("res://world/painted/PaintedArt.gd").fill(self,PackedVector2Array([plank.position,Vector2(plank.end.x,plank.position.y),plank.end,Vector2(plank.position.x,plank.end.y)]),"material-wood-floor",320.0,Color(.80,.76,.65),position)
 		draw_line(Vector2(x+2,514),Vector2(x+2,596),Color("d0ad79"),1,true)
 	for x in [140,225,310]:
 		for y in [518,592]:
@@ -662,6 +655,9 @@ func marina_deck():
 			draw_line(Vector2(-2,0),Vector2(-2,25),Color("b18b5b"),2,true)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
 func coastal_prop(index:int,foot:Vector2,width:float):
+	if index in [0,1,2,7]:return painted_prop({0:0,1:0,2:2,7:1}[index],foot,width)
+	if index in [3,4,6]:return fresh_prop("coastal-painted",{3:0,4:1,6:2}[index],foot,width)
+	if kind=="mountain" and index==2:return painted_prop(2,foot,width)
 	var sprite=Sprite2D.new();sprite.texture=preload("res://world/angled/CoastalGardenArt.gd").texture(index);sprite.centered=false
 	var size=sprite.texture.get_size();var ratio=width/size.x
 	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,size.y*ratio*.94))
@@ -680,31 +676,21 @@ func expansion_prop(index:int,foot:Vector2,width:float):
 	sprite.z_as_relative=false;sprite.z_index=clampi(int((B*(foot if kind in ["home","room"] else foot+position)).y*.1)+1000,1,4000)
 	add_child(sprite);props.append(sprite)
 
+func overhead_building(title:String,foot:Vector2,width:float,height:float):
+	var sprite=preload("res://world/overhead/BuildingArt.gd").create(title,foot,B,position,width,height)
+	add_child(sprite);props.append(sprite);return sprite
 func single_door_house():
-	var sprite=Sprite2D.new();sprite.texture=load("res://world/angled/farmhouse-single-door.png");sprite.centered=false
-	var dimensions=sprite.texture.get_size();var ratio=410.0/dimensions.x
-	sprite.region_rect=Rect2(Vector2.ZERO,dimensions)
-	var foot=farm.farmhouse.DOOR_POSITION
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-dimensions*Vector2(.74,.91)*ratio)
-	sprite.z_as_relative=false;sprite.z_index=1000+int((B*foot).y*.1)-1
-	sprite.set_meta("entrance",foot)
-	add_child(sprite);props.append(sprite)
+	overhead_building("Home",farm.farmhouse.DOOR_POSITION,255,170)
 
 func service_prop(index:int,foot:Vector2,width:float):
-	var regions=[Rect2(0,0,560,505),Rect2(565,0,430,505),Rect2(1000,0,536,505),Rect2(0,470,560,554),Rect2(565,505,430,519),Rect2(1000,470,536,554)]
-	var region:Rect2=regions[index];var sprite=Sprite2D.new();sprite.flip_h=foot.x<750;sprite.texture=load("res://world/angled/service-furniture.png");sprite.region_enabled=true;sprite.region_rect=region;sprite.region_filter_clip_enabled=true;sprite.centered=false
-	# Adjacent props overlap their rectangular atlas cells; clip along the clear diagonal gap.
-	if index in [0,2,3,5]:
-		var shader=Shader.new();shader.code="shader_type canvas_item; uniform float slope; uniform float intercept; uniform bool lower; void fragment(){ vec2 p=UV/ TEXTURE_PIXEL_SIZE; if ((p.y > slope*p.x+intercept) != lower) discard;  }"
-		var material=ShaderMaterial.new();material.shader=shader
-		material.set_shader_parameter("slope",.28 if index in [0,3] else .4)
-		material.set_shader_parameter("intercept",390.0 if index in [0,3] else 20.0)
-		material.set_shader_parameter("lower",index in [3,5]);sprite.material=material
-	var ratio=width/region.size.x
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,region.size.y*ratio*.96))
-	sprite.z_as_relative=false;sprite.z_index=1000+int((B*foot).y*.1);add_child(sprite);props.append(sprite)
-
+	if host.kind=="Fire Station" and index==5:return fresh_prop("interior-north",4,foot,width)
+	var mapping=[["interior-north",9],["interior-special",8],["interior-north",4],["interior-north",10],["interior-north",9],["interior-special",12]]
+	var entry=mapping[index]
+	return fresh_prop(entry[0],entry[1],foot,width,foot.x>750)
 func build_direction_signs():
+	if kind=="mountain":
+		painted_prop(5,Vector2(1535,700),102)
+		return
 	var signs={"historic":[Vector2(1340,1110),"Town"],"mountain":[Vector2(1480,735),"Tea Farm"]}
 	if not signs.has(kind):return
 	var entry=signs[kind];var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=entry[1]
@@ -712,15 +698,42 @@ func build_direction_signs():
 	sign.transform=B.affine_inverse()*Transform2D(0,B*entry[0]);sign.z_as_relative=false;sign.z_index=1000+int((B*(entry[0]+position)).y*.1);add_child(sign)
 
 func east_prop(index:int,foot:Vector2,width:float):
-	var texture=load("res://world/angled/furniture-east-v1.png")
-	var regions=[Rect2(0,0,330,310),Rect2(350,0,280,330),Rect2(675,55,315,280),Rect2(1020,0,285,330),Rect2(0,310,320,305),Rect2(335,330,315,300),Rect2(665,330,325,300),Rect2(1020,330,285,285),Rect2(0,625,325,275),Rect2(350,635,300,275),Rect2(720,610,260,300),Rect2(1000,625,305,275),Rect2(0,890,345,315),Rect2(390,900,265,305),Rect2(675,900,330,305),Rect2(1045,900,260,305)]
-	var region:Rect2=regions[index]
-	var sprite=Sprite2D.new();sprite.texture=texture;sprite.region_enabled=true;sprite.region_rect=region;sprite.region_filter_clip_enabled=true;sprite.centered=false
-	# Clip neighboring atlas silhouettes along the transparent diagonal gutters.
-	if index in [1,6,12]:
-		var shader=Shader.new()
-		shader.code="shader_type canvas_item; void fragment(){ vec2 p=UV/TEXTURE_PIXEL_SIZE; if ("+("p.y>0.44*p.x+90.0" if index==1 else ("p.x<900.0 && p.y>0.43*p.x+265.0" if index==6 else "p.y<0.5*p.x+820.0"))+") discard; }"
-		var material=ShaderMaterial.new();material.shader=shader;sprite.material=material
-	var ratio=width/region.size.x
-	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,region.size.y*ratio*.96))
-	sprite.z_as_relative=false;sprite.z_index=1000+int((B*foot).y*.1);sprite.set_meta("facing","east");add_child(sprite);props.append(sprite)
+	if host.kind=="Tea Processing Shed" and index==11:return fresh_prop("interior-special",15,foot,width,true)
+	if index==15:return fresh_prop("interior-special",5,foot,width,true)
+	if host.kind in ["Clinic","Veterinarian"] and index==9:return fresh_prop("interior-special",10,foot,width,true)
+	if kind=="room" and host.kind=="Fishing Shop":return fresh_prop("interior-special",14,foot,width,true)
+	if kind=="room" and host.kind in ["Police Box","Town Hall"]:index=9 if index!=1 else 1
+	if kind=="room" and host.kind=="Fire Station":index=10
+	return fresh_prop("interior-east",index,foot,width,true)
+func painted_prop(index:int,foot:Vector2,width:float):
+	var sprite=preload("res://world/overhead/PaintedGarden.gd").create(index,foot,B,position,width)
+	add_child(sprite);props.append(sprite);return sprite
+
+func fresh_prop(sheet:String,index:int,foot:Vector2,width:float,east:bool=false):
+	var spacing_height=INF
+	if kind in ["home","room"]:
+		var slots:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids
+		if kind=="home":slots.append_array(preload("res://HomeExpansion.gd").solids(host.home_level))
+		for slot:Rect2 in slots:
+			if Vector2(slot.get_center().x,slot.end.y).distance_to(foot)<24:width=minf(width,slot.size.x*.48)
+	if kind in ["home","room"] and (foot.x<360 or foot.x>750):
+		var nearest=INF
+		var rects:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids
+		if kind=="home":rects.append_array(preload("res://HomeExpansion.gd").solids(host.home_level))
+		for r:Rect2 in rects:
+			var other=Vector2(r.get_center().x,r.end.y)
+			if kind=="home":
+				if absf(other.x-foot.x)<40 and other.y<foot.y-24:spacing_height=minf(spacing_height,(B*(foot-other)).length()*.85)
+			elif ((other.x<360 and foot.x<360) or (other.x>750 and foot.x>750)) and other.distance_to(foot)>24:nearest=minf(nearest,(B*(other-foot)).length())
+		if kind=="room":
+			width=minf(width,nearest*.68)
+			spacing_height=nearest*.78
+	var origin=Vector2.ZERO if kind in ["home","room"] else position
+	if kind in ["home","room"]:
+		var floor_top=host.FLOOR.position.y if kind=="home" else 170.0
+		var texture=preload("res://world/painted/PaintedArt.gd").texture(sheet,index,east)
+		var headroom=100.0 if sheet=="interior-overhead-utilities" else 50.0
+		var available_height=minf(maxf(35.0,(foot.y-floor_top+headroom)*.5),spacing_height)
+		width=minf(width,available_height*texture.get_width()/texture.get_height())
+	var sprite=preload("res://world/painted/PaintedArt.gd").create(sheet,index,foot,B,origin,width,east)
+	add_child(sprite);props.append(sprite);return sprite

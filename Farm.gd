@@ -3,8 +3,8 @@ extends Node2D
 const WORLD := Vector2(3000, 2000)
 const GROW_SECONDS := 12.0 # Legacy save compatibility only.
 const CROPS = preload("res://CropCatalog.gd").CROPS
-const SHIPPING_BOX := Vector2(1940, 640)
-const BARN_DOOR := Vector2(2420, 435)
+const SHIPPING_BOX := Vector2(1560, 640)
+const BARN_DOOR := Vector2(1800, 470)
 var resources: Node2D
 var selected_crop := "Turnip"
 var extra_seeds := preload("res://CropCatalog.gd").empty_stock()
@@ -133,14 +133,14 @@ var recovering_launch := false
 var game_ready := false
 # Coordinates follow the visible silhouettes on the 1536 x 1024 map.
 const SOLID_OUTLINES := [
-    [Vector2(215,107),Vector2(495,107),Vector2(495,266),Vector2(215,266)],
+    [Vector2(266.24,112.64),Vector2(527.36,112.64),Vector2(527.36,266.24),Vector2(266.24,266.24)],
     [Vector2(0,0),Vector2(720,0),Vector2(720,88),Vector2(100,88),Vector2(100,0)],
     [Vector2(810,0),Vector2(1536,0),Vector2(1536,95),Vector2(810,95)],
     [Vector2(0,0),Vector2(110,0),Vector2(110,350),Vector2(95,420),Vector2(100,610),Vector2(85,720),Vector2(110,940),Vector2(0,1024)],
     [Vector2(1435,90),Vector2(1536,90),Vector2(1536,1024),Vector2(1410,1024),Vector2(1430,930),Vector2(1400,720),Vector2(1425,550)],
     [Vector2(0,960),Vector2(1536,960),Vector2(1536,1024),Vector2(0,1024)],
-    [Vector2(1140,115),Vector2(1220,60),Vector2(1310,105),Vector2(1310,204),Vector2(1140,204)],
-    [Vector2(690,245),Vector2(730,245),Vector2(730,275),Vector2(690,275)],
+    [Vector2(824.32,107.52),Vector2(1018.88,107.52),Vector2(1018.88,225.28),Vector2(824.32,225.28)],
+    [Vector2(604.16,199.68),Vector2(655.36,199.68),Vector2(655.36,230.4),Vector2(604.16,230.4)],
     [Vector2(0,935),Vector2(220,925),Vector2(480,940),Vector2(740,930),Vector2(1000,925),Vector2(1250,940),Vector2(1536,930),Vector2(1536,1024),Vector2(0,1024)]
 ]
 const JoystickScript = preload("res://Joystick.gd")
@@ -185,6 +185,9 @@ var save_time := 0.0
 var nearest := -1
 var tool_buttons: Array[Button] = []
 var rocks := [Vector2(430, 810), Vector2(1410, 770), Vector2(1640, 1230)]
+
+func _enter_tree() -> void:
+	if "--preview-painted-highlands" in OS.get_cmdline_user_args():preload("res://world/overhead/HighlandsPreview.gd").configure_profile(self)
 
 func _ready() -> void:
 	for crop_name in CROPS:stored_items[crop_name]=0
@@ -311,6 +314,7 @@ func _ready() -> void:
 	var equipment=preload("res://FarmEquipmentVisual.gd").new();add_child(equipment);equipment.setup(self)
 	var school=preload("res://SchoolLife.gd").new();school.name="SchoolLife";add_child(school);school.setup(self)
 	var phone_ui=preload("res://PhonePresentation.gd").new();add_child(phone_ui);phone_ui.setup(self)
+	if "--preview-painted-highlands" in OS.get_cmdline_user_args():preload("res://world/overhead/HighlandsPreview.gd").open(self)
 
 func finish_launch() -> void:
 	# A failed launch retries at the farmhouse entrance without deleting progress.
@@ -639,7 +643,7 @@ func _physics_process(delta: float) -> void:
 	direction += joystick.direction
 	if is_instance_valid(perspective): direction=perspective.manual_direction(direction)
 	direction = polish.direction(direction)
-	running = Input.is_physical_key_pressed(KEY_SHIFT) or (location!="town" and joystick.direction.length() > 0.72)
+	running = Input.is_physical_key_pressed(KEY_SHIFT) or ((location!="town" or has_meta("overhead_review")) and joystick.direction.length() > 0.72)
 	player.velocity = perspective.movement_velocity(direction,movement_speed()) if is_instance_valid(perspective) else direction.limit_length()*movement_speed()
 	if not polish.path.is_empty():
 		player.velocity = player.velocity.limit_length(player.position.distance_to(polish.path[0])/maxf(delta,0.001))
@@ -703,7 +707,7 @@ func interaction_action() -> String:
 			if REGIONAL_ROOMS[room_name][0] == location and door_point.distance_to(REGIONAL_ROOMS[room_name][1]) < 90: return "regional_door"
 	if is_instance_valid(polish) and polish.nearest_pet() != null: return "pet_animal"
 	if location == "mountain" and (player.position-REGION_ORIGINS.mountain).distance_to(Vector2(520,550)) < 90: return "onsen_bath"
-	if location == "shop" and shop_name == "Onsen Resort" and (player.position-SHOP_ORIGIN).distance_to(Vector2(690,500)) < 90: return "onsen_bath"
+	if FarmBuildings.near_onsen_bath(self): return "onsen_bath"
 	if inside_house and int(interior_progress.get("home",0)) >= 2 and (player.position-ROOM_ORIGIN).distance_to(Vector2(1230,450)) < 85: return "cook"
 	if location == "tea":
 		for spot in TEA_SPOTS:
@@ -744,7 +748,7 @@ func interaction_action() -> String:
 		if local_position.distance_to(preload("res://HomeWeather.gd").APPROACH) < 65: return "weather_tv"
 		if local_position.distance_to(interior.CALENDAR_APPROACH) < 75: return "calendar"
 		if local_position.distance_to(interior.CHEST_APPROACH) < 80 or (int(interior_progress.get("home",0)) > 0 and local_position.distance_to(Vector2(1010,340)) < 80): return "storage"
-		if local_position.distance_to(interior.BED_APPROACH) < 100.0: return "sleep"
+		if local_position.distance_to(interior.BED_APPROACH) < 100.0 or FarmBuildings.distance_to_furniture(local_position,interior.BED)<85: return "sleep"
 		if local_position.distance_to(interior.EXIT) < 90.0: return "leave"
 	elif player.position.distance_to(farmhouse.DOOR_POSITION) < 90.0:
 		return "enter"
@@ -812,7 +816,7 @@ func refresh_hud() -> void:
 		"pasture_care": action_button.text = "Care"
 		"barn_care": action_button.text = "Animals"
 		"greenhouse_enter": action_button.text = "Enter"
-		"greenhouse_bed": action_button.text = "Tend"
+		"greenhouse_bed": action_button.text = "Refill" if FarmBuildings.near_cistern(self) else "Tend"
 		"stairs": action_button.text = "Upstairs"
 		"pet_animal": action_button.text = "Pet"
 		"onsen_bath": action_button.text = "Soak"
@@ -845,6 +849,7 @@ func refresh_hud() -> void:
 			action_button.disabled = location != "farm"
 	var hint := crop_hint()
 	match action:
+		"greenhouse_bed": hint = "Water cistern · Refill your watering can." if FarmBuildings.near_cistern(self) else "Growing beds · Tend crops year-round. Refill at the northwest cistern."
 		"pet_animal": hint = "Greet the animal with a gentle pat."
 		"onsen_bath": hint = "Onsen · A relaxing soak restores Health."
 		"mine_ore": hint = "Gather ore · %d Health. Rocks refresh tomorrow." % [4 - pick_level * 2]
@@ -1363,7 +1368,7 @@ func read_saved_json(path: String) -> Variant:
 	return parser.data
 
 func update_walk(delta: float, moving: bool, direction: Vector2 = Vector2.ZERO, travel: float = -1.0) -> void:
-	if is_instance_valid(perspective): direction=perspective.BASIS*direction
+	if is_instance_valid(perspective): direction=perspective.presentation_basis()*direction
 	if direction.length() > 0.15:
 		facing_direction = posmod(int(round((direction.angle()-PI/2)/(PI/4))),8)
 	walk_distance = walk_distance+(travel if travel>=0 else delta*SPEED) if moving else 0.0
@@ -1464,7 +1469,7 @@ func _draw() -> void:
 	if location=="farm" and not inside_house and not has_meta("angled_world"): preload("res://WideRoads.gd").draw(self,"farm")
 	if location != "farm": return
 	if interior_progress.get("greenhouse",false):
-		preload("res://EntrancePaths.gd").draw_path(self,PackedVector2Array([FarmBuildings.GREENHOUSE_DOOR,Vector2(780,1620),Vector2(920,1650)]),120)
+		preload("res://EntrancePaths.gd").draw_path(self,PackedVector2Array(FarmBuildings.GREENHOUSE_APPROACH),110)
 	if not has_meta("angled_world"):
 		draw_set_transform(SHIPPING_BOX,0,Vector2.ONE*2.4)
 		crop_oval(Vector2.ZERO + Vector2(0, 32), Vector2(48, 12), Color(0.15, 0.18, 0.12, 0.25))
@@ -1595,7 +1600,7 @@ func travel_to(area: String, point: Vector2, persist: bool = true) -> void:
 	joystick.reset_stick()
 	nearest = -1
 	update_walk(0.0, false, Vector2.UP)
-	say("Shrine Grounds. Follow the garden path left to Moonveil Falls." if area=="historic" else "Town · Shops and neighbors." if area == "town" else ("South Road. Town north, family farm south." if area == "road" else ("Highlands. Tea Country branches east at the southern trail; mine north and onsen west. Moonveil Falls is now beside the shrine." if area=="mountain" else "Welcome to "+str(area).capitalize()+"." )))
+	say("Shrine Grounds. Follow the garden path left to Moonveil Falls." if area=="historic" else "Town · Shops and neighbors." if area == "town" else ("South Road. Town north, family farm south." if area == "road" else ("Highlands · Tea Country east, mine north, onsen west." if area=="mountain" else "Welcome to "+str(area).capitalize()+"." )))
 	refresh_hud()
 	queue_redraw()
 	if persist: save_game(false)
@@ -2707,6 +2712,8 @@ func take_onsen() -> void:
 	sequence.begin(self)
 
 func movement_speed() -> float:
+	if has_meta("overhead_review") and not inside_house and location in preload("res://OutdoorContinuity.gd").AREAS:
+		return RUN_SPEED if running else SPEED
 	return (210.0 if running else 145.0) if location=="town" else (RUN_SPEED if running else SPEED)
 
 func walk_to_area(area:String,point:Vector2):
@@ -2715,7 +2722,7 @@ func walk_to_area(area:String,point:Vector2):
 	var finger:int=joystick.finger
 	var knob:Vector2=joystick.knob
 	var motion:Vector2=player.velocity
-	var screen_motion:Vector2=perspective.BASIS*motion
+	var screen_motion:Vector2=perspective.presentation_basis()*motion
 	var outdoors=not inside_house and location!="shop" and area!="shop"
 	travel_to(area,point)
 	if outdoors and not inside_house and location==area and is_instance_valid(perspective):

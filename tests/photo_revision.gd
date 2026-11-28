@@ -8,7 +8,7 @@ func run():
  assert(f.interaction_action()=="shipping")
  assert(f.polish.clear_position(f.player.position))
  var pasture=preload("res://AnimalPasture.gd")
- assert(pasture.BOUNDS.position.x>f.BARN_DOOR.x and pasture.BOUNDS.position.y>f.BARN_DOOR.y)
+ assert(pasture.BOUNDS.position.x>f.BARN_DOOR.x and not pasture.BOUNDS.has_point(f.BARN_DOOR))
  for i in range(8):assert(f.is_walkable(pasture.point(i)),"Pasture animals stay reachable")
  for p in [f.SHIPPING_BOX,preload("res://FarmResources.gd").WELL,pasture.GATE]:
   f.polish.plan(p);assert(not f.polish.path.is_empty(),"Utilities and gate have paths")

@@ -1,0 +1,9 @@
+Overhead World Edition — 0.4.0 (304)
+
+• North-up overhead views outdoors and in every building.
+• Updated painted buildings, furniture, floors, crops and scenery.
+• Clearer entrances, room layouts and farm interactions.
+• Characters remain visible when buildings or furniture cover them.
+• Improved movement, touch controls, world paths and save recovery.
+
+Please try entering and leaving buildings, walking near shelves and counters, farming, greenhouse refills, sleeping and resuming a saved game. Check readability on both iPhone and iPad.

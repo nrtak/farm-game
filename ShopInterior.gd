@@ -45,7 +45,7 @@ func setup(service: String) -> void:
 		var keeper = preload("res://Npc.gd").new()
 		add_child(keeper)
 		keeper.setup(person, preload("res://CharacterArt.gd").walk(person))
-		keeper.position = Vector2(550, 230) if i == 0 else Vector2(730, 540 + (i-1)*110)
+		keeper.position = Vector2(550, 410) if i == 0 else Vector2(730, 540 + (i-1)*110)
 		if kind in preload("res://InteriorPlan.gd").ROOMS: keeper.position=Vector2(650,410+i*150)
 		if preload("res://TownInteriorLayout.gd").FURNITURE.has(kind): keeper.position=[Vector2(730,410),Vector2(375,480),Vector2(710,650)][i%3]
 		keeper.position=safe_point(keeper.position)
@@ -204,7 +204,7 @@ func rock_box() -> StyleBoxFlat:
 # Keep the central aisle and resident route open in every service room.
 func apply_expanded_layout() -> void:
 	match kind:
-		"Greenhouse": solids=[]
+		"Greenhouse": solids=[preload("res://FarmBuildings.gd").CISTERN_BODY]
 		"Upper Floor": solids=[Rect2(170,220,150,200),Rect2(710,220,150,200),Rect2(420,280,260,130)]
 		"Barn":
 			solids = [Rect2(420,185,260,75)]

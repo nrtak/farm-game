@@ -18,7 +18,8 @@ var art_cache={}
 var building_sprites:Array[Sprite2D]=[]
 var town_layer:Node2D
 func _ready():
- var basis=Transform2D(Vector2(.558,-.207),Vector2(.378,.315),Vector2.ZERO)
+ use_parent_material=true
+ var basis=Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
  transform=basis.affine_inverse()*Transform2D(0,-G.ORIGIN)
  town_layer=self
  z_index=1000+int((basis*get_parent().position-G.ORIGIN).y/10)
@@ -26,7 +27,6 @@ func _ready():
  for b in G.layout().buildings:
   place_building(b)
   plant_frontage(b)
-  fill_yard(b)
  place_decoration("garden",Rect2(690,0,564,625),Vector2(282,578),Vector2(680,650),90)
  place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(360,300),190)
  for e in G.EXITS:
@@ -44,59 +44,28 @@ func _ready():
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
  var playground=Sprite2D.new();playground.texture=load("res://world/angled/playground-open-v2.png");playground.centered=false;playground.scale=Vector2.ONE*(195.0/playground.texture.get_width())
  var foot=G.project(Vector2(900,350));playground.position=foot-Vector2(97,145);playground.z_index=int(foot.y/10)-1;add_child(playground)
+ for child in get_children():
+  if child is Sprite2D and child.material==null:child.use_parent_material=true
 
-func follow_player(point:Vector2):
- var basis=Transform2D(Vector2(.558,-.207),Vector2(.378,.315),Vector2.ZERO)
- point=basis*point+G.ORIGIN
- for sprite in building_sprites:
-  var bounds=Rect2(sprite.position,sprite.texture.get_size()*sprite.scale)
-  var obscures_actor=bounds.intersects(Rect2(point-Vector2(18,65),Vector2(36,65))) and sprite.z_index>int(point.y/10)
-  var near_entrance=point.distance_to(sprite.get_meta("entrance",Vector2(-99999,-99999)))<90
-  sprite.modulate.a=.58 if obscures_actor and not near_entrance else 1.0
+func follow_player(_point:Vector2):
+ # Shared character visibility now handles NPCs and the farmer after depth sorting.
+ pass
 
 func atlas(name:String,region:Rect2)->Texture2D:
  if not art_cache.has(name):art_cache[name]=load("res://world/town/"+name+"-atlas.png")
  var a=AtlasTexture.new();a.atlas=art_cache[name];a.region=region;return a
 func place_building(b:Array):
- if b[0]=="School":
-  var texture=load("res://world/angled/village-expansion-v1.png")
-  var cell=texture.get_size()/2.0
-  var a=AtlasTexture.new();a.atlas=texture;a.region=Rect2(0,0,665,620)
-  var sprite=Sprite2D.new();sprite.texture=a;sprite.centered=false
-  sprite.scale=Vector2.ONE*(260.0/cell.x)
-  var foot=G.project(G.door(b));sprite.position=foot-Vector2(130,230)
-  sprite.z_index=int(foot.y/10)-1;sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
-  return
- if b[5] in ["N","E"] and b[0] not in ["Police","Carpenter"]:
-  var names=["Inn","Restaurant","Store","Cafe","Ranch","Vet","Police","Carpenter"]
-  var index=names.find(b[0])
-  var texture=load("res://world/town/perimeter-shops-atlas.png")
-  var cell=texture.get_size()/Vector2(4,2)
-  var sprite=Sprite2D.new();sprite.texture=atlas("perimeter-shops",Rect2(Vector2(index%4,index/4)*cell,cell));sprite.centered=false
-  var width=230.0
-  sprite.scale=Vector2.ONE*(width/cell.x)
-  var center=G.project(Vector2(b[1]+b[3]/2.0,b[2]+b[4]/2.0))
-  sprite.position=center-Vector2(width/2,width*.72)
-  sprite.z_index=int(center.y/10)
-  sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
-  var plaque=Label.new();plaque.text=b[0];plaque.position=Vector2(cell.x*.22,cell.y*.60)
-  plaque.add_theme_font_size_override("font_size",25)
-  plaque.add_theme_color_override("font_color",Color("493523"))
-  var board=StyleBoxFlat.new();board.bg_color=Color("e8ce99");board.border_color=Color("795331");board.set_border_width_all(3);board.set_corner_radius_all(3)
-  board.content_margin_left=8;board.content_margin_right=8;board.content_margin_top=3;board.content_margin_bottom=3
-  plaque.add_theme_stylebox_override("normal",board);sprite.add_child(plaque)
-  return
- var a=ART[b[0]];var sprite=Sprite2D.new();sprite.texture=atlas(a[0],a[1]);sprite.centered=false
- if b[0] in ["Library","Vet","Fire"]:
-  var material=ShaderMaterial.new();material.shader=preload("res://world/town/AtlasBounds.gdshader")
-  material.set_shader_parameter("clipping_shape",{"Library":1,"Vet":2,"Fire":3}[b[0]]);sprite.material=material
- var scale_factor=(300.0 if b[5]=="W" else 250.0)/a[1].size.x
- var anchor:Vector2=a[2]
- if a[3]:sprite.flip_h=true;anchor.x=a[1].size.x-anchor.x
- sprite.scale=Vector2.ONE*scale_factor;sprite.position=G.project(G.door(b))-anchor*scale_factor
- sprite.z_index=int(G.project(G.door(b)).y/10)-1
- sprite.set_meta("entrance",G.project(G.door(b)));town_layer.add_child(sprite);building_sprites.append(sprite)
+ var foot=G.project(G.door(b))
+ var width=b[3]*G.AXIS_X.length()
+ var height=(b[4]+32.0)*G.AXIS_Y.length()
+ var sprite=preload("res://world/overhead/BuildingArt.gd").create(b[0],Vector2.ZERO,Transform2D.IDENTITY,Vector2.ZERO,width,height)
+ sprite.position+=foot
+ sprite.z_as_relative=true;sprite.z_index=int(foot.y/10)-1
+ sprite.set_meta("entrance",foot);town_layer.add_child(sprite);building_sprites.append(sprite)
 func place_decoration(sheet:String,region:Rect2,anchor:Vector2,point:Vector2,width:float):
+ if sheet=="garden" and region.position.y>650:
+  var tree=preload("res://world/overhead/PaintedGarden.gd").create(0,G.project(point),Transform2D.IDENTITY,Vector2.ZERO,width)
+  tree.z_as_relative=true;tree.z_index=int(G.project(point).y/10);add_child(tree);return
  var sprite=Sprite2D.new();sprite.texture=atlas(sheet,region);sprite.centered=false;sprite.scale=Vector2.ONE*(width/region.size.x)
  sprite.position=G.project(point)-anchor*sprite.scale;sprite.z_index=int(G.project(point).y/10);town_layer.add_child(sprite)
 func place_sign(text:String,point:Vector2):
@@ -119,21 +88,12 @@ func plant_frontage(b:Array):
    if start.distance_to(end)<140:continue
    add_garden(start,start.lerp(end,.22));add_garden(start.lerp(end,.78),end)
   else:add_garden(start,end)
- # A tree behind each block softens the non-entry side without hiding its street.
- var p=Vector2(r.position.x+25,r.position.y+18)
- place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,65)
 func add_garden(a:Vector2,b:Vector2):
- var start=G.project(a);var end=G.project(b)
- var count=maxi(1,int(ceil(start.distance_to(end)/90)))
- var texture=preload("res://world/angled/CoastalGardenArt.gd").texture(0 if (end.x-start.x)*(end.y-start.y)<0 else 1)
+ var count=maxi(1,int(a.distance_to(b)/46.0))
  for i in range(count):
-  var foot=start.lerp(end,(i+.5)/count)
-  var sprite=Sprite2D.new();sprite.texture=texture;sprite.centered=false
-  var width=start.distance_to(end)/count+10
-  sprite.scale=Vector2(1,1.16)*width/texture.get_width()
-  sprite.position=foot-Vector2(width*.5,texture.get_height()*sprite.scale.y*.82)
-  sprite.z_index=int(foot.y/10);town_layer.add_child(sprite)
-
+  var point=a.lerp(b,(i+.5)/count)
+  var bloom=preload("res://world/overhead/PaintedGarden.gd").create(2,G.project(point),Transform2D.IDENTITY,Vector2.ZERO,24+fposmod(point.x,7))
+  bloom.z_as_relative=true;bloom.z_index=int(G.project(point).y/10);add_child(bloom)
 func yard_sprite(texture:Texture2D,point:Vector2,width:float):
  var sprite=Sprite2D.new();sprite.texture=texture;sprite.centered=false
  sprite.scale=Vector2.ONE*width/texture.get_width()

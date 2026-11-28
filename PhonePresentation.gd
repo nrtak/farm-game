@@ -50,8 +50,15 @@ func _process(_delta):
 	f.health_label.show();f.health_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT);f.health_label.position=Vector2(0,9);f.health_label.size=Vector2(108,13);f.health_label.add_theme_font_size_override("font_size",10)
 	f.health_bar.tooltip_text="Energy %d / 100" % int(f.health)
 	var map=f.hud.get_node("MapButton");map.hide()
-	minimap.position=Vector2(f.date_label.position.x,132);minimap.size=Vector2(145,115);minimap.visible=character_panel.visible
-	f.quest_label.hide()
+	minimap.position=Vector2(f.date_label.position.x,132);minimap.size=Vector2(145,115)
+	minimap.visible=character_panel.visible and not f.inside_house and f.location!="shop"
+	var pin:String=preload("res://PlayerComfort.gd").settings(f).get("pin","")
+	f.quest_label.visible=not pin.is_empty() and not f.dialogue_open and not f.choosing_character and not f.sleep_in_progress
+	if f.quest_label.visible:
+		f.quest_label.text=pin;f.quest_label.max_lines_visible=1;f.quest_label.clip_text=true
+		f.quest_label.position=f.date_label.position+Vector2(0,f.date_label.size.y+8)
+		f.quest_label.size=Vector2(minf(360,f.get_viewport_rect().size.x-f.quest_label.position.x-24),f.quest_label.get_minimum_size().y)
+		minimap.position.y=maxf(132,f.quest_label.get_global_rect().end.y+8)
 	var action:String=f.interaction_action()
 	var npc
 	if action=="talk":npc=f.town.nearest_npc(f.player.position-f.TOWN_ORIGIN)

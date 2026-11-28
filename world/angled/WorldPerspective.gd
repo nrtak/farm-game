@@ -1,8 +1,12 @@
 extends Node2D
 # Presentation projection only: physics, saved positions and quest destinations stay in world units.
-const BASIS = Transform2D(Vector2(0.558,-0.207),Vector2(0.378,0.315),Vector2.ZERO)
-const TOWN_ZOOM = 1.9
+const BASIS = Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
+const TOWN_ZOOM = 1.5
+const INDOOR_BASIS = BASIS
+func presentation_basis()->Transform2D:
+	return INDOOR_BASIS if farm!=null and (farm.inside_house or farm.location=="shop") else BASIS
 var farm
+var character_visibility=preload("res://world/overhead/CharacterVisibility.gd").new()
 var layers: Array = []
 var actor_roots: Array = []
 var redraw_clock := 0.0
@@ -11,7 +15,7 @@ var travel_left := 0.0
 func depth_origin()->Vector2:
 	return Vector2.ZERO if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS else farm.polish.area_origin()
 func depth(foot:Vector2)->int:
-	return clampi(int((BASIS*(foot-depth_origin())).y*.1)+1000,1,4000)
+	return clampi(int((presentation_basis()*(foot-depth_origin())).y*.1)+1000,1,4000)
 func near_area(origin:Vector2,size:Vector2)->bool:
 	var inverse=farm.get_viewport().canvas_transform.affine_inverse()
 	var viewport=farm.get_viewport_rect().size
@@ -25,8 +29,11 @@ func begin_outdoor_pan(direction:Vector2):
 	travel_pan=-direction.normalized()*95.0
 	travel_left=.42
 func setup(f):
+	process_priority=100
 	farm=f;process_priority=1000
 	f.set_meta("angled_world",true)
+	f.set_meta("overhead_review",true)
+	var entrances=preload("res://world/overhead/Entrances.gd").new();entrances.farm=f;f.add_child(entrances)
 	var backdrop=preload("res://world/angled/WorldBackdrop.gd").new();backdrop.farm=f;f.add_child(backdrop)
 	var connections=preload("res://world/angled/ConnectionGround.gd").new();connections.farm=f;f.add_child(connections)
 	var cove=preload("res://world/angled/TidepoolCove.gd").new();cove.farm=f;f.add_child(cove)
@@ -47,14 +54,14 @@ func add_layer(host,kind:String,origin:Vector2):
 	layer.farm=farm;layer.host=host;layer.kind=kind;layer.position=origin
 	farm.add_child(layer);layers.append(layer)
 func manual_direction(direction:Vector2)->Vector2:
-	return (BASIS.affine_inverse()*direction).normalized()*minf(direction.length(),1.0) if direction.length()>0 else direction
+	return (presentation_basis().affine_inverse()*direction).normalized()*minf(direction.length(),1.0) if direction.length()>0 else direction
 func movement_velocity(direction:Vector2,speed:float)->Vector2:
 	var strength=minf(direction.length(),1.0)
 	if strength<=0.00001:return Vector2.ZERO
 	# Normalize in the visible ground plane, not the skewed logical coordinate system.
 	# .5 retains a calm regional pace while removing direction-dependent acceleration.
-	var projected=BASIS*direction.normalized()
-	return direction.normalized()*(speed*(1.0 if farm.location=="town" else .5)*strength/projected.length())
+	var projected=presentation_basis()*direction.normalized()
+	return direction.normalized()*(speed*.5*strength/projected.length())
 func _process(_delta):
 	if farm==null or not is_instance_valid(farm.player):return
 	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
@@ -62,20 +69,31 @@ func _process(_delta):
 		for area in ["mountain","tea","harbor","historic"]:farm.regions[area].show()
 	travel_left=maxf(0,travel_left-_delta)
 	var angled:bool=true
+	var basis=presentation_basis()
+	var screen_scale=clampf(farm.get_viewport_rect().size.y/603.0,.60,1.65)
 	# One renderer owns the viewport for every area. Camera2D remains only as
 	# compatibility storage for scripted festival zoom; it must never overwrite this transform.
 	farm.camera.enabled=false
-	var zoom=1.9 if not farm.festival_active else .85
+	var indoor=farm.inside_house or farm.location=="shop"
+	var zoom=1.5*screen_scale if not farm.festival_active else .85*screen_scale
 	if farm.location=="town":
 		if not farm.festival_active:farm.camera.zoom=Vector2.ONE*TOWN_ZOOM
-		zoom=farm.camera.zoom.x
-	var ground=BASIS if angled else Transform2D.IDENTITY
+		zoom=farm.camera.zoom.x*screen_scale
+	if indoor:
+		var floor_rect:Rect2=farm.interior.FLOOR if farm.inside_house else Rect2(110,170,880,620)
+		var viewport_size=farm.get_viewport_rect().size
+		# A room is framed by both axes, including expanded homes on 4:3 tablets.
+		zoom=minf(zoom,(viewport_size.x-64.0)/(floor_rect.size.x*.5))
+		# The farmer stands above the ground anchor. Reserve that full height,
+		# rather than fitting only the floor and clipping heads at the north edge.
+		zoom=minf(zoom,(viewport_size.y-24.0)/(floor_rect.size.y*.5+118.0))
+	var ground=basis if angled else Transform2D.IDENTITY
 	var view=ground.scaled(Vector2.ONE*zoom)
 	var camera_target:Vector2=farm.player.position
-	if farm.location=="shop":
-		var entrance_blend=clampf((farm.player.position.y-farm.SHOP_ORIGIN.y-500)/280,0,.55)
-		camera_target=camera_target.lerp(farm.SHOP_ORIGIN+Vector2(550,480),entrance_blend)
-	view.origin=farm.get_viewport_rect().size/2+Vector2(0,65)-view*camera_target
+	if indoor:
+		# Frame the entire rectangular room and its south exit at both review sizes.
+		camera_target=(farm.ROOM_ORIGIN+farm.interior.FLOOR.get_center() if farm.inside_house else farm.SHOP_ORIGIN+Vector2(550,480))-Vector2(0,82)
+	view.origin=farm.get_viewport_rect().size/2+(Vector2.ZERO if indoor else Vector2(0,65))-view*camera_target
 	if travel_left>0:view.origin+=travel_pan*pow(travel_left/.42,2)
 	farm.get_viewport().canvas_transform=view
 	if farm.location=="town" and not farm.inside_house:farm.town.visuals.follow_player(farm.player.position-farm.TOWN_ORIGIN)
@@ -88,14 +106,14 @@ func _process(_delta):
 		var row:int=int(frame/4)
 		var index=(3 if row==1 else row)*4+frame%4
 		index=clampi(index,0,farm.side_offsets.size()-1)
-		var actor_scale=.50 if farm.inside_house or farm.location=="shop" else .38
+		var actor_scale=.50 if farm.inside_house or farm.location=="shop" else .42
 		var offset:Vector2=farm.side_offsets[index]*farm.front_scale*actor_scale
 		if farm.farmer.flip_h:offset.x*=-1
-		farm.farmer.transform=BASIS.affine_inverse()*Transform2D(0,Vector2.ONE*farm.front_scale*actor_scale,0,offset)
+		farm.farmer.transform=basis.affine_inverse()*Transform2D(0,Vector2.ONE*farm.front_scale*actor_scale,0,offset)
 		farm.player.z_index=depth(farm.player.position)
 	if farm.item_moment.visible:
 		var lift=Vector2(0,-98-sin((.9-farm.pickup_time)*PI/.9)*5)
-		farm.item_moment.transform=(BASIS.affine_inverse() if angled else Transform2D.IDENTITY)*Transform2D(0,Vector2.ONE*.7,0,lift)
+		farm.item_moment.transform=(basis.affine_inverse() if angled else Transform2D.IDENTITY)*Transform2D(0,Vector2.ONE*.7,0,lift)
 	redraw_clock+=_delta
 	for layer in layers:
 		layer.visible=layer.active() and (layer.kind in ["home","room"] or near_area(layer.position,Vector2(3000,2000) if layer.kind=="farm" else Vector2(1600,1200)))
@@ -103,17 +121,27 @@ func _process(_delta):
 			layer.refresh_props()
 			if redraw_clock>=.12:layer.queue_redraw()
 	if redraw_clock>=.12:redraw_clock=0
+	var visible_actors:Array=[]
 	for root in actor_roots:
 		if not root.visible:continue
 		for actor in root.get_children():
 			if actor.get_script()!=preload("res://Npc.gd") and actor.get_script()!=preload("res://AmbientPet.gd"):continue
-			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (.55 if farm.location=="shop" or farm.inside_house else .40)
-			actor.set_meta("ground_projection",BASIS)
-			actor.transform=Transform2D(BASIS.affine_inverse().x*size,BASIS.affine_inverse().y*size,actor.position)
+			visible_actors.append(actor)
+			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (.55 if farm.location=="shop" or farm.inside_house else .44)
+			actor.set_meta("ground_projection",basis)
+			actor.transform=Transform2D(basis.affine_inverse().x*size,basis.affine_inverse().y*size,actor.position)
 			actor.z_as_relative=false;actor.z_index=depth(actor.global_position)
 
 	if farm.has_node("FarmDog"):
 		var dog=farm.get_node("FarmDog")
 		var pet_size=.45 if dog.adult(farm) else .31
-		dog.pet.transform=Transform2D(BASIS.affine_inverse().x*pet_size,BASIS.affine_inverse().y*pet_size,dog.pet.position)
+		dog.pet.transform=Transform2D(basis.affine_inverse().x*pet_size,basis.affine_inverse().y*pet_size,dog.pet.position)
 		dog.pet.z_as_relative=false;dog.pet.z_index=depth(dog.pet.position)
+
+	var occluders:Array=[]
+	for layer in layers:
+		if layer.visible:occluders.append_array(layer.props)
+	if farm.town.is_visible_in_tree():
+		for child in farm.town.visuals.get_children():
+			if child is Sprite2D:occluders.append(child)
+	character_visibility.update(farm,visible_actors,occluders)

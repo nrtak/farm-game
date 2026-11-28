@@ -1,5 +1,5 @@
 extends Node2D
-const B=Transform2D(Vector2(.558,-.207),Vector2(.378,.315),Vector2.ZERO)
+const B=Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
 const FINISH=preload("res://world/angled/TerrainFinish.gd")
 const CENTER=Vector2(-610,-180)
 # Water outline measured from the painted basin, including the northern shelves
@@ -28,12 +28,18 @@ func _ready():
  farm.season_scenery.materials.append(seasonal);seasonal.set_shader_parameter("season",float(int((farm.day-1)/28)%4))
  var body=StaticBody2D.new();body.collision_layer=16;body.collision_mask=0
  var water=CollisionPolygon2D.new();water.polygon=pool();body.add_child(water);add_child(body)
- var art=Sprite2D.new();art.use_parent_material=true;art.texture=load("res://world/angled/tidepool-cove-v1.png")
- var ratio=600.0/art.texture.get_width()
- art.transform=B.affine_inverse()*Transform2D(0,Vector2(ratio,ratio*.72),0,B*CENTER)
- add_child(art)
+ var paint=preload("res://world/painted/PaintedArt.gd")
+ var rim=PackedVector2Array(WATER_OUTLINE)
+ for i in range(rim.size()):
+  for t in [0.0,.5]:
+   var foot=rim[i].lerp(rim[(i+1)%rim.size()],t).lerp(CENTER,.025)
+   add_child(paint.create("coastal-painted",3,foot,B,origin,42+fposmod(foot.x,12)))
+ for i in range(12):
+  var foot=CENTER+Vector2(cos(i*2.399)*190,sin(i*2.399)*100)
+  if not Geometry2D.is_point_in_polygon(foot,pool()):continue
+  var coral=paint.create("coastal-painted",4,foot,B,origin,30+posmod(i*7,18));coral.z_index=-980;coral.modulate=Color(.70,.92,.95,.88);add_child(coral)
  for foot in PALMS:
-  var palm=Sprite2D.new();palm.use_parent_material=true;palm.texture=preload("res://world/angled/CoastalGardenArt.gd").texture(3);palm.centered=false
+  var palm=Sprite2D.new();palm.use_parent_material=true;palm.texture=paint.texture("coastal-painted",0);palm.centered=false
   var size=palm.texture.get_size();var scale=96.0/size.x
   palm.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*scale,0,B*foot-Vector2(48,size.y*scale*.95))
   palm.z_as_relative=false;palm.z_index=1000+int((B*(origin+foot)).y*.1);add_child(palm)
@@ -48,6 +54,7 @@ func _draw():
  FINISH.shore_water(self,sea,origin)
  FINISH.natural(self,land(),origin,"sand",land())
  FINISH.shoreline(self,PackedVector2Array(COAST),origin,true)
+ FINISH.shore_water(self,pool(),origin)
  FINISH.timber(self,Vector2(370,300),Vector2(100,225),62,origin)
  # Shells and tiny pebbles mark the open sand around the protected basin.
  var rng=RandomNumberGenerator.new();rng.seed=928

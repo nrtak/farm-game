@@ -21,19 +21,11 @@ func _ready():
   paving.append(shape)
 func quad(r:Rect2,c:Color):draw_colored_polygon(G.polygon(r),c)
 func stone(tile:Rect2,tone:Color,wear:float):
- if stone_texture==null:
-  var noise=FINISH.noise_at(512,.06);var grit=FINISH.noise_at(901,.37)
-  var image=Image.create(128,128,false,Image.FORMAT_RGBA8)
-  for y in range(128):
-   for x in range(128):
-    var shade=.94+noise.get_noise_2d(x,y)*.13+grit.get_noise_2d(x,y)*.055
-    image.set_pixel(x,y,Color(shade,shade,shade,1))
-  stone_texture=ImageTexture.create_from_image(image)
- var poly=G.polygon(tile)
- var uv=PackedVector2Array([tile.position/128.0,(tile.position+Vector2(tile.size.x,0))/128.0,tile.end/128.0,(tile.position+Vector2(0,tile.size.y))/128.0])
- draw_polygon(poly,PackedColorArray([tone.lightened(.06),tone,tone.darkened(.04),tone]),uv,stone_texture)
- if wear>.48:
-  draw_line(poly[0]+Vector2(1,0),poly[1]-Vector2(1,0),tone.lightened(.13),.55,true)
+ var art=preload("res://world/painted/PaintedArt.gd")
+ var r=art.region("paving-stones",int(wear*3.99))
+ var dimensions=art.sheet("paving-stones").get_size()
+ var uv=PackedVector2Array([r.position/dimensions,(r.position+Vector2(r.size.x,0))/dimensions,r.end/dimensions,(r.position+Vector2(0,r.size.y))/dimensions])
+ draw_polygon(G.polygon(tile),PackedColorArray([Color.WHITE.lerp(tone,.18)]),uv,art.sheet("paving-stones"))
 func _draw():
  if data==null or data.is_empty():return
  var rng=RandomNumberGenerator.new();rng.seed=817
@@ -62,10 +54,10 @@ func _draw():
     var flower=G.project(Vector2(x+8+n*13,row-49))
     draw_circle(flower,3.5,Color("4f713c"))
     draw_circle(flower+Vector2(0,-2),1.8,Color("efd0a0") if n%2==0 else Color("dca0b4"))
- for y in range(150,1730,10):
-  for x in range(45,2170,14):
-   var p=Vector2(x+(7 if y%20==0 else 0),y)
-   var center=p+Vector2(7,5)
+ for y in range(150,1730,20):
+  for x in range(45,2170,28):
+   var p=Vector2(x+(14 if y%40==0 else 0),y)
+   var center=p+Vector2(14,10)
    if not G.on_road(center,data):continue
    var depth=transition_depth(center)
    var coverage=smoothstep(-110,170,depth)
@@ -76,7 +68,7 @@ func _draw():
    var tone=colors[rng.randi_range(0,colors.size()-1)]
    var buried=1.0-coverage
    tone=tone.lerp(Color("bfa276"),buried*.65+maxf(0,patch)*.10)
-   var tile=Rect2(p+Vector2(wear*.7,0),Vector2(13.2-wear*.5,9.2))
+   var tile=Rect2(p+Vector2(wear*.7,0),Vector2(27.0-wear*.5,18.8))
    # Individual stones extend past the old cut line; no clipped half bricks.
    quad(tile.grow(.35),Color("b9a486"));stone(tile,tone,wear)
    if buried>.03 or wear>.84:

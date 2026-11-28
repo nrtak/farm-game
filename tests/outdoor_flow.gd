@@ -4,8 +4,8 @@ func run():
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true}
  f.travel_to("town",f.town.arrival("farm"),false)
- f.running=false;assert(f.movement_speed()==145)
- f.running=true;assert(f.movement_speed()==210)
+ f.running=false;assert(f.movement_speed()==f.SPEED)
+ f.running=true;assert(f.movement_speed()==f.RUN_SPEED)
  f.travel_to("historic",Vector2(1440,1060),false)
  for y in range(1060,420,-8):
   assert(f.regions.historic.is_walkable(Vector2(1440,y)),"Straight arrival-to-shrine lane")
@@ -44,5 +44,5 @@ func run():
  f.joystick.finger=9;f.joystick.direction=Vector2.RIGHT;f.player.velocity=Vector2.RIGHT*200
  f.walk_to_area("town",f.town.arrival("harbor"))
  assert(f.inside_house and f.joystick.direction==Vector2.ZERO and f.perspective.travel_left==0,"Weather redirect must not restore outdoor input or glide")
- print("PASS: calmer town speed, straight shrine and harbor routes, west falls, touch release and bounded camera glide")
+ print("PASS: consistent connected town speed, straight shrine and harbor routes, west falls, touch release and bounded camera glide")
  quit()

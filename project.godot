@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="Tea Blossom Hills"
 config/version="0.4.0"
-config/description="World Rebuild Edition · Build 200"
+config/description="Overhead World Edition · Build 304"
 config/icon="res://assets/tea-blossom-hills-icon.png"
 run/main_scene="res://Main.tscn"
 run/main_scene.town_review="res://concepts/town-rebuild/TownRebuild.tscn"
@@ -26,6 +26,3 @@ textures/default_filters/use_nearest_mipmap_filter=false
 [input_devices]
 pointing/emulate_touch_from_mouse=true
 pointing/emulate_mouse_from_touch=true
-
-
-

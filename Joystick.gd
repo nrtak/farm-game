@@ -15,8 +15,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var local: Vector2 = event.position - global_position
-		if event.canceled and event.index==finger:
-			reset_stick();return
+		if event.canceled:
+			if event.index==finger:
+				reset_stick();get_viewport().set_input_as_handled()
+			return
 		if event.pressed and finger == -1 and local.distance_to(size / 2) < stick_radius + 14:
 			finger = event.index
 			update_knob(local)
@@ -26,6 +28,7 @@ func _input(event: InputEvent) -> void:
 			direction = Vector2.ZERO
 			knob = Vector2.ZERO
 			queue_redraw()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == finger:
 		update_knob(event.position - global_position)
 		get_viewport().set_input_as_handled()

@@ -34,6 +34,9 @@ static func daylight(minute: float) -> Color:
 	return colors[-1]
 func _unhandled_input(event: InputEvent) -> void:
 	if farm == null or farm.choosing_character or farm.dialogue_open or farm.confirming_sleep or farm.sleep_in_progress or farm.paused_by_player: return
+	# Native touch and mouse events are handled once. Their emulated counterparts
+	# can arrive after the stick releases and must not create a second walk target.
+	if event.device==InputEvent.DEVICE_ID_EMULATION:return
 	if farm.joystick.finger!=-1:return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled: tap(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed: tap(event.position)

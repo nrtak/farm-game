@@ -1,6 +1,6 @@
 {
-  "build": "303",
-  "content": "Connected World Edition - Tidepool Cove and Terrain Update",
+  "build": "304",
   "version": "0.4.0",
-  "edition": "Connected World Edition"
+  "edition": "Overhead World Edition",
+  "content": "Overhead outdoor world and interiors, painted artwork, improved entrances and character visibility"
 }

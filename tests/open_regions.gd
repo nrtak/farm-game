@@ -13,6 +13,7 @@ func run():
 		"historic":[[Vector2(420,550),Vector2(1050,550)],[Vector2(420,700),Vector2(1050,700)],[Vector2(406,363),Vector2(406,600)]],
 		"harbor":[[Vector2(1480,660),Vector2(500,660)],[Vector2(1480,585),Vector2(1480,660)],[Vector2(600,660),Vector2(600,990)],[Vector2(665,550),Vector2(665,660)],[Vector2(1016,610),Vector2(1016,660)]],
 		"tea":[[Vector2(80,665),Vector2(1260,665)],[Vector2(453,665),Vector2(453,330)],[Vector2(1042,630),Vector2(1042,665)],[Vector2(860,700),Vector2(860,1050)],[Vector2(1200,700),Vector2(1200,1000)]]}
+	routes.farm=preload("res://WideRoads.gd").ROUTES.farm.duplicate()+[[Vector2(850,700),Vector2(850,1450)],[Vector2(700,580),Vector2(1400,580)],[Vector2(630,970),Vector2(850,970)],[Vector2(850,1460),Vector2(2000,1460)]]
 	routes.town=f.town.street_routes()
 	for area in routes:
 		f.travel_to(area,routes[area][0][0],false)

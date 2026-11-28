@@ -5,9 +5,12 @@ func run():
 	var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
 	f.set_physics_process(false);f.choose_character("boy");f.close_dialogue()
 	f.travel_to("harbor",Vector2(800,650),false);await process_frame
+	var harbor_height=(f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()).size.y
 	f.travel_to("town",f.town.arrival("farm"),false);await process_frame
 	assert((f.perspective.BASIS*f.farmer.transform).y.normalized().dot(Vector2.DOWN)>.999,"Town return keeps farmer upright on screen")
-	assert(f.farmer.scale.x<1,"Town return preserves character size")
+	var town_height=(f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()).size.y
+	assert(absf(town_height-harbor_height)<2,"Town return preserves displayed character size")
+	assert(town_height>f.get_viewport_rect().size.y*.12 and town_height<f.get_viewport_rect().size.y*.25,"Character remains readable without dominating the phone view")
 	for area in f.regions:
 		for title in preload("res://ApprovedMapLayout.gd").doors(area):
 			assert(f.REGIONAL_ROOMS[title][1]==preload("res://ApprovedMapLayout.gd").doors(area)[title],"Artwork and automatic doorway agree")

@@ -1,6 +1,6 @@
 extends Node2D
 # A visual replay of the settled morning job; never mutates crops or inventory.
-const PARK=Vector2(2150,250)
+const PARK=Vector2(2320,250)
 var farm
 var sprite:Sprite2D
 var foot= PARK
@@ -18,10 +18,10 @@ func _process(delta):
  if day!=farm.day:
   day=farm.day;foot=PARK;route.clear();index=0
   if int(s.get("morning",-1))==day and not s.get("harvest_route",[]).is_empty():
-   route.append(Vector2(PARK.x,650))
+   route.append(Vector2(PARK.x,820))
    for pair in s.harvest_route:
     if pair is Array and pair.size()==2:route.append(Vector2(float(pair[0]),float(pair[1])))
-   route.append(Vector2(PARK.x,route.back().y));route.append(Vector2(PARK.x,650));route.append(PARK)
+   route.append(Vector2(PARK.x,route.back().y));route.append(Vector2(PARK.x,820));route.append(PARK)
  var moving=false
  if farm.window_focused and not farm.paused_by_player and not farm.dialogue_open and index<route.size():
   # Yield instead of visually driving through the farmer.

@@ -25,7 +25,8 @@ func run():
 	assert(not f.camera.enabled and (b*f.perspective.manual_direction(Vector2.RIGHT)).normalized().dot(Vector2.RIGHT)>.999)
 	var town_screen=f.get_canvas_transform()*f.player.position
 	assert(town_screen.distance_to(f.get_viewport_rect().size/2+Vector2(0,65))<.1,"Town shares the regional camera anchor")
-	assert(is_equal_approx((b*f.perspective.movement_velocity(f.perspective.manual_direction(Vector2.RIGHT),145)).length(),145),"Town keeps its approved visible walking pace")
+	f.running=false
+	assert(is_equal_approx((b*f.perspective.movement_velocity(f.perspective.manual_direction(Vector2.RIGHT),f.movement_speed())).length(),100),"Town shares the connected outdoor walking pace")
 	assert(f.perspective.movement_velocity(Vector2.ZERO,145)==Vector2.ZERO)
 	for room in f.shops:
 		f.enter_shop(room,true);await process_frame

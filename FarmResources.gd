@@ -1,6 +1,6 @@
 extends Node2D
 
-const WELL := Vector2(2180, 640)
+const WELL := Vector2(1230, 490)
 const WATER_CAPACITY := 24
 const WOOD_SPOTS := {"farm": [Vector2(350,1400),Vector2(650,1640),Vector2(1950,1640),Vector2(850,700)], "mountain": [Vector2(620,670),Vector2(1030,740),Vector2(880,970)]}
 var farm
@@ -92,7 +92,7 @@ func _draw() -> void:
 			draw_circle(p+Vector2(30,-10),8,Color("d4b981"))
 			draw_line(p,p+Vector2(5,-25),Color("765639"),7,true)
 
-	if farm.location == "farm" and farm.interior_progress.get("greenhouse",false):
+	if farm.location == "farm" and farm.interior_progress.get("greenhouse",false) and not farm.has_meta("overhead_review"):
 		draw_rect(Rect2(400,1310,500,250),Color("88714d"))
 		draw_colored_polygon(PackedVector2Array([Vector2(400,1370),Vector2(650,1245),Vector2(900,1370)]),Color("9bbcaf"))
 		for x in range(420,880,85):

@@ -4,16 +4,7 @@ static var tones:Texture2D
 static var soil_tones:Texture2D
 static var water_tones:Texture2D
 static func water_texture()->Texture2D:
- if water_tones==null:
-  var image=Image.create(128,128,false,Image.FORMAT_RGBA8)
-  for y in range(128):
-   for x in range(128):
-    var u=TAU*x/128.0;var v=TAU*y/128.0
-    var broad=.5+.20*sin(u+sin(v))+.16*cos(v*2+sin(u))
-    var ripple=pow(maxf(0,sin(u*7+sin(v*5))*cos(v*6+sin(u*4))),6)*.12
-    image.set_pixel(x,y,Color("397f94").lerp(Color("80bfbe"),clampf(broad+ripple,0,1)))
-  water_tones=ImageTexture.create_from_image(image)
- return water_tones
+ return preload("res://world/painted/PaintedArt.gd").material_texture("water")
 static func water(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
  var uv=PackedVector2Array()
  for p in poly:uv.append((p+origin)/380.0)
@@ -149,8 +140,8 @@ static func rounded(poly:PackedVector2Array) -> PackedVector2Array:
 # Bake each surface once; ordinary redraws only draw the cached texture.
 static var natural_surfaces:Dictionary={}
 static var meadow_tones:Texture2D
-const GRAIN=3.0
-const FINISH_REVISION="natural-v3"
+const GRAIN=2.0
+const FINISH_REVISION="painted-world-v2"
 static func noise_at(seed_value:int,frequency:float)->FastNoiseLite:
  var noise=FastNoiseLite.new();noise.seed=seed_value;noise.frequency=frequency
  noise.fractal_octaves=3;noise.fractal_gain=.52
@@ -173,9 +164,7 @@ static func meadow_texture()->Texture2D:
   if OS.get_environment("FARM_BAKE_TERRAIN")=="1":image.save_png("res://world/terrain/meadow-v3.png")
  return meadow_tones
 static func grass_variation(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
- var uv=PackedVector2Array()
- for p in poly:uv.append((p+origin)/2048.0)
- canvas.draw_polygon(poly,PackedColorArray([Color.WHITE]),uv,meadow_texture())
+ preload("res://world/painted/PaintedArt.gd").fill(canvas,poly,"grass",400.0,Color.WHITE,origin)
 static func dirt(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
  natural(canvas,poly,origin,"dirt")
 static func natural(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO,kind:String="dirt",coast:PackedVector2Array=PackedVector2Array()):
@@ -228,9 +217,10 @@ static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coas
   for x in range(width-2,0,-1):
    var i=y*width+x
    distance[i]=minf(distance[i],minf(distance[i+1]+1.0,minf(distance[i+width]+1.0,minf(distance[i+width-1]+1.414214,distance[i+width+1]+1.414214))))
- var broad=noise_at(307,.008);var clumps=noise_at(713,.043);var fine=noise_at(119,.29)
+ var broad=noise_at(307,.008);var clumps=noise_at(713,.034);var fine=noise_at(119,.29)
  var image=Image.create(width,height,false,Image.FORMAT_RGBA8)
  var dark=Color("b99d70");var light=Color("d4bb8e")
+ var painted=preload("res://world/painted/PaintedArt.gd").source_image("material-sand" if kind=="sand" else "earth")
  if kind=="sand":dark=Color("c8b781");light=Color("e5d6a6")
  elif kind=="field":dark=Color("8f7049");light=Color("ac8b5b")
  for y in range(height):
@@ -242,8 +232,8 @@ static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coas
    var n=broad.get_noise_2dv(world);var clump=clumps.get_noise_2dv(world);var grit=fine.get_noise_2dv(world)
    # Irregular fingers, surviving grass islands and tiny earth flecks. The
    # narrow coverage threshold keeps individual clumps crisp through the blend.
-   var edge=signed_distance/(feather*.90)+n*.85+clump*1.65+grit*.48
-   var alpha=smoothstep(-.20,.20,edge)
+   var edge=signed_distance/(feather*.90)+n*.95+clump*1.25+grit*.18
+   var alpha=smoothstep(-.35,.35,edge)
    if kind=="sand" and not coast.is_empty():
     var local=world-origin
     if Geometry2D.is_point_in_polygon(local,coast):alpha=1.0
@@ -254,6 +244,12 @@ static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coas
    if kind!="field":
     var shoulder=(1.0-smoothstep(0,feather,signed_distance))*.22
     color=color.lerp(Color("b0ad70") if kind=="dirt" else Color("c1bc84"),shoulder)
+   if painted!=null:
+    var tx=posmod(int(floor(world.x/500.0*painted.get_width())),painted.get_width())
+    var ty=posmod(int(floor(world.y/500.0*painted.get_height())),painted.get_height())
+    color=painted.get_pixel(tx,ty)
+    if kind=="field":color=color.darkened(.34)
+    else:color=color.darkened(maxf(0,(.5-tone)*.10))
    color.a=alpha;image.set_pixel(x,y,color)
  return {"bounds":bounds,"texture":ImageTexture.create_from_image(image)}
 
@@ -292,7 +288,7 @@ static func timber(canvas:CanvasItem,a:Vector2,b:Vector2,width:float,origin:Vect
   var wear=.5+.5*sin((p.x+origin.x)*.19+(p.y+origin.y)*.37)
   var half=width*.5+wear*4
   var shape=PackedVector2Array([p-side*half,p+side*half,p+direction*16+side*(half-1),p+direction*16-side*(half-1)])
-  canvas.draw_colored_polygon(shape,Color("967752").lerp(Color("b89a6c"),wear))
+  preload("res://world/painted/PaintedArt.gd").fill(canvas,shape,"material-wood-floor",320.0,Color(.84,.80,.72),origin)
   canvas.draw_line(p-side*(half-2),p+side*(half-2),Color(.89,.78,.57,.6),1.2,true)
   canvas.draw_line(p-direction*1+side*(half-4),p-direction*1-side*(half-4),Color(.32,.25,.17,.35),1.4,true)
   for edge in [-1,1]:

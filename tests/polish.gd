@@ -7,8 +7,9 @@ func run():
 	f.set_physics_process(false)
 	f.choose_character("boy")
 	f.interior_progress.story = {"intro":true}
-	for point in [Vector2(1000,-100),Vector2(100,400),Vector2(2350,280),Vector2(2550,1900)]:
+	for point in [Vector2(1000,-100),Vector2(100,400),Vector2(1800,300),Vector2(2550,1900)]:
 		assert(not f.is_walkable(point),"Distant scenery and tree/water clusters are blocked")
+	assert(f.is_walkable(Vector2(2350,280)),"Former barn site has no invisible obstacle")
 	f.travel_to("farm",Vector2(900,1050),false)
 	f.polish.plan(f.FARM_EXIT)
 	assert(not f.polish.path.is_empty())

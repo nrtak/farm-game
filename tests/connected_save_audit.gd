@@ -11,7 +11,7 @@ func run():
    var expected=f.player.position;var data=f.read_saved_json(f.SAVE_FILE)
    if version<25:
     var old=old_origins[area]+local
-    if area=="town":old=old_origins.town+f.perspective.BASIS*local+f.town.G.ORIGIN
+    if area=="town":old=old_origins.town+f.town.G.B*local+f.town.G.ORIGIN
     elif version==24 and area=="mountain":old=Vector2(18000,-6000)+local
     elif version==24 and area=="tea":old=Vector2(19600,-5775)+local
     data.x=old.x;data.y=old.y

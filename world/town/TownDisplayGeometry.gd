@@ -1,7 +1,7 @@
 extends RefCounted
 const ORIGIN=Vector2(120,1050)
-const AXIS_X=Vector2(.86,-.32)
-const AXIS_Y=Vector2(.58,.48)
+const AXIS_X=Vector2(0.771329365,-0.001062925)
+const AXIS_Y=Vector2(0.002480159,0.763534580)
 const WORLD=Rect2(165,275,1735,1310)
 const ALIASES={"Library":"Archive","Police":"Police Box","Fire":"Fire Station","Hospital":"Clinic","Store":"General Store","Cafe":"Caf\u00e9","Carpenter":"Carpentry","Vet":"Veterinarian"}
 const EXITS=[["Highlands",Vector2(1300,274),Vector2(1300,365)],["Harbor",Vector2(164,910),Vector2(260,910)],["Shrine",Vector2(360,274),Vector2(360,470)],["Farm",Vector2(1300,1586),Vector2(1300,1480)]]
