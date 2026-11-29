@@ -19,6 +19,8 @@ static func regions_for(sprite:Sprite2D,people:Array,basis:Transform2D)->PackedV
 	for person in people:
 		if depth<=person.depth:continue
 		var region:Rect2=person.bounds.grow(4)
+		if person.get("farmer",false) and sprite.has_meta("overhead_building"):
+			region=region.grow_individual(7,2,7,14)
 		if not bounds.intersects(region):continue
 		var center=region.get_center();var radius=region.size*.5
 		result.append(Vector4(center.x,center.y,radius.x,radius.y))
@@ -28,7 +30,10 @@ static func regions_for(sprite:Sprite2D,people:Array,basis:Transform2D)->PackedV
 func update(farm,actors:Array,candidates:Array):
 	var basis=farm.perspective.presentation_basis()
 	var people:Array=[]
-	if farm.player.is_visible_in_tree() and not farm.sleep_in_progress:people.append(body(farm.farmer,basis))
+	if farm.player.is_visible_in_tree() and not farm.sleep_in_progress:
+		var farmer=body(farm.farmer,basis)
+		farmer.farmer=true
+		people.append(farmer)
 	for actor in actors:
 		if actor.get_script()==preload("res://Npc.gd") and actor.is_visible_in_tree() and is_instance_valid(actor.sprite):people.append(body(actor.sprite,basis))
 	var active:Dictionary={}

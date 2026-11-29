@@ -1,0 +1,47 @@
+extends SceneTree
+func _initialize():call_deferred("run")
+func run():
+ var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
+ f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=800
+ var boundaries
+ for child in f.get_children():
+  if child.get_script()==preload("res://world/overhead/LandBoundaries.gd"):boundaries=child
+ assert(boundaries!=null and boundaries.segments.size()>10)
+ for edge in boundaries.segments:
+  assert(boundaries.clear(edge.safe) and not boundaries.clear(edge.blocked),"A fence marks an actual blocked-ground boundary, never a two-way crossing")
+ assert(boundaries.get_child_count()==boundaries.segments.size(),"All sampled retained land boundaries are visibly marked")
+ var opened=0
+ for area in ["tea","mountain","harbor"]:
+  var region=f.regions[area]
+  for rect in preload("res://ApprovedMapLayout.gd").scenery(area):
+   for x in range(int(rect.position.x)+25,int(rect.end.x)-20,40):
+    for y in range(int(rect.position.y)+25,int(rect.end.y)-20,40):
+     if region.is_walkable(Vector2(x,y)):opened+=1
+  for trunk in region.scenery_circles:assert(not region.is_walkable(trunk[0]),"Visible trunk remains solid")
+ assert(opened>20,"Grass inside former artwork-sized forest blocks is now open")
+ var reached=0
+ for door in preload("res://DoorEntry.gd").doors(f):
+  var area="town"
+  if door.name in ["Home","Barn","Greenhouse"]:area="farm"
+  elif f.REGIONAL_ROOMS.has(door.name):area=f.REGIONAL_ROOMS[door.name][0]
+  var origin=preload("res://OutdoorContinuity.gd").origin_for(f,area)
+  var rear=Vector2.INF
+  f.travel_to(area,door.point+door.out*100-origin,false);f.close_dialogue();f.door_retry=0;await physics_frame
+  for distance in range(260,601,32):
+   var candidate:Vector2=door.point-door.out*distance
+   if f.polish.clear_position(candidate):rear=candidate;break
+  if rear==Vector2.INF:continue
+  f.player.position=rear;f.polish.plan(door.point)
+  assert(not f.polish.path.is_empty(),"Door reachable from rear: "+door.name)
+  var final_approach:Vector2=f.polish.path[-2]-door.point
+  assert(final_approach.dot(door.out)>20,"Rear route includes a front approach: "+door.name)
+  var entered=false
+  for step in range(4000):
+   var before=f.player.position;f.player.velocity=f.polish.direction(Vector2.ZERO)*240
+   if not f.polish.path.is_empty():f.player.velocity=f.player.velocity.limit_length(f.player.position.distance_to(f.polish.path[0])*60)
+   f.player.move_and_slide();f.polish.constrain_motion(before);f.check_walk_exits()
+   if f.inside_house or f.location=="shop":entered=true;break
+  assert(entered,"Physical route around building enters front door: "+door.name);reached+=1
+ assert(reached>=5,"Several rear approaches are exercised")
+ print("PASS: "+str(boundaries.segments.size())+" visible retained-land boundary segments, "+str(opened)+" newly open grass samples, solid visible tree trunks and "+str(reached)+" physical rear-to-front building entries")
+ quit()

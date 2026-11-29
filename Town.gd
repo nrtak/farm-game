@@ -10,6 +10,7 @@ const G=preload("res://world/town/TownGeometry.gd")
 var BUILDINGS:Array=[]
 var data:Dictionary={}
 var garden_sites:Array=[]
+var resident_buildings:Array[Rect2]=[]
 var visuals:Node2D
 var npcs: Array[Node2D] = []
 var visitors: Array[Node2D] = []
@@ -26,12 +27,23 @@ const EXTRA_DIALOGUE := {
 const REST_BENCHES := [Rect2(1540, 562.963, 105, 23.7037), Rect2(1400, 590, 105, 23.7037)]
 var solids: Array[Rect2] = []
 var navigation := AStarGrid2D.new()
+var walk_obstacles:Dictionary={}
+var route_cells:Dictionary={}
+const WALK_BUCKET:=128.0
+var foot_samples:Array[Vector2]=[]
 var land_outline := PackedVector2Array()
 const TREE_CLUSTERS := []
 
 func _ready() -> void:
  data=G.layout();garden_sites=preload("res://world/town/VillageGardens.gd").sites(data)
+ for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
+  foot_samples.append(G.unproject(offset))
+ for b in data.buildings:register_walk_obstacle(G.rect(b.slice(1,5)))
+ register_walk_obstacle(G.rect(data.fountain))
+ for tree in garden_sites:register_walk_obstacle(Rect2(tree-Vector2(10,10),Vector2(20,20)))
  visuals=preload("res://world/town/TownVisuals.gd").new();add_child(visuals)
+ for sprite in visuals.building_sprites:
+  resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(sprite,self))
  for b in data.buildings:
   var raw=Rect2(b[1],b[2],b[3],b[4])
   BUILDINGS.append({"name":G.ALIASES.get(b[0],b[0]),"rect":raw,"door":G.project(G.door(b)),"back":G.project(G.back(b)),"facing":b[5],"raw_door":G.door(b)})
@@ -53,11 +65,12 @@ func safe_point(point:Vector2)->Vector2:
    if is_walkable(p):return p
  return G.project(Vector2(1300,910))
 func safe_npc_point(point:Vector2)->Vector2:
- for radius in range(0,600,16):
+ if is_npc_walkable(point):return point
+ for radius in range(16,600,16):
   for i in range(32):
    var p=point+Vector2.from_angle(i*TAU/32)*radius
    if is_npc_walkable(p):return p
- return G.project(Vector2(850,850))
+ return preload("res://world/overhead/BuildingArt.gd").nearest_open_ground(self,point,SIZE)
 func return_point(service:String)->Vector2:
  for b in BUILDINGS:
   if b.name==service:return safe_point(b.back)
@@ -125,12 +138,18 @@ func walk_route(start:Vector2,destinations:Array)->Array:
   navigation.cell_size=Vector2(40,40)
   navigation.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
   navigation.update()
+  route_cells.clear()
   for y in range(7,39):
    for x in range(4,47):
-    navigation.set_point_solid(Vector2i(x,y),not is_npc_walkable(G.project(Vector2(x,y)*40)))
+    var id=Vector2i(x,y)
+    var position_on_map=G.project(Vector2(x,y)*40)
+    var open=is_npc_walkable(position_on_map)
+    navigation.set_point_solid(id,not open)
+    if open:route_cells[id]=position_on_map
  var result=[]
  var cursor=start
  for destination in destinations:
+  if not is_npc_walkable(cursor) or not is_npc_walkable(destination):continue
   var from_id=nearest_route_cell(cursor)
   var to_id=nearest_route_cell(destination)
   var ids=navigation.get_id_path(from_id,to_id)
@@ -146,16 +165,23 @@ func walk_route(start:Vector2,destinations:Array)->Array:
    segment.append(destination);result.append_array(segment);cursor=destination
  return result
 func nearest_route_cell(point:Vector2)->Vector2i:
- var best=Vector2i(25,23)
+ # Row-major insertion order also settles ties consistently.
+ var best=Vector2i(-1,-1)
  var distance=INF
- for y in range(7,39):
-  for x in range(4,47):
-   var id=Vector2i(x,y)
-   if navigation.is_point_solid(id):continue
-   var candidate=G.project(Vector2(id)*40)
-   var d=point.distance_squared_to(candidate)
-   if d<distance and route_edge_clear(point,candidate):best=id;distance=d
- return best
+ for id in route_cells:
+  var d=point.distance_squared_to(route_cells[id])
+  if d<distance:
+   distance=d;best=id
+ if route_cells.has(best) and route_edge_clear(point,route_cells[best]):return best
+ var remaining=route_cells.keys()
+ remaining.erase(best)
+ remaining.sort_custom(func(a,b):
+  var da=point.distance_squared_to(route_cells[a]);var db=point.distance_squared_to(route_cells[b])
+  if da==db:return a.y<b.y or (a.y==b.y and a.x<b.x)
+  return da<db)
+ for id in remaining:
+  if route_edge_clear(point,route_cells[id]):return id
+ return Vector2i(25,23)
 func route_edge_clear(a:Vector2,b:Vector2)->bool:
  var count=maxi(1,int(ceil(a.distance_to(b)/6.0)))
  for i in range(count+1):
@@ -165,7 +191,6 @@ func settle_on_road(npc)->void:npc.position=safe_npc_point(npc.position)
 
 func tick(delta: float, minute: float, rainy: bool = false) -> void:
     update_schedules(minute)
-    update_supporting_routes(minute)
     for npc in npcs:
         if not npc.visible: continue
         if not is_npc_walkable(npc.position): settle_on_road(npc)
@@ -181,19 +206,30 @@ func tick(delta: float, minute: float, rainy: bool = false) -> void:
             if distance >= 55: continue
             if distance < 0.1: difference = Vector2(1, 0)
             var push := difference.normalized() * minf(20 * delta, (55 - distance) * 0.5)
-            if not first.paused and is_walkable(first.position + push): first.position += push
-            if not second.paused and is_walkable(second.position - push): second.position -= push
+            if not first.paused and is_npc_walkable(first.position + push): first.position += push
+            if not second.paused and is_npc_walkable(second.position - push): second.position -= push
 
+func register_walk_obstacle(obstacle:Rect2)->void:
+ # Store each obstruction in every square it touches. Exact footprint checks
+ # below still decide movement along walls and at the map edges.
+ var start=Vector2i((obstacle.position/WALK_BUCKET).floor())
+ var end=Vector2i((obstacle.end/WALK_BUCKET).floor())
+ for y in range(start.y,end.y+1):
+  for x in range(start.x,end.x+1):
+   var key=Vector2i(x,y)
+   if not walk_obstacles.has(key):walk_obstacles[key]=[]
+   walk_obstacles[key].append(obstacle)
 func is_walkable(point:Vector2, joined_edge:bool=false)->bool:
- if preload("res://OutdoorContinuity.gd").corridor("town",G.unproject(point)):return true
- for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
-  var p=G.unproject(point+offset)
-  if not G.WORLD.grow(95 if joined_edge else 0).has_point(p):return false
-  for b in data.buildings:
-   if Rect2(b[1],b[2],b[3],b[4]).has_point(p):return false
-  if G.rect(data.fountain).has_point(p):return false
-  for tree in garden_sites:
-   if Rect2(tree-Vector2(10,10),Vector2(20,20)).has_point(p):return false
+ var center=G.unproject(point)
+ if preload("res://OutdoorContinuity.gd").corridor("town",center):return true
+ var world=G.WORLD.grow(95) if joined_edge else G.WORLD
+ for offset in foot_samples:
+  var sample=center+offset
+  if not world.has_point(sample):return false
+  var key=Vector2i((sample/WALK_BUCKET).floor())
+  if walk_obstacles.has(key):
+   for obstacle:Rect2 in walk_obstacles[key]:
+    if obstacle.has_point(sample):return false
  return true
 
 func nearest_npc(point: Vector2) -> Node2D:
@@ -310,6 +346,8 @@ func tick_ambient(delta: float, minute: float, rainy: bool, rooms: Dictionary = 
         for npc in visitors: npc.label.text = npc.first_name
 
 func is_npc_walkable(point:Vector2)->bool:
+ for bounds in resident_buildings:
+  if bounds.has_point(point):return false
  if not is_walkable(point):return false
  for b in BUILDINGS:
   if point.distance_to(b.door)<65:return false

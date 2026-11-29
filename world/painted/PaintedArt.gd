@@ -44,10 +44,12 @@ static func create(name:String,index:int,foot:Vector2,basis:Transform2D,origin:V
  sprite.set_meta("painted_art",name);sprite.set_meta("art_index",index);sprite.set_meta("art_foot",foot)
  if name.begins_with("interior-"):sprite.set_meta("facing","east" if east else "north")
  return sprite
+const MEADOW_TONE := Color(0.46,0.56,0.27,0.38)
 static func fill(canvas:CanvasItem,poly:PackedVector2Array,name:String,tile_size:float=500.0,tint:Color=Color.WHITE,origin:Vector2=Vector2.ZERO):
  var uv=PackedVector2Array()
  for p in poly:uv.append((p+origin)/tile_size)
  canvas.draw_polygon(poly,PackedColorArray([tint]),uv,material_texture(name))
+ if name=="grass":canvas.draw_colored_polygon(poly,MEADOW_TONE)
 static func draw_floor(canvas:CanvasItem,room:String,r:Rect2):
  var stone=room in ["Mine","Blacksmith","Fire Station","Tea Processing Shed","Clinic","Veterinarian","Restaurant","Café","Greenhouse"]
  var tint=Color.WHITE

@@ -21,6 +21,8 @@ const FARM_EXIT := Vector2(1485, 140)
 const RegionScript = preload("res://Region.gd")
 const Cast = preload("res://Cast.gd")
 const CharacterScenes = preload("res://CharacterScenes.gd")
+var outdoor_footprints := {}
+var outdoor_search_bounds := {}
 const REGION_ORIGINS := {"tea": Vector2(2278.50198,-2835.46060), "harbor": Vector2(-1869.26587,-1473.35884), "mountain": Vector2(678.50198,-3060.46060), "historic": Vector2(-1411.59722,-3058.46230), "waterfall":Vector2(24000,0)}
 var regions: Dictionary = {}
 const ShopScript = preload("res://ShopInterior.gd")
@@ -51,7 +53,7 @@ var fishing_active := false
 var fishing_elapsed := 0.0
 var fish_catches := 0
 var fishing_quest_stage := 0
-const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(1180,350)],"Tea Processing Shed":["tea",Vector2(1180,650)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
+const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(685,325)],"Tea Processing Shed":["tea",Vector2(1270,325)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
 var quest_label: Label
 var hud_elapsed := 0.0
 var draw_elapsed := 0.0
@@ -172,6 +174,8 @@ var weather_icon: TextureRect
 var pocket_label: Label
 var date_label: Label
 var message_label: Label
+var shown_entrance := ""
+var action_right_edge := 0.0
 var action_button: Button
 var tool_bar: HBoxContainer
 var plots: Array[Dictionary] = []
@@ -337,6 +341,26 @@ func world_outline(outline: Array) -> PackedVector2Array:
 		points.append(point * MAP_SCALE)
 	return points
 
+var resident_buildings:Array[Rect2]=[]
+var resident_greenhouse_bounds:=Rect2()
+
+func is_npc_walkable(point:Vector2)->bool:
+	for bounds in resident_buildings:
+		if bounds.has_point(point):return false
+	if interior_progress.get("greenhouse",false) and resident_greenhouse_bounds.has_point(point):return false
+	return is_walkable(point) and not polish.blocked(point)
+
+func safe_npc_point(preferred:Vector2)->Vector2:
+	if is_npc_walkable(preferred):return preferred
+	for radius in range(16,1200,16):
+		for step in range(32):
+			var point=preferred+Vector2.from_angle(TAU*step/32)*radius
+			if is_npc_walkable(point):return point
+	return preload("res://world/overhead/BuildingArt.gd").nearest_open_ground(self,preferred,WORLD)
+
+func farm_visitor_point()->Vector2:
+	return safe_npc_point(farmhouse.DOOR_POSITION+Vector2(180,100))
+
 func is_walkable(position: Vector2) -> bool:
 	for fence in preload("res://AnimalPasture.gd").FENCES:
 		if fence.grow(PLAYER_RADIUS).has_point(position): return false
@@ -439,7 +463,7 @@ func make_ui() -> void:
 	joystick = JoystickScript.new()
 	joystick.size = Vector2(132, 132)
 	hud.add_child(joystick)
-	action_button = make_button("Plant", interact)
+	action_button = make_button("Plant", press_action_button)
 	action_button.custom_minimum_size = Vector2(138, 72)
 	hud.add_child(action_button)
 	tool_bar = HBoxContainer.new()
@@ -523,8 +547,10 @@ func layout_ui() -> void:
 	health_bar.position = margin+Vector2(105,50)
 	health_bar.size = Vector2(110,20)
 	joystick.position = Vector2(margin.x, view.y - bottom - 168)
-	action_button.position = Vector2(view.x - right - 138, view.y - bottom - 128)
+	action_right_edge=view.x-right
+	action_button.position = Vector2(action_right_edge - 138, view.y - bottom - 128)
 	action_button.size = Vector2(138, 72)
+	fit_action_button()
 	tool_bar.position = Vector2((view.x - 430) / 2, view.y - bottom - 126)
 	var message_width=minf(460,view.x-margin.x-right-150)
 	message_label.position = Vector2((view.x-message_width)/2, view.y-bottom-58)
@@ -643,7 +669,7 @@ func _physics_process(delta: float) -> void:
 	direction += joystick.direction
 	if is_instance_valid(perspective): direction=perspective.manual_direction(direction)
 	direction = polish.direction(direction)
-	running = Input.is_physical_key_pressed(KEY_SHIFT) or ((location!="town" or has_meta("overhead_review")) and joystick.direction.length() > 0.72)
+	running = Input.is_physical_key_pressed(KEY_SHIFT) or ((location!="town" or has_meta("overhead_review")) and joystick.wants_run)
 	player.velocity = perspective.movement_velocity(direction,movement_speed()) if is_instance_valid(perspective) else direction.limit_length()*movement_speed()
 	if not polish.path.is_empty():
 		player.velocity = player.velocity.limit_length(player.position.distance_to(polish.path[0])/maxf(delta,0.001))
@@ -651,8 +677,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	polish.constrain_motion(previous_position)
 	polish.yield_residents(direction,delta)
-	if not polish.path.is_empty() and player.position.distance_to(previous_position)<0.01 and direction.length()>0.1:
-		polish.path.clear()
+	polish.check_progress(previous_position,delta)
 	var travel := player.position.distance_to(previous_position)
 	update_walk(delta, travel > 0.01, direction, travel)
 	if is_instance_valid(sound): sound.walked(travel)
@@ -688,23 +713,32 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		draw_elapsed = 0.0
 
-func interaction_action() -> String:
+func fit_action_button() -> void:
+	action_button.size.x=maxf(138,action_button.get_combined_minimum_size().x)
+	action_button.position.x=action_right_edge-action_button.size.x
+
+func press_action_button() -> void:
+	if not shown_entrance.is_empty() and shown_entrance!=preload("res://DoorEntry.gd").offered(self):
+		refresh_hud()
+		return
+	interact()
+
+func interaction_action(entrance:String="@lookup") -> String:
+	if entrance=="@lookup":entrance=preload("res://DoorEntry.gd").offered(self)
+	if not entrance.is_empty():return "door_enter"
 	if preload("res://AnimalPasture.gd").nearest(self)>=0: return "pasture_care"
 	if location=="farm" and not inside_house and preload("res://AnimalPasture.gd").BOUNDS.has_point(player.position): return "pasture_board"
 	if preload("res://ShrineFalls.gd").nearby(self): return "falls"
 	if location=="farm" and not inside_house and player.position.distance_to(SHIPPING_BOX)<125 and player.position.y<745: return "shipping"
-	if location == "farm" and interior_progress.get("greenhouse",false) and player.position.distance_to(FarmBuildings.GREENHOUSE_DOOR)<90: return "greenhouse_enter"
+
 	if inside_house and interior_progress.get("second_story",false) and (player.position-ROOM_ORIGIN).distance_to(FarmBuildings.STAIRS)<75: return "stairs"
 	if location == "shop" and shop_name=="Greenhouse": return "greenhouse_bed"
 	if location == "shop" and shop_name=="Upper Floor": return ""
 	if is_instance_valid(resources) and resources.interaction() != "": return resources.interaction()
-	if location == "farm" and not inside_house and player.position.distance_to(BARN_DOOR) < 90: return "barn_enter"
+
 	if location == "shop" and shop_name == "Barn": return "barn_care"
 	if fishing_active: return "catch_fish"
-	if regions.has(location):
-		var door_point: Vector2 = player.position - REGION_ORIGINS[location]
-		for room_name in REGIONAL_ROOMS:
-			if REGIONAL_ROOMS[room_name][0] == location and door_point.distance_to(REGIONAL_ROOMS[room_name][1]) < 90: return "regional_door"
+	if regions.has(location) and has_node("VillagePlaces") and get_node("VillagePlaces").at_seat():return "village_place"
 	if is_instance_valid(polish) and polish.nearest_pet() != null: return "pet_animal"
 	if location == "mountain" and (player.position-REGION_ORIGINS.mountain).distance_to(Vector2(520,550)) < 90: return "onsen_bath"
 	if FarmBuildings.near_onsen_bath(self): return "onsen_bath"
@@ -728,18 +762,16 @@ func interaction_action() -> String:
 		return ""
 	if regions.has(location):
 		var point: Vector2 = player.position - REGION_ORIGINS[location]
-		for room_name in REGIONAL_ROOMS:
-			if REGIONAL_ROOMS[room_name][0] == location and point.distance_to(REGIONAL_ROOMS[room_name][1]) < 90: return "regional_door"
 		if regions[location].nearest_npc(point) != null: return "talk_region"
 		if ambient_action()!="":return ambient_action()
-		if point.y > 1000 and absf(point.x - 800) < 200: return "return_town"
+		if location!="tea" and point.y > 1000 and absf(point.x - 800) < 200: return "return_town"
 		return ""
 	if location == "town":
 		var point := player.position - TOWN_ORIGIN
 		if point.distance_to(town.design(Vector2(1350, 730))) < 110: return "noticeboard"
-		if town.nearest_service(point) != "" and point.distance_to(service_door(town.nearest_service(point))) < 80: return "service"
+
 		if town.nearest_npc(point) != null: return "talk"
-		if town.nearest_service(point) != "": return "service"
+
 		return ambient_action()
 	if location == "road": return ""
 	if location == "farm" and player.position.distance_to(FARM_EXIT) < 110: return "town"
@@ -750,8 +782,6 @@ func interaction_action() -> String:
 		if local_position.distance_to(interior.CHEST_APPROACH) < 80 or (int(interior_progress.get("home",0)) > 0 and local_position.distance_to(Vector2(1010,340)) < 80): return "storage"
 		if local_position.distance_to(interior.BED_APPROACH) < 100.0 or FarmBuildings.distance_to_furniture(local_position,interior.BED)<85: return "sleep"
 		if local_position.distance_to(interior.EXIT) < 90.0: return "leave"
-	elif player.position.distance_to(farmhouse.DOOR_POSITION) < 90.0:
-		return "enter"
 	if preload("res://FarmDog.gd").nearby(self): return "farm_dog"
 	return ambient_action()
 
@@ -802,20 +832,22 @@ func refresh_hud() -> void:
 	hud.get_node("SaveButton").visible = not dialogue_open
 	hud.get_node("MapButton").visible = not dialogue_open
 	message_label.visible = not dialogue_open
-	var action := interaction_action()
-	if action in ["enter","leave","service","regional_door","barn_enter","greenhouse_enter","stairs","north","west","east","historic","town","road","return_town"]: action_button.visible=false
+	shown_entrance=preload("res://DoorEntry.gd").offered(self)
+	var action := interaction_action(shown_entrance)
+	if action in ["leave","stairs","north","west","east","historic","town","road","return_town"]: action_button.visible=false
 	action_button.disabled = false
 	match action:
+		"door_enter":
+			action_button.text="Enter\n"+shown_entrance
+			tool_bar.hide()
 		"refill_water": action_button.text = "Refill"
 		"chop_wood": action_button.text = "Chop"
-		"barn_enter": action_button.text = "Enter"
 		"farm_dog": action_button.text = "Dog"
-		"village_place": action_button.text = "Inspect"
+		"village_place": action_button.text = get_node("VillagePlaces").action_label()
 		"nature_friend": action_button.text = "Greet"
 		"pasture_board": action_button.text = "Animals"
 		"pasture_care": action_button.text = "Care"
 		"barn_care": action_button.text = "Animals"
-		"greenhouse_enter": action_button.text = "Enter"
 		"greenhouse_bed": action_button.text = "Refill" if FarmBuildings.near_cistern(self) else "Tend"
 		"stairs": action_button.text = "Upstairs"
 		"pet_animal": action_button.text = "Pet"
@@ -826,7 +858,6 @@ func refresh_hud() -> void:
 		"catch_fish": action_button.text = "Catch!" if fishing_elapsed >= 2.0 else "Wait…"
 		"shipping": action_button.text = "Ship"
 		"collect_wallet": action_button.text = "Pick up"
-		"regional_door": action_button.text = "Visit"
 		"talk_shop": action_button.text = "Talk"
 		"counter": action_button.text = "Treat" if shop_name == "Clinic" else ("Rest" if shop_name == "Inn" else ("Info" if shop_name in ["Town Hall", "Police Box", "Fire Station"] else "Shop"))
 		"noticeboard": action_button.text = "Events"
@@ -836,9 +867,7 @@ func refresh_hud() -> void:
 		"town": action_button.text = "Town"
 		"road": action_button.text = "Farm"
 		"talk": action_button.text = "Talk"
-		"service": action_button.text = "Visit"
 		"north", "west", "east": action_button.text = "Explore"
-		"enter": action_button.text = "Enter"
 		"leave": action_button.text = "Leave"
 		"calendar": action_button.text = "Calendar"
 		"weather_tv": action_button.text = "Weather"
@@ -847,6 +876,7 @@ func refresh_hud() -> void:
 		_:
 			action_button.text = ["Plant", "Water", "Harvest"][selected_tool] if location == "farm" else "Explore"
 			action_button.disabled = location != "farm"
+	fit_action_button()
 	var hint := crop_hint()
 	match action:
 		"greenhouse_bed": hint = "Water cistern · Refill your watering can." if FarmBuildings.near_cistern(self) else "Growing beds · Tend crops year-round. Refill at the northwest cistern."
@@ -858,7 +888,6 @@ func refresh_hud() -> void:
 		"catch_fish": hint = "Bite! Press Catch now." if fishing_elapsed >= 2.0 else "Watch the float. Wait for a bite…"
 		"shipping": hint = "Shipping box · Ship harvests for payment next morning."
 		"collect_wallet": hint = "Pick up the lost wallet."
-		"regional_door": hint = "Visit the building."
 		"talk_shop": hint = "Talk to %s." % shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN).first_name
 		"cook": hint = "Kitchen · Browse recipes, ingredients and health benefits."
 		"room_activity": hint = "Explore " + InteriorLife.ACTIVITIES[shop_name][0] + "."
@@ -869,9 +898,7 @@ func refresh_hud() -> void:
 		"historic": hint = "Northwest path · Shrine and local history."
 		"town": hint = "North to town. Walk onto the farm walkway to enter town."
 		"talk": hint = "Talk to %s." % town.nearest_npc(player.position - TOWN_ORIGIN).first_name
-		"service": hint = "Visit %s." % town.nearest_service(player.position - TOWN_ORIGIN)
 		"road": hint = "Return south to your family farm."
-		"enter": hint = "Welcome home. Enter the farmhouse."
 		"leave": hint = "Leave the house to return to your farm."
 		"calendar": hint = "Check upcoming festivals and tomorrow’s weather."
 		"weather_tv": hint = "Watch today's weather and tomorrow's forecast."
@@ -1025,14 +1052,14 @@ func interact() -> void:
 	if WeatherLife.forecast(day) == "Hurricane" and interaction_action() != "sleep":
 		say("Hurricane: rest in bed until tomorrow.")
 		return
-	match interaction_action():
+	var entrance=preload("res://DoorEntry.gd").offered(self)
+	match interaction_action(entrance):
+		"door_enter":
+			enter_outdoor_door(entrance);return
 		"village_place":
 			get_node("VillagePlaces").interact();return
 		"nature_friend":
 			get_node("NatureFriends").interact();return
-		"greenhouse_enter":
-			enter_shop("Greenhouse")
-			return
 		"greenhouse_bed":
 			FarmBuildings.open_bed(self)
 			return
@@ -1044,9 +1071,6 @@ func interact() -> void:
 			return
 		"chop_wood":
 			resources.chop()
-			return
-		"barn_enter":
-			enter_shop("Barn")
 			return
 		"farm_dog":
 			preload("res://FarmDog.gd").menu(self)
@@ -1090,11 +1114,6 @@ func interact() -> void:
 			save_game(false)
 			refresh_hud()
 			return
-		"regional_door":
-			for room_name in REGIONAL_ROOMS:
-				if REGIONAL_ROOMS[room_name][0] == location and (player.position - REGION_ORIGINS[location]).distance_to(REGIONAL_ROOMS[room_name][1]) < 90:
-					enter_shop(room_name)
-					return
 		"talk_shop":
 			start_conversation(shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN))
 			return
@@ -1128,15 +1147,9 @@ func interact() -> void:
 		"talk":
 			start_conversation(town.nearest_npc(player.position - TOWN_ORIGIN))
 			return
-		"service":
-			enter_shop(town.nearest_service(player.position - TOWN_ORIGIN))
-			return
 		"north", "west", "east":
 			var destination: String = {"north": "mountain", "west": "harbor", "east": "tea"}[interaction_action()]
 			travel_to(destination, Vector2(1480,585) if destination=="harbor" else Vector2(800,950))
-			return
-		"enter":
-			enter_house()
 			return
 		"leave":
 			leave_house()
@@ -2020,7 +2033,7 @@ func start_scene(title: String) -> void:
 		scene_actors.append({"npc": actor, "parent": actor.get_parent(), "position": actor.position, "paused": actor.paused, "facing": actor.facing, "scale":actor.scale,"visible":actor.visible,"label_visible":actor.label.visible,"z_index":actor.z_index})
 		if actor.get_parent() != town: actor.reparent(town, false)
 		actor.visible = true
-		actor.position = town.safe_point(town.design(Vector2(1200,910))+Vector2((names.find(actor.first_name)-(names.size()-1)*0.5)*55,0))
+		actor.position = town.safe_npc_point(town.design(Vector2(1200,910))+Vector2((names.find(actor.first_name)-(names.size()-1)*0.5)*55,0))
 		actor.scale=Vector2.ONE*.35
 		actor.paused = true
 		actor.show_frame(0, 1)
@@ -2068,7 +2081,8 @@ func begin_festival(spec: Dictionary = {}) -> void:
 		npc.paused = true
 		npc.label.visible = false
 		npc.position = festival_center + Vector2(170 if not current_festival.is_empty() else 270, 0).rotated(TAU * i / all.size())
-		if host.has_method("safe_point"): npc.position=host.safe_point(npc.position)
+		if host.has_method("safe_npc_point"): npc.position=host.safe_npc_point(npc.position)
+		elif host.has_method("safe_point"): npc.position=host.safe_point(npc.position)
 		npc.show_frame(0, 1)
 	player.position = festival_origin + festival_center + Vector2(0,110)
 	festival_button.visible = true
@@ -2087,7 +2101,8 @@ func animate_festival() -> void:
 		var angle := TAU * i / festival_people.size()
 		npc.position = festival_center + Vector2(170 if not current_festival.is_empty() else 270, 0).rotated(angle) + Vector2(sin(festival_elapsed * 2.0 + i) * 8, cos(festival_elapsed * 3.0 + i) * 3)
 		var host=npc.get_parent()
-		if host.has_method("safe_point"): npc.position=host.safe_point(npc.position)
+		if host.has_method("safe_npc_point"): npc.position=host.safe_npc_point(npc.position)
+		elif host.has_method("safe_point"): npc.position=host.safe_point(npc.position)
 		npc.show_frame(0, int(festival_elapsed * 5.0 + i) % 4)
 		npc.z_index = int(npc.position.y / 10)
 
@@ -2178,6 +2193,11 @@ func enter_shop(service: String, restoring: bool = false) -> void:
 	refresh_hud()
 	save_game(false)
 
+func enter_outdoor_door(title:String) -> void:
+	door_retry=1.0
+	if title=="Home":enter_house()
+	else:enter_shop(title)
+
 func check_walk_exits() -> void:
 	if preload("res://OutdoorContinuity.gd").cross(self): return
 	if location == "shop":
@@ -2200,12 +2220,10 @@ func check_walk_exits() -> void:
 		if local.distance_to(interior.EXIT)<20: leave_house()
 		elif interior_progress.get("second_story",false) and local.distance_to(FarmBuildings.STAIRS)<45: enter_shop("Upper Floor")
 		return
-	if door_retry<=0:
+	if door_retry<=0 and not polish.path.is_empty():
 		for door in preload("res://DoorEntry.gd").doors(self):
 			if preload("res://DoorEntry.gd").wants(self,door):
-				door_retry=1.0
-				if door.name=="Home":enter_house()
-				else:enter_shop(door.name)
+				enter_outdoor_door(door.name)
 				return
 	match location:
 		"road":
@@ -2718,6 +2736,7 @@ func movement_speed() -> float:
 
 func walk_to_area(area:String,point:Vector2):
 	# Outdoor gateways keep touch input and ease the new camera along the travel direction.
+	var held_run:bool=joystick.wants_run
 	var stick:Vector2=joystick.direction
 	var finger:int=joystick.finger
 	var knob:Vector2=joystick.knob
@@ -2726,6 +2745,7 @@ func walk_to_area(area:String,point:Vector2):
 	var outdoors=not inside_house and location!="shop" and area!="shop"
 	travel_to(area,point)
 	if outdoors and not inside_house and location==area and is_instance_valid(perspective):
+		joystick.wants_run=held_run
 		joystick.direction=stick
 		joystick.finger=finger
 		joystick.knob=knob

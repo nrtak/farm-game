@@ -1,6 +1,8 @@
 extends Node2D
 var farm
 var path: Array[Vector2] = []
+var stalled_time := 0.0
+var attempted_detour := false
 var crossing_target:Variant=null
 var grids := {}
 var marker := Vector2.ZERO
@@ -62,9 +64,23 @@ func resume_crossing():
 	if crossing_target==null or path.is_empty():crossing_target=null;return
 	var target:Vector2=crossing_target
 	plan(target)
-func plan(world: Vector2, local_only:bool=false) -> void:
+func plan(world: Vector2, local_only:bool=false, approach_door:bool=true) -> void:
+	stalled_time=0.0
+	attempted_detour=false
 	path.clear()
 	var outdoors=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS
+	if outdoors and approach_door:
+		for door in preload("res://DoorEntry.gd").doors(farm):
+			if world.distance_to(door.point)>1:continue
+			var delta:Vector2=farm.player.position-door.point
+			if delta.dot(door.out)<45 or absf(delta.dot(door.out.orthogonal()))>44:
+				for distance in [70,50,34,90,110,130]:
+					var landing:Vector2=door.point+door.out*distance
+					if not clear_position(landing) or not segment_clear(landing,door.point):continue
+					plan(landing,local_only,false)
+					if not path.is_empty():path.append(door.point);marker=door.point
+					return
+			break
 	if outdoors:
 		crossing_target=null
 		if segment_clear(farm.player.position,world):
@@ -170,6 +186,29 @@ func direction(manual: Vector2) -> Vector2:
 	if manual.length() > 0.1: path.clear();crossing_target=null; return manual
 	while not path.is_empty() and farm.player.position.distance_to(path[0]) < 5.0: path.pop_front()
 	return (path[0]-farm.player.position).normalized() if not path.is_empty() else Vector2.ZERO
+func check_progress(previous:Vector2,delta:float):
+	if path.is_empty() or previous.distance_to(path[0])-farm.player.position.distance_to(path[0])>.01:
+		stalled_time=0.0
+		attempted_detour=false
+		return
+	stalled_time+=delta
+	if stalled_time>=1.5:
+		path.clear()
+		crossing_target=null
+		farm.say("The path is blocked.")
+	elif stalled_time>=.35 and not attempted_detour:
+		attempted_detour=true
+		var start:Vector2=farm.player.position
+		var goal:Vector2=path[0]
+		var direction=start.direction_to(goal)
+		# Step around a local obstruction and rejoin the same route beyond it.
+		for offset in [44,-44,76,-76]:
+			var side=start+direction.orthogonal()*offset
+			var beyond=goal if start.distance_to(goal)<100 else start+direction*100
+			if segment_clear(start,side) and segment_clear(side,beyond) and clear_position(beyond):
+				if beyond!=goal:path.push_front(beyond)
+				path.push_front(side)
+				return
 func nearest_pet():
 	for pet in farm.town.pets:
 		if pet.is_visible_in_tree() and pet.global_position.distance_to(farm.player.position) < 95: return pet
@@ -225,7 +264,7 @@ func yield_residents(direction: Vector2, delta: float) -> void:
 		if separation.length()>92 or separation.dot(direction)<-15: continue
 		for side in [direction.orthogonal(),-direction.orthogonal()]:
 			var next:Vector2=npc.position+side.normalized()*minf(100*delta,18)
-			if area.has_method("is_npc_walkable") and area.is_npc_walkable(npc.position) and not area.is_npc_walkable(next): continue
+			if area.has_method("is_npc_walkable") and not area.is_npc_walkable(next): continue
 			var occupied:=false
 			for neighbor in area.get_children():
 				if neighbor!=npc and neighbor.get_script()==preload("res://Npc.gd") and neighbor.visible:

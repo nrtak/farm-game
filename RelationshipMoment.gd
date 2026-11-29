@@ -41,7 +41,9 @@ func add_actor(person:String,foot:Vector2):
  var actor=load("res://Npc.gd").new()
  farm.add_child(actor);actor.setup(person,load("res://CharacterArt.gd").walk(person))
  var host=farm.polish.area_node();var offset=farm.polish.area_origin()
- actor.position=offset+host.safe_point(foot-offset) if host.has_method("safe_point") else foot
+ if host.has_method("safe_npc_point"):actor.position=offset+host.safe_npc_point(foot-offset)
+ elif host.has_method("safe_point"):actor.position=offset+host.safe_point(foot-offset)
+ else:actor.position=foot
  actor.paused=true;actor.face_player(farm.player.position)
  actors.append(actor)
 func finish():

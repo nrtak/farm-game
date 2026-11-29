@@ -18,6 +18,10 @@ var gains:=[0.0,0.0]
 var initial:=[0.0,0.0]
 var poll:=0.0
 var distance:=0.0
+var step_cooldown:=0.0
+var step_variant:=0
+var last_step_surface:=""
+var step_count:=0
 var suspended:=false
 var sound_cache:Dictionary={}
 static func preferences(f) -> Dictionary:
@@ -34,7 +38,7 @@ func setup(f) -> void:
 	for i in range(2):
 		var player:=AudioStreamPlayer.new();player.bus=MUSIC_BUS;add_child(player);players.append(player)
 	effects=AudioStreamPlayer.new();effects.bus=EFFECTS_BUS;effects.volume_db=-12;add_child(effects)
-	steps=AudioStreamPlayer.new();steps.bus=STEPS_BUS;steps.volume_db=-28;add_child(steps)
+	steps=AudioStreamPlayer.new();steps.bus=STEPS_BUS;steps.volume_db=-31;add_child(steps)
 	ambience=AudioStreamPlayer.new();ambience.bus=AMBIENCE_BUS;ambience.volume_db=-18;add_child(ambience)
 	farm.resources.action_audio.bus=EFFECTS_BUS
 	farm.regions.waterfall.ambience.bus=AMBIENCE_BUS
@@ -76,7 +80,10 @@ func _process(delta:float) -> void:
 	suspended=not farm.window_focused or farm.paused_by_player or farm.choosing_character
 	for player in players: player.stream_paused=suspended
 	for player in [effects,steps,ambience,farm.resources.action_audio]: player.stream_paused=suspended
-	if suspended: return
+	if suspended:
+		distance=0;step_cooldown=0
+		return
+	step_cooldown=maxf(0,step_cooldown-delta)
 	poll-=delta
 	if poll<=0:
 		poll=.25
@@ -103,13 +110,33 @@ func play_effect(kind:String) -> void:
 	if farm==null or not farm.window_focused or volume(farm,"effects_volume",.65)<=0: return
 	if not sound_cache.has(kind): sound_cache[kind]=load("res://assets/audio/sfx-"+kind+".wav")
 	effects.stream=sound_cache[kind];start_player(effects)
+func footstep_surface() -> String:
+	if farm.inside_house:return "wood"
+	if farm.location=="shop":return "stone" if farm.shop_name in ["Mine","Blacksmith","Fire Station","Tea Processing Shed","Clinic","Veterinarian","Restaurant","Café","Greenhouse"] else "wood"
+	if farm.location=="town":
+		var design:Vector2=farm.town.G.unproject(farm.player.position-farm.TOWN_ORIGIN)
+		return "stone" if farm.town.G.on_road(design,farm.town.data) else "grass"
+	var point:Vector2=farm.player.position-farm.polish.area_origin()
+	if farm.location=="harbor":
+		return "wood" if Rect2(470,245,950,124).has_point(point) or farm.regions.harbor.pier_area.has_point(point) or preload("res://world/angled/TidepoolCove.gd").access_contains(point) else "sand"
+	if farm.location=="farm":
+		for plot in farm.plots:
+			if point.distance_to(plot.position)<52:return "dirt"
+	for route in preload("res://WideRoads.gd").ROUTES.get(farm.location,[]):
+		if point.distance_to(Geometry2D.get_closest_point_to_segment(point,route[0],route[1]))<preload("res://WideRoads.gd").sixty(farm.location):return "dirt"
+	return "grass"
 func walked(amount:float) -> void:
-	if farm.dialogue_open or farm.sleep_in_progress or volume(farm,"effects_volume",.65)<=0: distance=0;return
+	if amount<=.01 or farm.dialogue_open or farm.sleep_in_progress or not farm.window_focused or farm.paused_by_player or farm.choosing_character or volume(farm,"effects_volume",.65)<=0 or volume(farm,"footstep_volume",1.0)<=0:
+		distance=0;return
 	distance+=amount
-	if distance<58: return
-	distance=fmod(distance,58)
-	if not sound_cache.has("step"): sound_cache.step=load("res://assets/audio/sfx-step.wav")
-	steps.stream=sound_cache.step;steps.pitch_scale=.72 if farm.inside_house or farm.location=="shop" else .68;start_player(steps)
+	var stride=105.0 if farm.running else 80.0
+	if distance<stride or step_cooldown>0:return
+	distance=fmod(distance,stride);step_cooldown=.25 if farm.running else .34
+	last_step_surface=footstep_surface();step_variant=(step_variant+1)%3
+	var key="step-"+last_step_surface+"-"+str(step_variant+1)
+	if not sound_cache.has(key):sound_cache[key]=load("res://assets/audio/sfx-"+key+".wav")
+	steps.stream=sound_cache[key];steps.pitch_scale=[.985,1.015,1.0][step_variant]
+	step_count+=1;start_player(steps)
 static func menu(f) -> void:
 	f.close_dialogue();var c=f.make_modal("Music & sound");f.dialogue_panel.get_child(0).offset_top=-minf(460,f.get_viewport_rect().size.y-28)
 	f.dialogue_text.text="Turn music and sound effects on or off, or adjust their volume."

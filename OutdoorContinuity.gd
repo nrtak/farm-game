@@ -84,13 +84,21 @@ static func origin_for(f,area:String)->Vector2:
 static func node_for(f,area:String):
  return f if area=="farm" else (f.town if area=="town" else f.regions[area])
 static func footprint(f,area:String)->PackedVector2Array:
+ if f.outdoor_footprints.has(area):return f.outdoor_footprints[area]
  var origin=origin_for(f,area)
  var poly=f.town.G.polygon(f.town.G.WORLD) if area=="town" else PackedVector2Array([Vector2.ZERO,Vector2(3000 if area=="farm" else 1600,0),Vector2(3000,2000) if area=="farm" else Vector2(1600,1200),Vector2(0,2000 if area=="farm" else 1200)])
+ if area=="tea":
+  var end=node_for(f,area).land_size()
+  poly=PackedVector2Array([Vector2.ZERO,Vector2(end.x,0),end,Vector2(0,end.y)])
  if area=="harbor":
   var joined=Geometry2D.merge_polygons(poly,preload("res://world/angled/TidepoolCove.gd").land())
   if joined.size()==1:poly=joined[0]
  if area=="historic":poly=node_for(f,area).walk_outline.duplicate()
  for i in range(poly.size()):poly[i]+=origin
+ var bounds=Rect2(poly[0],Vector2.ZERO)
+ for vertex in poly:bounds=bounds.expand(vertex)
+ f.outdoor_footprints[area]=poly
+ f.outdoor_search_bounds[area]=bounds.grow(221)
  return poly
 static func area_at(f,world:Vector2)->String:
  var nearby=[]
@@ -101,7 +109,9 @@ static func area_at(f,world:Vector2)->String:
  if f.location in areas:areas.erase(f.location);areas.push_front(f.location)
  for area in areas:
   if area not in AREAS:continue
-  var poly=footprint(f,area);var node=node_for(f,area);var local=world-origin_for(f,area)
+  var poly=footprint(f,area)
+  if not f.outdoor_search_bounds[area].has_point(world):continue
+  var node=node_for(f,area);var local=world-origin_for(f,area)
   if Geometry2D.is_point_in_polygon(world,poly):
    if node.is_walkable(local) or (area!="farm" and node.is_walkable(local,true)):return area
    # A footprint's water and buildings never become grass merely because another map is close.

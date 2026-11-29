@@ -1,10 +1,13 @@
 extends Node2D
+const PARK=preload("res://world/overhead/TeaPark.gd")
 const PLACES=[
  ["harbor",Vector2(-610,230),"Tidepool Cove","Watch the pools","Clear water fills the rock shelves. Look for sea stars, shells and anemones. Leave the pools as you found them."],
  ["town",Vector2(950,625),"School noticeboard","Read","This week: growing beans, drawing the village, and an afternoon nature walk. Lessons end at two."],
  ["town",Vector2(1120,1240),"Restaurant menu","Read","Today's kitchen uses local vegetables. Ask inside for a warm seasonal meal."],
  ["harbor",Vector2(1310,445),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
  ["harbor",Vector2(800,260),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],
+ ["tea",PARK.WEST_SEAT,"Pond bench","Sit by the pond","From this seat you can see the water through the trees."],
+ ["tea",PARK.EAST_SEAT,"Garden bench","Sit in the garden","The scent of tea leaves drifts across the lawn."],
  ["historic",Vector2(1320,790),"Shrine wishes","Read","For a gentle year. For someone far away. For the courage to begin again."]]
 var farm
 var marks=[]
@@ -22,6 +25,15 @@ func nearest()->int:
  for i in range(PLACES.size()):
   if farm.location==PLACES[i][0] and farm.player.position.distance_to(point(PLACES[i]))<60:return i
  return -1
+func at_seat()->bool:
+ var i=nearest()
+ if i<0 or not PLACES[i][3].begins_with("Sit"):return false
+ var offset:Vector2=farm.player.position-point(PLACES[i])
+ return offset.y>=0 and absf(offset.x)<=45
+func action_label()->String:
+ var i=nearest()
+ if i<0:return ""
+ return "Sit" if PLACES[i][3].begins_with("Sit") else str(PLACES[i][3])
 func interact():
  var i=nearest()
  if i<0:return
@@ -45,14 +57,38 @@ func _draw():
   draw_circle(mark[0]+Vector2(-5,0),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
   draw_circle(mark[0]+Vector2(5,8),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
  for p in PLACES:
-  if farm.location!=p[0]:continue
+  if farm.location!=p[0] or p[0]=="tea":continue # Park benches already have painted sprites.
   var at=point(p);var b=farm.perspective.BASIS
   draw_set_transform_matrix(b.affine_inverse()*Transform2D(0,b*at))
   if "bench" in p[2]:
    for x in [-25,25]:draw_line(Vector2(x,0),Vector2(x,-18),Color("76553a"),4)
    for y in [-12,-18,-28]:draw_line(Vector2(-32,y),Vector2(32,y),Color("b88755"),5)
+  elif p[2]=="Tidepool Cove":
+   draw_cove_sign()
   else:
    draw_line(Vector2.ZERO,Vector2(0,-30),Color("84633f"),4)
    draw_rect(Rect2(-22,-53,44,30),Color("805c3e"));draw_rect(Rect2(-18,-49,36,22),Color("eadbb7"))
    for y in [-43,-37,-31]:draw_line(Vector2(-13,y),Vector2(12,y),Color("9a8b70"),1)
   draw_set_transform_matrix(Transform2D.IDENTITY)
+func draw_cove_sign():
+ # A small engraved timber marker, with pictures readable without extra text.
+ draw_line(Vector2(1,1),Vector2(1,-36),Color("624a32"),7,true)
+ draw_line(Vector2(-1,0),Vector2(-1,-36),Color("bd9664"),2,true)
+ var face=PackedVector2Array([Vector2(-31,-61),Vector2(30,-63),Vector2(33,-28),Vector2(-30,-27)])
+ draw_colored_polygon(PackedVector2Array([Vector2(-30,-27),Vector2(33,-28),Vector2(31,-23),Vector2(-28,-22)]),Color("60452f"))
+ preload("res://world/painted/PaintedArt.gd").fill(self,face,"material-wood-floor",130,Color(.90,.77,.57))
+ draw_polyline(PackedVector2Array([Vector2(-30,-59),Vector2(29,-61),Vector2(31,-29),Vector2(-29,-28),Vector2(-30,-59)]),Color("825734"),2,true)
+ for x in [-25,26]:
+  draw_circle(Vector2(x,-55),1.5,Color("594733"));draw_circle(Vector2(x,-33),1.5,Color("594733"))
+ # Fan shell, five raised ribs and a warm cream rim.
+ var shell=PackedVector2Array([Vector2(-13,-34)])
+ for i in range(13):
+  var angle=PI+float(i)/12.0*PI;shell.append(Vector2(-13,-43)+Vector2(cos(angle)*10,sin(angle)*10))
+ shell.append(Vector2(-13,-34));draw_colored_polygon(shell,Color("f2ddb0"));draw_polyline(shell,Color("72543c"),1,true)
+ for i in range(5):
+  var angle=PI+.25+float(i)*.66
+  draw_line(Vector2(-13,-35),Vector2(-13,-43)+Vector2(cos(angle)*8,sin(angle)*8),Color("a17a50"),1,true)
+ var star=PackedVector2Array()
+ for i in range(10):star.append(Vector2(14,-44)+Vector2.from_angle(-PI*.5+i*PI/5)*(11 if i%2==0 else 5))
+ draw_colored_polygon(star,Color("d99649"));draw_polyline(star+PackedVector2Array([star[0]]),Color("81562e"),1,true)
+ draw_circle(Vector2(13,-45),2,Color("f1ca7c"))

@@ -15,7 +15,7 @@ func run():
    if room=="Home":f.enter_house()
    else:f.enter_shop(room,true)
    await process_frame;f.perspective._process(0)
-   assert(f.perspective.presentation_basis()==f.perspective.BASIS,"No interior returns to the slanted camera")
+   assert(f.perspective.presentation_basis()==b,"Interiors use the wider north-up camera")
    var origin=f.ROOM_ORIGIN if room=="Home" else f.SHOP_ORIGIN
    var floor_rect=f.interior.FLOOR if room=="Home" else Rect2(110,170,880,620)
    var view=f.get_canvas_transform()

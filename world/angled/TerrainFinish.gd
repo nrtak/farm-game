@@ -25,19 +25,25 @@ static func shoreline(canvas:CanvasItem,outline:PackedVector2Array,origin:Vector
  var samples=shore_cache[key]
  # Vertex colors interpolate smoothly across the whole shallow bank.
  canvas.draw_mesh(samples.mesh,null)
+ if beach:
+  # Soft, overlapping surf strokes leave gaps and never trace a hard white border.
+  for start in range(0,samples.points.size()-1,19):
+   var stroke=PackedVector2Array();var outer=PackedVector2Array()
+   for j in range(start,mini(start+13,samples.points.size())):
+    var p:Vector2=samples.points[j];var n:Vector2=samples.normals[j];var w=p+origin
+    var drift=sin(w.x*.013+w.y*.017)*7
+    stroke.append(p+n*(19+drift));outer.append(p+n*(72+drift*1.5))
+   if stroke.size()>1:
+    canvas.draw_polyline(stroke,Color(.87,.96,.91,.12),7,true)
+    canvas.draw_polyline(stroke,Color(.96,.98,.92,.35),1.8,true)
+    canvas.draw_polyline(outer,Color(.90,.97,.94,.12),2.2,true)
+  return
  for i in range(samples.points.size()-1):
   var p:Vector2=samples.points[i];var normal:Vector2=samples.normals[i]
   var world=p+origin
   var hash_value=sin(world.x*12.9898+world.y*78.233)*43758.5453
   var random=hash_value-floor(hash_value)
-  if beach:
-   # Broken, fine foam follows the coast instead of tracing one solid border.
-   if random>.30:
-    var a=p+normal*(3+random*5)
-    var b:Vector2=samples.points[i+1]+samples.normals[i+1]*(3+random*5)
-    canvas.draw_line(a,b,Color(.94,.97,.86,.36+random*.25),1.5+random*2.3,true)
-   if random>.83:canvas.draw_circle(p+normal*16,1.4+random,Color(.9,.97,.9,.55))
-  elif random>.38:
+  if random>.38:
    var center=p+normal*(-5+random*8)
    var radius=3.5+random*5.5
    var rock=PackedVector2Array()
@@ -66,16 +72,16 @@ static func shore_samples(outline:PackedVector2Array,origin:Vector2,beach:bool)-
   var outgoing=(after-outline[i]).normalized().orthogonal()*inward
   normals.append((incoming+outgoing).normalized())
  var points=PackedVector2Array();var directions=PackedVector2Array()
- var noise=noise_at(970,.037)
+ var noise=noise_at(971,.009) if beach else noise_at(970,.037)
  var segments=outline.size()-1 if beach else outline.size()
  for i in range(segments):
   var next=(i+1)%outline.size()
-  var length=outline[i].distance_to(outline[next]);var count=maxi(1,int(ceil(length/12.0)))
+  var length=outline[i].distance_to(outline[next]);var count=maxi(1,int(ceil(length/(6.0 if beach else 12.0))))
   for step in range(count):
    var t=float(step)/count
    var p=outline[i].lerp(outline[next],t)
    var normal=normals[i].lerp(normals[next],t).normalized()
-   var wave=noise.get_noise_2dv(p+origin)*12+sin((p.x+origin.x)*.21+(p.y+origin.y)*.17)*1.7
+   var wave=(noise.get_noise_2dv(p+origin)*7+sin((p.x+origin.x)*.02+(p.y+origin.y)*.015)*1.7) if beach else noise.get_noise_2dv(p+origin)*12+sin((p.x+origin.x)*.21+(p.y+origin.y)*.17)*1.7
    points.append(p+normal*wave);directions.append(normal)
  if beach:
   points.append(outline[-1]);directions.append(normals[-1])
@@ -84,8 +90,8 @@ static func shore_samples(outline:PackedVector2Array,origin:Vector2,beach:bool)-
  var offsets=[-27.0,-14.0,-5.0,5.0,19.0,43.0,68.0]
  var colors=[Color(.45,.57,.29,0),Color(.40,.49,.29,.25),Color(.52,.59,.40,.65),Color(.64,.77,.68,.72),Color(.47,.70,.67,.48),Color(.38,.64,.67,.18),Color(.35,.62,.67,0)]
  if beach:
-  offsets=[-65.0,-36.0,-15.0,-2.0,12.0,33.0,65.0]
-  colors=[Color(.68,.61,.42,0),Color(.65,.60,.42,.20),Color(.64,.64,.47,.47),Color(.73,.82,.66,.67),Color(.65,.85,.77,.64),Color(.45,.76,.77,.36),Color(.36,.68,.73,0)]
+  offsets=[-130.0,-90.0,-55.0,-20.0,0.0,25.0,60.0,100.0,155.0]
+  colors=[Color(.75,.64,.43,0),Color(.69,.60,.42,.08),Color(.60,.55,.42,.20),Color(.56,.61,.48,.30),Color(.56,.72,.60,.40),Color(.48,.78,.73,.42),Color(.36,.73,.75,.32),Color(.30,.68,.73,.14),Color(.29,.64,.70,0)]
  var vertices=PackedVector3Array();var shades=PackedColorArray();var indices=PackedInt32Array()
  for i in range(points.size()):
   for j in range(offsets.size()):
@@ -169,7 +175,7 @@ static func dirt(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector
  natural(canvas,poly,origin,"dirt")
 static func natural(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO,kind:String="dirt",coast:PackedVector2Array=PackedVector2Array()):
  if poly.size()<3:return
- var key=(str(hash(poly))+str(origin)+kind+FINISH_REVISION+(str(hash(coast)) if not coast.is_empty() else "")).sha256_text().substr(0,20)
+ var key=(str(hash(poly))+str(origin)+kind+FINISH_REVISION+(str(hash(coast))+"soft-coast-v3" if not coast.is_empty() else "")).sha256_text().substr(0,20)
  if not natural_surfaces.has(key):
   var file="res://world/terrain/ground-"+key+".png"
   if ResourceLoader.exists(file):natural_surfaces[key]={"bounds":surface_bounds(poly,kind),"texture":load(file)}
@@ -179,7 +185,7 @@ static func natural(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vec
  var surface=natural_surfaces[key]
  canvas.draw_texture_rect(surface.texture,surface.bounds,false)
 static func surface_bounds(poly:PackedVector2Array,kind:String)->Rect2:
- var feather=110.0 if kind=="sand" else (42.0 if kind=="field" else 94.0)
+ var feather=140.0 if kind=="sand" else (42.0 if kind=="field" else 94.0)
  var bounds=Rect2(poly[0],Vector2.ZERO)
  for point in poly:bounds=bounds.expand(point)
  bounds=bounds.grow(feather)
@@ -187,7 +193,7 @@ static func surface_bounds(poly:PackedVector2Array,kind:String)->Rect2:
  bounds.size=(bounds.size/GRAIN).ceil()*GRAIN+Vector2.ONE*GRAIN
  return bounds
 static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coast:PackedVector2Array)->Dictionary:
- var feather=110.0 if kind=="sand" else (42.0 if kind=="field" else 94.0)
+ var feather=140.0 if kind=="sand" else (42.0 if kind=="field" else 94.0)
  var bounds=surface_bounds(poly,kind)
  var width=int(bounds.size.x/GRAIN);var height=int(bounds.size.y/GRAIN)
  var count=width*height
@@ -236,8 +242,9 @@ static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coas
    var alpha=smoothstep(-.35,.35,edge)
    if kind=="sand" and not coast.is_empty():
     var local=world-origin
-    if Geometry2D.is_point_in_polygon(local,coast):alpha=1.0
-    elif local.x<1600 or local.y>1050+(local.x-1600)*.57:alpha=0.0
+    # Crossfade the sand itself, not only a thin line painted over a hard cut.
+    if Geometry2D.is_point_in_polygon(local,coast) or local.x<1600 or local.y>1050+(local.x-1600)*.57:
+     alpha=smoothstep(-45.0,70.0,signed_distance+n*8+clump*3)
    if alpha<=0.0:continue
    var tone=clampf(.52+n*.42+clump*.24+grit*.58,0,1)
    var color=dark.lerp(light,tone)
@@ -259,11 +266,11 @@ static func bake_surface(poly:PackedVector2Array,origin:Vector2,kind:String,coas
 # creates collision or covers crops. Broad clusters leave deliberate quiet areas.
 static func meadow(canvas:CanvasItem,bounds:Rect2,origin:Vector2=Vector2.ZERO):
  var rng=RandomNumberGenerator.new();rng.seed=4187
- for i in range(int(bounds.get_area()/2500)):
+ for i in range(int(bounds.get_area()/5000)):
   var p=bounds.position+Vector2(rng.randf()*bounds.size.x,rng.randf()*bounds.size.y)
   var world=p+origin
   var patch=sin(world.x*.008+sin(world.y*.005))*cos(world.y*.009)
-  if patch<.20:continue
+  if patch<.35:continue
   var radius=rng.randf_range(9,24)
   canvas.draw_circle(p,radius,Color(.31,.43,.17,.065))
   for blade in range(3):
@@ -282,12 +289,16 @@ static func meadow(canvas:CanvasItem,bounds:Rect2,origin:Vector2=Vector2.ZERO):
 # Uneven timber ends, exposed supports and sand in the joints make a real landing.
 static func timber(canvas:CanvasItem,a:Vector2,b:Vector2,width:float,origin:Vector2=Vector2.ZERO):
  var direction=(b-a).normalized();var side=direction.orthogonal();var length=a.distance_to(b)
- var count=maxi(1,int(length/18.0))
+ var count=maxi(1,int(round(length/18.0)))
+ var step=length/count
  for i in range(count):
-  var p=a+direction*(i*18.0)
+  var p=a+direction*(i*step)
   var wear=.5+.5*sin((p.x+origin.x)*.19+(p.y+origin.y)*.37)
-  var half=width*.5+wear*4
-  var shape=PackedVector2Array([p-side*half,p+side*half,p+direction*16+side*(half-1),p+direction*16-side*(half-1)])
+  var edge_distance=minf(i,count-1-i)
+  var half=width*.5+wear*7-maxf(0,2-edge_distance)*4
+  var span=maxf(2.0,step-2)
+  var shape=PackedVector2Array([p-side*(half-2-wear*3),p+side*half,p+direction*span+side*(half-1-wear*2),p+direction*(span-wear)-side*(half-1)])
+  canvas.draw_colored_polygon(PackedVector2Array([p-side*half,p+side*half,p+direction*span+side*half+Vector2(0,5),p+direction*span-side*half+Vector2(0,5)]),Color(.28,.25,.18,.18))
   preload("res://world/painted/PaintedArt.gd").fill(canvas,shape,"material-wood-floor",320.0,Color(.84,.80,.72),origin)
   canvas.draw_line(p-side*(half-2),p+side*(half-2),Color(.89,.78,.57,.6),1.2,true)
   canvas.draw_line(p-direction*1+side*(half-4),p-direction*1-side*(half-4),Color(.32,.25,.17,.35),1.4,true)
@@ -295,6 +306,20 @@ static func timber(canvas:CanvasItem,a:Vector2,b:Vector2,width:float,origin:Vect
    var end=p+side*edge*(half-3)
    canvas.draw_circle(end,1.5,Color("645947"))
    if i%3==0:canvas.draw_line(end-direction*2,end+direction*3,Color("cfbc8b"),2,true)
-  if i<3 or i>count-4:
-   canvas.draw_line(p+side*(half-3),p+side*(half+8),Color(.77,.69,.48,.36),5,true)
-   canvas.draw_line(p-side*(half-3),p-side*(half+5),Color(.77,.69,.48,.30),4,true)
+  # Windblown sand covers irregular short sections of the edges, leaving the
+  # central timber lane crisp. It is a surface detail, never a new collider.
+  for edge_side in [-1,1]:
+   var end=p+side*edge_side*half
+   for band in range(4):
+    var reach=3.0+wear*11+band*3
+    var center=end+side*edge_side*(band*3-2)
+    var dust=PackedVector2Array([center-direction*2-side*edge_side*reach*.35,center+direction*(span+2)-side*edge_side*reach*.55,center+direction*(span+3)+side*edge_side*5,center-direction*3+side*edge_side*6])
+    canvas.draw_colored_polygon(dust,Color(.84,.76,.55,.09+band*.035))
+  if i==0 or i==count-1:
+   var end_direction=-direction if i==0 else direction
+   var end=p if i==0 else p+direction*span
+   for n in range(9):
+    var offset=-half+float(n)/8*half*2
+    var reach=5+8*(.5+.5*sin(offset*.23+p.x))
+    var at=end+side*offset
+    canvas.draw_line(at-end_direction*(reach*.6),at+end_direction*reach,Color(.84,.76,.55,.32),4,true)

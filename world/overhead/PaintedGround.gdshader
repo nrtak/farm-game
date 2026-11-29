@@ -5,6 +5,7 @@ uniform vec4 routes[16];
 uniform float widths[16];
 uniform int count=0;
 uniform float season=0.0;
+uniform vec4 meadow_tone : source_color;
 varying vec2 local_position;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -20,7 +21,7 @@ void fragment(){
  }
  float irregular=(noise(p*.012)-.5)*62.0+(noise(p*.055)-.5)*32.0+(noise(p*.19)-.5)*9.0;
  float worn=1.0-smoothstep(-8.0,12.0,distance_to_path+irregular);
- vec3 g=texture(grass,p/400.0).rgb;
+ vec3 g=mix(texture(grass,p/400.0).rgb,meadow_tone.rgb,meadow_tone.a);
  vec3 e=texture(earth,p/500.0).rgb;
  // Grass and earth interlock in small clumps rather than dissolving in a band.
  vec3 color=mix(g,e,worn);

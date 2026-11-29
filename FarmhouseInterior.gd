@@ -10,7 +10,9 @@ const TABLE := Rect2(290, 245, 175, 90)
 const CALENDAR_APPROACH := Vector2(570, 320)
 const CHEST := Rect2(100, 510, 145, 115)
 const CHEST_APPROACH := Vector2(190, 665)
-const SOLIDS := [BED, TABLE, CHEST, Rect2(110, 200, 140, 85), Rect2(500, 200, 140, 65)]
+const READING_CHAIR := Rect2(300,490,120,95)
+const LINEN_CABINET := Rect2(760,553,128,80)
+const SOLIDS := [BED, TABLE, CHEST, Rect2(110, 200, 140, 85), Rect2(500, 200, 140, 65), READING_CHAIR, LINEN_CABINET]
 
 func _ready() -> void:
 	for rect in [Rect2(70,210,FLOOR.size.x+40,20),Rect2(70,720,FLOOR.size.x+40,20),Rect2(70,230,20,490),Rect2(FLOOR.end.x,230,20,490)]:
@@ -79,7 +81,7 @@ func _draw() -> void:
 	draw_style_box(panel(Color("fff0cb")), Rect2(747, 243, 116, 45))
 	draw_style_box(panel(Color(preload("res://EverydayLife.gd").state(get_parent()).get("home_color","7d9b83"))), Rect2(736, 305, 138, 145))
 	draw_line(Vector2(744, 327), Vector2(866, 327), Color("d8d5ad"), 6)
-	for rect in [Rect2(110, 200, 140, 85), Rect2(500, 200, 140, 65)]:
+	for rect in [Rect2(110, 200, 140, 85), Rect2(500, 200, 140, 65), READING_CHAIR, LINEN_CABINET]:
 		draw_rect(rect, Color("78563b"))
 		draw_rect(rect.grow(-8), Color("a58054"))
 		draw_line(Vector2(rect.get_center().x, rect.position.y + 10), Vector2(rect.get_center().x, rect.end.y - 10), Color("78563b"), 3)

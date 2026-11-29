@@ -31,15 +31,26 @@ func _ready():
 	farm_props=load("res://world/angled/farm-props-v2.png")
 	build_props()
 	build_yards()
+	build_verge_gardens()
 	build_horizon()
 	build_direction_signs()
 	if kind=="mountain":
+		spring_steam=Node2D.new();add_child(spring_steam)
+		spring_steam.draw.connect(draw_spring_steam)
 		var study=preload("res://world/overhead/PaintedHighlands.gd").new();study.farm=farm;study.host=host;add_child(study)
 		for p in [Vector2(70,410),Vector2(190,360),Vector2(340,385),Vector2(455,440),Vector2(495,610),Vector2(420,695),Vector2(280,725),Vector2(145,680),Vector2(80,600),Vector2(305,865),Vector2(440,955)]:painted_prop(4,p,48+fposmod(p.x,14))
-		for p in [Vector2(550,475),Vector2(730,475),Vector2(935,510),Vector2(1235,510),Vector2(1305,765),Vector2(1505,785),Vector2(610,790),Vector2(1010,735)]:painted_prop(2,p,35+fposmod(p.x,15))
+		for p in [Vector2(550,475),Vector2(1235,510),Vector2(1305,765)]:painted_prop(2,p,35+fposmod(p.x,15))
 	if kind not in ["home","room"]:
 		for child in get_children():
 			if child is Sprite2D and child.material==null:child.use_parent_material=true
+# Only the steam needs new draw commands as it rises above the hot spring.
+var spring_steam:Node2D
+func draw_spring_steam():
+	for i in range(6):
+		var lift=fmod(Time.get_ticks_msec()*.018+i*13,70)
+		spring_steam.draw_set_transform_matrix(B.affine_inverse()*Transform2D(0,B*Vector2(490+i*12,570)))
+		spring_steam.draw_circle(Vector2(sin(lift*.07+i)*7,-lift),6+lift*.08,Color(1,1,.96,.24*(1-lift/70)))
+		spring_steam.draw_set_transform_matrix(Transform2D.IDENTITY)
 func active() -> bool:
 	if kind=="home": return farm.inside_house
 	if kind=="room": return farm.location=="shop" and host==farm.shops.get(farm.shop_name)
@@ -143,6 +154,7 @@ func build_props():
 		overhead_building("Barn",farm.BARN_DOOR,190,132)
 		greenhouse_visual=preload("res://world/painted/PaintedArt.gd").create("world-greenhouse",0,farm.FarmBuildings.GREENHOUSE_DOOR,B,Vector2.ZERO,250)
 		greenhouse_visual.set_meta("entrance",farm.FarmBuildings.GREENHOUSE_DOOR);add_child(greenhouse_visual);props.append(greenhouse_visual)
+		farm.resident_greenhouse_bounds=preload("res://world/overhead/BuildingArt.gd").resident_bounds(greenhouse_visual,farm)
 		for i in range(1,farm.SOLID_OUTLINES.size()):
 			if i in [1,2,5,6,7,8]:continue
 			var poly:PackedVector2Array=farm.world_outline(farm.SOLID_OUTLINES[i])
@@ -154,6 +166,7 @@ func build_props():
 		for title in Layout.doors(kind):
 			var width=(200.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
 			var building=overhead_building(title,Layout.doors(kind)[title],width,width*.74)
+			host.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(building,host))
 
 		for rect: Rect2 in ([] if kind=="harbor" else Layout.scenery(kind)):
 			for x in range(int(rect.position.x)+20,int(rect.end.x),100):
@@ -168,7 +181,12 @@ func build_props():
 		var doors=Layout.doors(kind).values()
 		var all_buildings=Layout.buildings(kind)
 		for i in range(doors.size(),all_buildings.size()):
-			var r:Rect2=all_buildings[i];prop(landmarks,5 if kind=="harbor" else 2,3,Vector2(r.get_center().x,r.end.y),120)
+			var r:Rect2=all_buildings[i]
+			var shed=prop(landmarks,5 if kind=="harbor" else 2,3,Vector2(r.get_center().x,r.end.y),120)
+			shed.set_meta("resident_shed",true)
+			host.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(shed,host))
+		for npc in host.npcs:
+			npc.position=host.safe_npc_point(npc.position)
 		if kind=="harbor":
 			for p in [Vector2(470,180),Vector2(1430,170)]:coastal_prop(3,p,110)
 			coastal_prop(4,Vector2(1210,800),115)
@@ -193,10 +211,9 @@ func build_props():
 						if point.distance_to(Geometry2D.get_closest_point_to_segment(point,host.walk_outline[i],host.walk_outline[(i+1)%host.walk_outline.size()]))<65:beside_path=true
 					if not beside_path and not Rect2(1200,0,400,480).has_point(point):prop(landmarks,11,3,point,130)
 		if kind=="tea":
-			for x in [500,710,920]:
-				for y in [360,455,550]:
-					var p=Vector2(x,y)
-					if not farm.TEA_SPOTS.has(p):farm_prop(3,p,78)
+			for bench in host.PARK_BENCHES:painted_prop(1,Vector2(bench.get_center().x,bench.end.y),96)
+			for point in [Vector2(510,1240),Vector2(1180,1285),Vector2(330,1510)]:painted_prop(0,point,112)
+			for point in [Vector2(600,1310),Vector2(1090,1400),Vector2(370,1545)]:painted_prop(2,point,40)
 			for i in range(farm.TEA_SPOTS.size()):farm_prop(3,farm.TEA_SPOTS[i],78).set_meta("tea_index",i)
 	elif kind=="waterfall":
 		wide_waterfall(Vector2(800,455),470)
@@ -240,7 +257,7 @@ func build_props():
 			var width=clampf((r.size.x*.46+r.size.y*.28),55,150)
 			if kind=="home":
 				var expansion=preload("res://HomeExpansion.gd")
-				var role={expansion.STORAGE:["interior-special",4],expansion.LINEN:["interior-special",5],expansion.PANTRY:["interior-north",5],expansion.STOVE:["interior-special",2]}
+				var role={host.READING_CHAIR:["interior-special",3],host.LINEN_CABINET:["interior-special",5],expansion.STORAGE:["interior-special",4],expansion.LINEN:["interior-special",5],expansion.PANTRY:["interior-north",5],expansion.STOVE:["interior-special",2]}
 				if role.has(r):fresh_prop(role[r][0],role[r][1],foot,width);continue
 			if kind=="room" and r.get_center().x<360:
 				var west_count=0
@@ -253,6 +270,8 @@ func build_props():
 				if host.kind=="Restaurant":fresh_prop("interior-north",2,foot,width);continue
 				if host.kind=="Fire Station":fresh_prop("interior-special",12,foot,width);continue
 			if kind=="room" and foot.x>750 and not (host.kind=="School" and i>=2):
+				if host.kind=="Police Box" and r.position.y>500:
+					fresh_prop("interior-special",5,foot,width,true);continue
 				var east_index=choices[i%choices.size()]
 				if host.kind=="Barn":east_index=12
 				east_prop(east_index,foot,70 if host.kind=="Barn" else minf(width,112))
@@ -269,6 +288,12 @@ func build_props():
 				fresh_prop("interior-special",14,foot,width,foot.x>750)
 			elif kind=="room" and host.kind=="School" and i>=2:school_desk(foot)
 			else:prop(furniture,choices[i%choices.size()],4,foot,width)
+		if kind=="room":
+			for rect:Rect2 in host.furnishings:
+				var item:Array=host.furnishings[rect]
+				var east=rect.get_center().x>750
+				var sheet="interior-east" if east and item[0]=="interior-north" else str(item[0])
+				fresh_prop(sheet,item[1],Vector2(rect.get_center().x,rect.end.y),rect.size.x*.81,east)
 func tea_machine(index:int,foot:Vector2,width:float):
 	return fresh_prop("interior-special",15,foot,width)
 func wide_waterfall(foot:Vector2,width:float):
@@ -281,23 +306,14 @@ func wide_waterfall(foot:Vector2,width:float):
 func school_desk(foot:Vector2):
 	return fresh_prop("interior-special",11,foot,68,foot.x>750)
 func build_yards():
-	if kind in ["tea","harbor","mountain","historic"]:
-		var buildings=Layout.buildings(kind)
-		for r:Rect2 in buildings:
-			var yard_depth=clampi(int((B*(r.get_center()+position)).y*.1)+950,1,4000)
-			# Rear and side beds stay inside already-solid building grounds, away from south-facing doors.
-			for point in [r.position+Vector2(20,24),Vector2(r.end.x-20,r.position.y+24),Vector2(r.position.x+18,r.end.y-28),r.end-Vector2(18,28)]:
-				coastal_prop(2,point,42).z_index=yard_depth
-			var index=11 if kind=="tea" else (6 if kind=="mountain" else 15)
-			if kind!="mountain":prop(furniture,index,4,Vector2(r.get_center().x,r.position.y+22),58).z_index=yard_depth
+	# The regional building paintings already include pots, lights and shop details.
 	if kind=="tea":
-		# Continue the planted estate on the far side of its eastern boundary fence.
-		for x in [1380,1510,1640,1770,1900,2030]:
-			for y in [775,915,1055,1195]:farm_prop(3,Vector2(x,y),72)
+		for x in [1510,1710,1910]:
+			for y in [775,995,1215]:farm_prop(3,Vector2(x,y),72)
 	if kind=="farm":
-		for point in [Vector2(400,400),Vector2(1010,400),Vector2(2250,260),Vector2(2530,260)]:coastal_prop(2,point,65)
+		for point in [Vector2(400,400),Vector2(2530,260)]:coastal_prop(2,point,48)
 	if kind=="historic":
-		for point in [Vector2(980,900),Vector2(1060,990),Vector2(1210,1020),Vector2(1280,900),Vector2(1270,520),Vector2(1570,580)]:farm_prop(3,point,45)
+		for point in [Vector2(980,900),Vector2(1280,900),Vector2(1570,580)]:painted_prop(2,point,32)
 func build_horizon():
 	# Continue the scenery past the navigation bounds; never put new solids in a road.
 	if kind not in ["tea","mountain","historic","waterfall","harbor"]:return
@@ -310,7 +326,7 @@ func build_horizon():
 			prop(landmarks,11,3,Vector2(x,y),120+posmod(x,31))
 	if kind=="tea":
 		var hills=Sprite2D.new();hills.texture=load("res://world/angled/tea-hills-v2.png");hills.centered=false
-		var width=850.0;var scale=width/hills.texture.get_width();var foot=Vector2(2030,860)
+		var width=850.0;var scale=width/hills.texture.get_width();var foot=Vector2(2500,860)
 		hills.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*scale,0,B*foot-Vector2(width*.5,hills.texture.get_height()*scale*.93))
 		hills.z_as_relative=false;hills.z_index=-950;add_child(hills)
 	if kind in ["tea","mountain"]:
@@ -320,12 +336,29 @@ func build_horizon():
 				if (kind=="tea" and x<0) or (kind=="mountain" and x>1600):continue
 				if (kind=="tea" and absf(y-675)<180) or (kind=="mountain" and absf(y-900)<180):continue
 				prop(landmarks,11,3,Vector2(x,y),145)
+func garden_clear(point:Vector2)->bool:
+	if kind not in ["mountain","tea","historic"]:return false
+	if not tree_clear(point) or not host.is_walkable(point):return false
+	for building:Rect2 in Layout.buildings(kind):
+		if building.grow(130).has_point(point):return false
+	# Keep the full painted cluster away from the road, including the join lanes.
+	for route in Roads.ROUTES.get(kind,[]):
+		if point.distance_to(Geometry2D.get_closest_point_to_segment(point,route[0],route[1]))<190:return false
+	return true
+func build_verge_gardens():
+	var sites={"mountain":[Vector2(320,180),Vector2(1120,220),Vector2(1250,1130)],"tea":[Vector2(280,920),Vector2(640,1000),Vector2(1450,420)],"historic":[Vector2(300,940),Vector2(1010,1060),Vector2(1160,280)]}
+	for center in sites.get(kind,[]):
+		for offset in [Vector2(-38,8),Vector2(20,-16),Vector2(55,18)]:
+			var foot=center+offset
+			if not garden_clear(foot):continue
+			var flower=painted_prop(2 if offset.x<30 else 4,foot,28 if offset.x<30 else 35)
+			flower.set_meta("verge_garden",foot)
 func horizon_clear(point:Vector2)->bool:
 	var world=point+position
 	if kind!="farm" and Rect2(Vector2.ZERO,Vector2(3000,2000)).grow(120).has_point(world):return false
 	if kind!="town" and Rect2(farm.TOWN_ORIGIN,farm.town.SIZE).grow(120).has_point(world):return false
 	for area in ["tea","mountain","historic","harbor"]:
-		if area!=kind and Rect2(farm.REGION_ORIGINS[area],Vector2(1600,1200)).grow(120).has_point(world):return false
+		if area!=kind and Rect2(farm.REGION_ORIGINS[area],farm.regions[area].land_size()).grow(120).has_point(world):return false
 	return true
 func road(a: Vector2,b: Vector2,width: float=115):
 	var direction=(b-a).normalized()
@@ -379,6 +412,7 @@ func _draw():
 		draw_room();return
 	road_polygons.clear()
 	var size=Vector2(3000,2000) if kind=="farm" else Vector2(1600,1200)
+	if kind=="tea":size=host.land_size()
 	if kind=="road":size=Vector2(1000,1000)
 	var grass=Color("8eae62")
 	var ground_rect=Rect2(Vector2.ZERO,size)
@@ -388,10 +422,6 @@ func _draw():
 		draw_texture_rect(grass_texture,ground_rect,true,Color(.95,.98,.90,.26))
 		preload("res://world/angled/TerrainFinish.gd").grass_variation(self,vertices,position)
 	preload("res://world/angled/TerrainFinish.gd").meadow(self,ground_rect,position)
-	for y in range(15,int(size.y),48):
-		for x in range(15,int(size.x),53):
-			var p=Vector2(x+sin(y+x)*14,y+cos(x)*10)
-			draw_line(p,p+Vector2(3,-6),Color(.34,.49,.25,.23),2)
 	if kind=="harbor":
 		for sea in Geometry2D.clip_polygons(vertices,host.land_outline):
 			preload("res://world/angled/TerrainFinish.gd").water(self,sea,position)
@@ -422,11 +452,6 @@ func _draw():
 		road(Vector2(830,550),Vector2(520,550),140)
 		for i in range(5):
 			draw_rect(Rect2(500+i*20,535,18,40),Color("b5ac91"));draw_rect(Rect2(500+i*20,535,18,40),Color("d3c9ae"),false,2)
-		for i in range(6):
-			var lift=fmod(Time.get_ticks_msec()*.018+i*13,70)
-			draw_set_transform_matrix(B.affine_inverse()*Transform2D(0,B*Vector2(490+i*12,570)))
-			draw_circle(Vector2(sin(lift*.07+i)*7,-lift),6+lift*.08,Color(1,1,.96,.24*(1-lift/70)))
-			draw_set_transform_matrix(Transform2D.IDENTITY)
 	elif kind=="historic":
 		for poly in host.water_polygons:water(poly)
 
@@ -545,11 +570,7 @@ func draw_room():
 		var trim=Rect2(x,floor_rect.position.y,12,floor_rect.size.y)
 		art.fill(self,PackedVector2Array([trim.position,Vector2(trim.end.x,trim.position.y),trim.end,Vector2(trim.position.x,trim.end.y)]),"material-timber-wall",320.0,Color(.84,.80,.72))
 	if name!="Mine":
-		for fraction in [.24,.72]:
-			var center=a.lerp(b,fraction)
-			var window=Rect2(center-Vector2(42,57),Vector2(84,43))
-			draw_rect(window,Color("b2d0c9"));draw_rect(window,Color("957348"),false,4)
-			draw_line(window.position+Vector2(42,0),window.position+Vector2(42,43),Color("f1dfba"),3,true)
+		preload("res://world/angled/RoomMaterials.gd").back_windows(self,name,a,b,int(farm.clock_minutes/30)*30)
 	if name in ["Clinic","Veterinarian"]:
 		var mark=a.lerp(b,.5)+Vector2(0,-35)
 		draw_line(mark-Vector2(15,0),mark+Vector2(15,0),Color("a85f52"),8,true)
@@ -592,7 +613,7 @@ func draw_beach_details():
 		wave.x+=sin(Time.get_ticks_msec()*.0007+i)*6
 		draw_line(wave,wave+Vector2(18+i%13,0),Color(.83,.95,.94,.5),2,true)
 	# Sand flecks and shells follow dry land, keeping the promenade unobstructed.
-	for i in range(700):
+	for i in range(190):
 		var p=Vector2(350+posmod(i*137,1200),430+posmod(i*83,490))
 		if not Geometry2D.is_point_in_polygon(p,host.land_outline):continue
 		draw_circle(p,1.5 if i%4 else 2.5,Color("c8b77d"))
@@ -600,7 +621,7 @@ func draw_beach_details():
 			draw_arc(p,5,PI,TAU,8,Color("fff0d1"),2,true)
 	# Wind ripples, shell fragments and driftwood across the open dry sand.
 	var sand_rng=RandomNumberGenerator.new();sand_rng.seed=6209
-	for i in range(360):
+	for i in range(100):
 		var p=Vector2(sand_rng.randf_range(300,1550),sand_rng.randf_range(390,750))
 		var end=p+Vector2(sand_rng.randf_range(7,24),sand_rng.randf_range(-2,5))
 		if not Geometry2D.is_point_in_polygon(p,host.land_outline) or not Geometry2D.is_point_in_polygon(end,host.land_outline):continue
@@ -610,14 +631,7 @@ func draw_beach_details():
 			draw_circle(p,3,Color("a79778"));draw_circle(p+Vector2(-1,-1),2,Color("f2dfb3"))
 		if i%71==0:draw_line(p,p+Vector2(18,-5),Color("aa8c62"),4,true)
 	# Wooden boardwalk along the north-side shops.
-	for x in range(470,1420,22):
-		var wear=.5+.5*sin(float(x)*.17)
-		var plank=Rect2(x,245+wear*3,20,124-wear*6)
-		preload("res://world/painted/PaintedArt.gd").fill(self,PackedVector2Array([plank.position,Vector2(plank.end.x,plank.position.y),plank.end,Vector2(plank.position.x,plank.end.y)]),"material-wood-floor",320.0,Color(.84,.80,.70),position)
-		draw_line(Vector2(x+1,247+wear*3),Vector2(x+1,368-wear*3),Color("d9bd8d"),1)
-		for edge in [246+wear*3,366-wear*3]:
-			draw_circle(Vector2(x+6,edge),1.3,Color("74624a"))
-			draw_line(Vector2(x+5,edge),Vector2(x+12,edge+2),Color(.81,.74,.53,.5),2,true)
+	preload("res://world/angled/TerrainFinish.gd").timber(self,Vector2(470,307),Vector2(1420,307),124,position)
 	for landing in [Vector2(660,350),Vector2(1080,350)]:preload("res://world/angled/TerrainFinish.gd").timber(self,landing,landing+Vector2(0,52),88,position)
 	# Pier rails, lamps and flags sit outside its open central walking lane.
 	for x in [host.pier_area.position.x+8,host.pier_area.end.x-8]:
@@ -651,6 +665,7 @@ func marina_deck():
 		for y in [518,592]:
 			var p=Vector2(x,y);var screen=B*p
 			draw_set_transform_matrix(B.affine_inverse()*Transform2D(0,screen))
+			draw_line(Vector2(-4,25),Vector2(12,25),Color(.16,.23,.20,.23),7,true)
 			draw_line(Vector2(0,0),Vector2(0,28),Color("654d37"),8,true)
 			draw_line(Vector2(-2,0),Vector2(-2,25),Color("b18b5b"),2,true)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -678,7 +693,9 @@ func expansion_prop(index:int,foot:Vector2,width:float):
 
 func overhead_building(title:String,foot:Vector2,width:float,height:float):
 	var sprite=preload("res://world/overhead/BuildingArt.gd").create(title,foot,B,position,width,height)
-	add_child(sprite);props.append(sprite);return sprite
+	add_child(sprite);props.append(sprite)
+	if kind=="farm":farm.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(sprite,farm))
+	return sprite
 func single_door_house():
 	overhead_building("Home",farm.farmhouse.DOOR_POSITION,255,170)
 
@@ -707,18 +724,25 @@ func east_prop(index:int,foot:Vector2,width:float):
 	return fresh_prop("interior-east",index,foot,width,true)
 func painted_prop(index:int,foot:Vector2,width:float):
 	var sprite=preload("res://world/overhead/PaintedGarden.gd").create(index,foot,B,position,width)
+	if index==0 and kind in ["tea","mountain","harbor","historic"]:
+		# One visible tree, one trunk. Grass between canopies remains walkable.
+		host.scenery_circles.append([foot,10.0])
+		var trunk=StaticBody2D.new();trunk.position=foot;trunk.collision_layer=16;trunk.collision_mask=0
+		var shape=CollisionShape2D.new();var circle=CircleShape2D.new();circle.radius=10;shape.shape=circle
+		trunk.add_child(shape);add_child(trunk);sprite.set_meta("solid_trunk",foot)
 	add_child(sprite);props.append(sprite);return sprite
 
 func fresh_prop(sheet:String,index:int,foot:Vector2,width:float,east:bool=false):
 	var spacing_height=INF
 	if kind in ["home","room"]:
-		var slots:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids
+		var slots:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids+host.furnishings.keys()
 		if kind=="home":slots.append_array(preload("res://HomeExpansion.gd").solids(host.home_level))
 		for slot:Rect2 in slots:
-			if Vector2(slot.get_center().x,slot.end.y).distance_to(foot)<24:width=minf(width,slot.size.x*.48)
+			if Vector2(slot.get_center().x,slot.end.y).distance_to(foot)<24:
+				width=minf(width,slot.size.x*(.81 if kind=="room" and host.furnishings.has(slot) else .48))
 	if kind in ["home","room"] and (foot.x<360 or foot.x>750):
 		var nearest=INF
-		var rects:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids
+		var rects:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids+host.furnishings.keys()
 		if kind=="home":rects.append_array(preload("res://HomeExpansion.gd").solids(host.home_level))
 		for r:Rect2 in rects:
 			var other=Vector2(r.get_center().x,r.end.y)

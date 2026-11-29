@@ -2,23 +2,33 @@ extends Node2D
 const B=Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
 const FINISH=preload("res://world/angled/TerrainFinish.gd")
 const CENTER=Vector2(-610,-180)
-# Water outline measured from the painted basin, including the northern shelves
-# and western outflow. Physics and route planning share this same polygon.
-const WATER_OUTLINE=[Vector2(-934.7,-382.7),Vector2(-894.6,-495.6),Vector2(-893.0,-498.1),Vector2(-837.5,-497.3),Vector2(-828.0,-494.7),Vector2(-464.4,-370.1),Vector2(-460.6,-367.5),Vector2(-437.7,-331.0),Vector2(-272.3,-29.5),Vector2(-272.4,-4.6),Vector2(-282.2,14.0),Vector2(-424.0,99.4),Vector2(-471.7,78.8),Vector2(-716.0,-31.8),Vector2(-719.9,-34.3),Vector2(-918.3,-175.5)]
+# The original painted basin is displayed upright; its water collider uses the same transform.
+const BASIN_SIZE=Vector2(1536,1024)
+const BASIN_WIDTH=430.0
+const WATER_PIXELS=[Vector2(65,355),Vector2(240,300),Vector2(350,290),Vector2(450,240),Vector2(600,235),Vector2(735,208),Vector2(840,230),Vector2(1035,220),Vector2(1240,295),Vector2(1395,375),Vector2(1460,480),Vector2(1390,610),Vector2(1180,750),Vector2(1000,815),Vector2(760,820),Vector2(530,755),Vector2(380,660),Vector2(305,535),Vector2(155,485),Vector2(65,435)]
+const ACCESS_START=Vector2(440,350)
+const ACCESS_END=Vector2(-60,200)
+const ACCESS_WIDTH=150.0
 const PALMS=[Vector2(-930,-430),Vector2(30,-120)]
-const COAST=[Vector2(360,140),Vector2(180,-120),Vector2(0,-350),Vector2(-220,-570),Vector2(-700,-650),Vector2(-1080,-480),Vector2(-1200,-220),Vector2(-1200,-80),Vector2(-1000,120),Vector2(-700,290),Vector2(-380,300),Vector2(-150,210),Vector2(70,260),Vector2(220,350),Vector2(370,400)]
+const COAST=[Vector2(450,100),Vector2(220,-160),Vector2(0,-350),Vector2(-220,-570),Vector2(-700,-650),Vector2(-1080,-480),Vector2(-1200,-220),Vector2(-1200,-80),Vector2(-1000,120),Vector2(-700,290),Vector2(-380,300),Vector2(-150,300),Vector2(70,390),Vector2(240,480),Vector2(450,520)]
 var farm
 var origin:Vector2
 static func land()->PackedVector2Array:return PackedVector2Array(COAST)
 static var water_shape:PackedVector2Array
+static func basin_point(pixel:Vector2)->Vector2:return CENTER+(pixel-BASIN_SIZE*.5)*(BASIN_WIDTH*2/BASIN_SIZE.x)
+static func access_contains(point:Vector2)->bool:return point.distance_to(Geometry2D.get_closest_point_to_segment(point,ACCESS_START,ACCESS_END))<=ACCESS_WIDTH*.5
 static func pool()->PackedVector2Array:
- if water_shape.is_empty():water_shape=Geometry2D.offset_polygon(PackedVector2Array(WATER_OUTLINE),6.0)[0]
+ if water_shape.is_empty():
+  var outline=PackedVector2Array()
+  for pixel in WATER_PIXELS:outline.append(basin_point(pixel))
+  water_shape=Geometry2D.offset_polygon(outline,6.0)[0]
  return water_shape
-static func walkable(point:Vector2)->bool:
+static func walkable(point:Vector2,mainland:PackedVector2Array=PackedVector2Array())->bool:
  for palm in PALMS:
   if point.distance_to(palm)<27:return false
  for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
-  if not Geometry2D.is_point_in_polygon(point+offset,land()):return false
+  # The shared edge is dry land, not a coast: allow the whole body across the union.
+  if not Geometry2D.is_point_in_polygon(point+offset,land()) and not Geometry2D.is_point_in_polygon(point+offset,mainland):return false
   if Geometry2D.is_point_in_polygon(point+offset,pool()):return false
  return true
 func _ready():
@@ -29,15 +39,19 @@ func _ready():
  var body=StaticBody2D.new();body.collision_layer=16;body.collision_mask=0
  var water=CollisionPolygon2D.new();water.polygon=pool();body.add_child(water);add_child(body)
  var paint=preload("res://world/painted/PaintedArt.gd")
- var rim=PackedVector2Array(WATER_OUTLINE)
- for i in range(rim.size()):
-  for t in [0.0,.5]:
-   var foot=rim[i].lerp(rim[(i+1)%rim.size()],t).lerp(CENTER,.025)
-   add_child(paint.create("coastal-painted",3,foot,B,origin,42+fposmod(foot.x,12)))
- for i in range(12):
-  var foot=CENTER+Vector2(cos(i*2.399)*190,sin(i*2.399)*100)
-  if not Geometry2D.is_point_in_polygon(foot,pool()):continue
-  var coral=paint.create("coastal-painted",4,foot,B,origin,30+posmod(i*7,18));coral.z_index=-980;coral.modulate=Color(.70,.92,.95,.88);add_child(coral)
+ var basin=Sprite2D.new();basin.texture=preload("res://world/angled/tidepool-cove-v1.png");basin.centered=false;basin.use_parent_material=true
+ var ratio=BASIN_WIDTH/BASIN_SIZE.x
+ basin.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*CENTER-BASIN_SIZE*ratio*.5)
+ basin.z_as_relative=false;basin.z_index=-980;basin.set_meta("painted_tidepool_basin",true);add_child(basin)
+ # Low coastal clusters frame the back of the cove. The broad access and
+ # southern viewing sand remain open, with no extra collision bodies.
+ for foot in [Vector2(-1040,-230),Vector2(-700,-555),Vector2(-355,-495),Vector2(115,35)]:
+  if not garden_clear(foot):continue
+  for offset in [Vector2(-15,5),Vector2(18,-8)]:
+   var at=foot+offset
+   if not garden_clear(at):continue
+   var plant=preload("res://world/overhead/PaintedGarden.gd").create(2,at,B,origin,25)
+   plant.set_meta("cove_garden",at);add_child(plant)
  for foot in PALMS:
   var palm=Sprite2D.new();palm.use_parent_material=true;palm.texture=paint.texture("coastal-painted",0);palm.centered=false
   var size=palm.texture.get_size();var scale=96.0/size.x
@@ -49,13 +63,19 @@ func _ready():
  sign.transform=B.affine_inverse()*Transform2D(0,B*Vector2(300,140));sign.z_as_relative=false;sign.z_index=1000+int((B*(origin+Vector2(300,140))).y*.1);add_child(sign)
 func _process(_delta):
  visible=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS and farm.perspective.near_area(origin+Vector2(-1300,-700),Vector2(1740,1100))
+static func garden_clear(point:Vector2)->bool:
+ if not walkable(point):return false
+ if point.distance_to(Geometry2D.get_closest_point_to_segment(point,ACCESS_START,ACCESS_END))<180:return false
+ var water=pool()
+ for i in range(water.size()):
+  if point.distance_to(Geometry2D.get_closest_point_to_segment(point,water[i],water[(i+1)%water.size()]))<90:return false
+ return true
 func _draw():
  var sea=PackedVector2Array([Vector2(-10000,-10000),Vector2(250,-10000),Vector2(250,-750),Vector2(350,-500),Vector2(450,-300),Vector2(480,-150),Vector2(380,0),Vector2(0,0),Vector2(0,1600),Vector2(-10000,1600)])
  FINISH.shore_water(self,sea,origin)
  FINISH.natural(self,land(),origin,"sand",land())
  FINISH.shoreline(self,PackedVector2Array(COAST),origin,true)
- FINISH.shore_water(self,pool(),origin)
- FINISH.timber(self,Vector2(370,300),Vector2(100,225),62,origin)
+ FINISH.timber(self,ACCESS_START,ACCESS_END,ACCESS_WIDTH,origin)
  # Shells and tiny pebbles mark the open sand around the protected basin.
  var rng=RandomNumberGenerator.new();rng.seed=928
  for i in range(110):

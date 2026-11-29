@@ -50,7 +50,7 @@ static func check_visit(farm) -> bool:
 	farm.farm_visitor = visitor
 	farm.add_child(visitor)
 	visitor.setup(person,preload("res://CharacterArt.gd").walk(person))
-	visitor.position = farm.farmhouse.DOOR_POSITION+Vector2(180,100)
+	visitor.position = farm.farm_visitor_point()
 	visitor.z_index = 5
 	visitor.face_player(farm.player.position)
 	var column = farm.make_modal(person,true)

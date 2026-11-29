@@ -36,7 +36,10 @@ func run():
   touch(f.joystick,Vector2.UP,true)
   for frame in range(120):
    await physics_frame
-   if f.inside_house or f.location=="shop":break
+   assert(not f.inside_house and f.location!="shop","Manual approach waits for confirmation")
+   if f.shown_entrance==title:break
+  assert(f.action_button.visible and f.action_button.text=="Enter\n"+title)
+  f.action_button.pressed.emit()
   touch(f.joystick,Vector2.UP,false)
   print("DOOR ",title," location=",f.location," inside=",f.inside_house," point=",f.player.position," dialogue=",f.dialogue_open)
   if not (f.inside_house if title=="Home" else f.location=="shop" and f.shop_name=="Barn"):

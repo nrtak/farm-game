@@ -4,6 +4,28 @@ const TOWN={"Inn":0,"Restaurant":1,"Store":2,"Cafe":3,"Town Hall":4,"Library":5,
 const REGIONS={"Tea Farmhouse":0,"Tea Processing Shed":1,"Fishing Shop":2,"Harbor Homes":3,"Onsen Resort":4,"Mountain Lodge":5,"Mine":6,"Shrine Residence":7}
 static var cache:Dictionary={}
 static var bounds:Dictionary={}
+# World-unit clearance for the full standing/walking figure at the outdoor
+# presentation scale. The head extends above the foot, so the south margin
+# is deeper than the north margin. Includes wide poses and the school cast.
+static func resident_bounds(sprite:Sprite2D,area:Node2D)->Rect2:
+ var local=area.global_transform.affine_inverse()*sprite.global_transform
+ return (local*sprite.get_rect()).grow_individual(64,12,64,148)
+
+# Last resort for an obsolete or distant position in a save or a scripted scene.
+# Use the same resident test as movement, including structures on a joined map.
+static func nearest_open_ground(area,point:Vector2,size:Vector2)->Vector2:
+ var best=Vector2.ZERO
+ var distance=INF
+ for y in range(16,ceili(size.y),32):
+  for x in range(16,ceili(size.x),32):
+   var candidate=Vector2(x,y)
+   var squared=point.distance_squared_to(candidate)
+   if squared<distance and area.is_npc_walkable(candidate):
+    best=candidate
+    distance=squared
+ assert(distance<INF,"Outdoor map has no open ground for a resident")
+ return best
+
 static func create(title:String,foot:Vector2,basis:Transform2D,origin:Vector2,width:float,height:float)->Sprite2D:
  if bounds.is_empty():bounds=JSON.parse_string(FileAccess.get_file_as_string("res://world/overhead/atlas-regions.json"))
  var sheet="regional" if REGIONS.has(title) else "buildings"

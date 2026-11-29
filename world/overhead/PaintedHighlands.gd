@@ -12,6 +12,7 @@ func _ready():
  seasonal.set_shader_parameter("season",float(int((farm.day-1)/28)%4))
  var ground=Polygon2D.new();ground.polygon=PackedVector2Array([Vector2.ZERO,Vector2(1600,0),Vector2(1600,1200),Vector2(0,1200)])
  paint=ShaderMaterial.new();paint.shader=preload("res://world/overhead/PaintedGround.gdshader")
+ paint.set_shader_parameter("meadow_tone",preload("res://world/painted/PaintedArt.gd").MEADOW_TONE)
  paint.set_shader_parameter("grass",load("res://world/overhead/painted-grass.png"));paint.set_shader_parameter("earth",load("res://world/overhead/painted-earth.png"))
  var routes=preload("res://WideRoads.gd").ROUTES.mountain.duplicate();var widths=PackedFloat32Array()
  for route in routes:widths.append(90.0)

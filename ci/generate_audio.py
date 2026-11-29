@@ -103,3 +103,8 @@ for name in ['rain','nature','night']:
  records.append(write('ambience-'+name,out))
 (ROOT/'score-manifest.json').write_text(json.dumps({'author':'Original procedural composition created for Tea Blossom Hills','sample_rate':SR,'channels':1,'tracks':records},indent=2),encoding='utf-8')
 print('Generated',len(records),'original audio assets;',round(sum((ROOT/r['file']).stat().st_size for r in records)/1048576,2),'MiB')
+
+# Keep the current runtime arrangements and soft footsteps when rebuilding legacy effects.
+from generate_audio_refresh import generate_music, generate_footsteps
+generate_music(["interior","night","rain","falls"])
+generate_footsteps()

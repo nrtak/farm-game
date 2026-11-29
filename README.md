@@ -10,7 +10,7 @@ Use the bag for seeds, produce and supplies. Buy seasonal seeds at the general s
 
 ## Current release
 
-Version 0.4.0, build 304 includes overhead outdoor and indoor views, updated painted artwork, clearer room layouts and door approaches, improved controls and farm interactions, and local character visibility through covering scenery. Release notes for testers are in `docs/testflight-304.txt`.
+Version 0.4.0, build 305 includes smoother walking, clearer town streets and building entrances, a wider Tidepool Cove approach, furnished interiors, and refreshed footsteps and music. Tester notes are in `docs/testflight-305.txt`.
 
 ## Checks and iOS delivery
 

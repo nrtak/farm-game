@@ -35,10 +35,22 @@ static func street_target(town, person:String, minute:float)->Vector2:
  var destination:String=places[0 if minute<900 else 1]
  for b in town.BUILDINGS:
   if b.name==destination:
-   # Stand beside the frontage, not in the doorway or main travel lane.
+   # Try both sidewalks before searching farther away. The outward-facing
+   # side of several corner lots ends at the edge of town.
    var tangent=Vector2.RIGHT if b.facing in ["N","S"] else Vector2.DOWN
-   var side=1 if posmod(person.hash(),2)==0 else -1
-   return town.safe_npc_point(town.G.project(b.raw_door+tangent*95*side))
+   var width=b.rect.size.x if tangent==Vector2.RIGHT else b.rect.size.y
+   var slot=0
+   for other in STATIONS:
+    if other==person:break
+    if STATIONS[other][0 if minute<900 else 1]==destination:slot+=1
+   var side=1 if slot%2==0 else -1
+   var outward:Vector2=(b.back-b.door).normalized()
+   for direction in [side,-side]:
+    var along=town.G.project(b.raw_door+tangent*(width*.5+54)*direction)
+    var row=int(slot/2) if direction==side else -1-int(slot/2)
+    var preferred=along+outward*(34+148*row)
+    if town.is_npc_walkable(preferred):return preferred
+   return town.safe_npc_point(b.door+outward*150)
  return town.safe_npc_point(town.G.project(Vector2(990,900)))
 
 static func words(f,person:String)->String:
@@ -62,7 +74,7 @@ static func maybe_visit(f)->bool:
  f.interior_progress.neighbor_visit_week=week
  var npc=preload("res://Npc.gd").new();f.add_child(npc);f.farm_visitor=npc
  npc.setup(person,preload("res://CharacterArt.gd").walk(person))
- npc.position=f.get_node("FarmDog").safe_point(f.farmhouse.DOOR_POSITION+Vector2(180,100))
+ npc.position=f.farm_visitor_point()
  npc.z_index=5;npc.face_player(f.player.position)
  var c=f.make_modal(person,true)
  f.dialogue_text.text={"Mika":"I had a little time before checking the tea rows and thought I'd stop by. It's lovely seeing your fields change. Come see us in tea country when you have a quiet afternoon.","Ken":"I stopped by before heading to the harbor. There's no hurry to catch anything—sometimes watching the water is enough. See you down there!","Haruka":"Your farm is on some of our oldest village maps. I thought I'd come see how it's growing. If you want a break later, there's a seat for you at the archive.","Midori":"Just a friendly call before I open the clinic. I like seeing the farm wake up. If your animals need anything, you can find me beside the ranch."}[person]

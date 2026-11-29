@@ -1,7 +1,7 @@
 {
   "author": "Original procedural composition created for Tea Blossom Hills",
   "sample_rate": 22050,
-  "channels": 1,
+  "channels": "per track",
   "tracks": [
     {
       "file": "music-farm.wav",
@@ -23,27 +23,75 @@
     },
     {
       "file": "music-interior.wav",
-      "seconds": 76.8,
-      "peak": 0.1999,
-      "bpm": 100
+      "seconds": 106.667,
+      "channels": 2,
+      "peak": 0.7,
+      "rms": 0.12056,
+      "theme": "interior",
+      "bpm": 108,
+      "bars": 48,
+      "voices": [
+        "strummed strings",
+        "melody",
+        "moving bass",
+        "warm harmony",
+        "soft hand percussion"
+      ],
+      "loop_delta": 0.0
     },
     {
       "file": "music-night.wav",
-      "seconds": 91.43,
-      "peak": 0.1901,
-      "bpm": 84
+      "seconds": 130.909,
+      "channels": 2,
+      "peak": 0.7,
+      "rms": 0.14654,
+      "theme": "night",
+      "bpm": 88,
+      "bars": 48,
+      "voices": [
+        "strummed strings",
+        "melody",
+        "moving bass",
+        "warm harmony",
+        "soft hand percussion"
+      ],
+      "loop_delta": 0.0
     },
     {
       "file": "music-rain.wav",
-      "seconds": 80.0,
-      "peak": 0.1981,
-      "bpm": 96
+      "seconds": 112.941,
+      "channels": 2,
+      "peak": 0.7,
+      "rms": 0.13568,
+      "theme": "rain",
+      "bpm": 102,
+      "bars": 48,
+      "voices": [
+        "strummed strings",
+        "melody",
+        "moving bass",
+        "warm harmony",
+        "soft hand percussion"
+      ],
+      "loop_delta": 0.0
     },
     {
       "file": "music-falls.wav",
-      "seconds": 91.43,
-      "peak": 0.1858,
-      "bpm": 84
+      "seconds": 115.2,
+      "channels": 2,
+      "peak": 0.7,
+      "rms": 0.13658,
+      "theme": "falls",
+      "bpm": 100,
+      "bars": 48,
+      "voices": [
+        "strummed strings",
+        "melody",
+        "moving bass",
+        "warm harmony",
+        "soft hand percussion"
+      ],
+      "loop_delta": 0.0
     },
     {
       "file": "sfx-wake.wav",
@@ -72,8 +120,10 @@
     },
     {
       "file": "sfx-step.wav",
-      "seconds": 0.1,
-      "peak": 0.2064
+      "seconds": 0.14,
+      "channels": 1,
+      "peak": 0.32,
+      "rms": 0.06935
     },
     {
       "file": "ambience-rain.wav",

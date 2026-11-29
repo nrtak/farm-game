@@ -1,5 +1,5 @@
 extends RefCounted
-# The live doorway definitions are shared by tapping and automatic entry.
+# Taps and the named entrance prompt share the live doorway positions.
 const HALF_WIDTH=44.0
 static func doors(f)->Array:
  var result=[{"name":"Home","point":f.farmhouse.DOOR_POSITION,"out":Vector2.DOWN},{"name":"Barn","point":f.BARN_DOOR,"out":Vector2.DOWN}]
@@ -11,18 +11,26 @@ static func doors(f)->Array:
   var entry=f.REGIONAL_ROOMS[name]
   result.append({"name":name,"point":f.REGION_ORIGINS[entry[0]]+entry[1],"out":Vector2.DOWN})
  return result
-static func wants(f,door:Dictionary)->bool:
+static func on_landing(f,door:Dictionary,reach:float)->bool:
  var outward:Vector2=door.out
- var delta:Vector2=f.player.position-door.point
- var front=delta.dot(outward);var side=absf(delta.dot(outward.orthogonal()))
- if front< -10 or front>40 or side>HALF_WIDTH:return false
- if not f.polish.path.is_empty():return f.polish.path[-1].distance_to(door.point)<12
- return f.player.velocity.length()>1 and f.player.velocity.normalized().dot(-outward)>.65
+ var offset:Vector2=f.player.position-door.point
+ var front=offset.dot(outward)
+ return front>=-10 and front<=reach and absf(offset.dot(outward.orthogonal()))<=HALF_WIDTH
+static func offered(f)->String:
+ if f.inside_house or f.location not in preload("res://OutdoorContinuity.gd").AREAS or f.festival_active or f.fishing_active or f.door_retry>0:return ""
+ var facing=Vector2.DOWN.rotated(f.facing_direction*PI/4)
+ for door in doors(f):
+  if not on_landing(f,door,96) or facing.dot(-door.out)<.60:continue
+  if f.polish.segment_clear(f.player.position,door.point):return door.name
+ return ""
+static func wants(f,door:Dictionary)->bool:
+ # Tapping the door is explicit intent. Manual walking uses the named button.
+ return not f.polish.path.is_empty() and f.polish.path[-1].distance_to(door.point)<1 and on_landing(f,door,56)
 static func tap_target(f,world:Vector2)->Vector2:
  var basis=preload("res://world/angled/WorldPerspective.gd").BASIS
  var best=world;var distance=INF
  for door in doors(f):
   var offset=basis*(world-door.point)
-  if absf(offset.x)>32 or offset.y< -46 or offset.y>18:continue
+  if absf(offset.x)>40 or offset.y< -60 or offset.y>18:continue
   if offset.length_squared()<distance:best=door.point;distance=offset.length_squared()
  return best

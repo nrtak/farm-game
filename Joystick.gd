@@ -1,6 +1,10 @@
 extends Control
 
-var direction := Vector2.ZERO
+var direction := Vector2.ZERO:
+	set(value):
+		direction=value
+		wants_run=value.length() >= (0.64 if wants_run else 0.78)
+var wants_run := false
 var finger := -1
 var knob := Vector2.ZERO
 var stick_radius := 58.0
@@ -24,10 +28,7 @@ func _input(event: InputEvent) -> void:
 			update_knob(local)
 			get_viewport().set_input_as_handled()
 		elif not event.pressed and event.index == finger:
-			finger = -1
-			direction = Vector2.ZERO
-			knob = Vector2.ZERO
-			queue_redraw()
+			reset_stick()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == finger:
 		update_knob(event.position - global_position)
@@ -45,6 +46,7 @@ func _notification(what: int) -> void:
 		reset_stick()
 
 func reset_stick() -> void:
+	wants_run = false
 	finger = -1
 	direction = Vector2.ZERO
 	knob = Vector2.ZERO

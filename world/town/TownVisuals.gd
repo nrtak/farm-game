@@ -24,8 +24,9 @@ func _ready():
  town_layer=self
  z_index=1000+int((basis*get_parent().position-G.ORIGIN).y/10)
  add_child(preload("res://world/town/TownGround.gd").new())
- for b in G.layout().buildings:
-  place_building(b)
+ var buildings:Array=G.layout().buildings
+ for b in buildings:
+  place_building(b,buildings)
   plant_frontage(b)
  place_decoration("garden",Rect2(690,0,564,625),Vector2(282,578),Vector2(680,650),90)
  place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(360,300),190)
@@ -37,8 +38,6 @@ func _ready():
  for p in preload("res://world/town/VillageGardens.gd").sites(G.layout()):
   if G.on_road(p,G.layout()):continue
   place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
-  for offset in [Vector2(-42,28),Vector2(38,35)]:
-   var flower=Sprite2D.new();flower.texture=preload("res://world/angled/CoastalGardenArt.gd").texture(2);flower.centered=false;flower.scale=Vector2.ONE*(38.0/365.0);flower.position=G.project(p+offset)-Vector2(19,38);flower.z_index=int(G.project(p+offset).y/10);add_child(flower)
  place_sign("Festival Square\nEvents",Vector2(850,625))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
@@ -54,12 +53,20 @@ func follow_player(_point:Vector2):
 func atlas(name:String,region:Rect2)->Texture2D:
  if not art_cache.has(name):art_cache[name]=load("res://world/town/"+name+"-atlas.png")
  var a=AtlasTexture.new();a.atlas=art_cache[name];a.region=region;return a
-func place_building(b:Array):
+func place_building(b:Array,buildings:Array):
  var foot=G.project(G.door(b))
  var width=b[3]*G.AXIS_X.length()
  var height=(b[4]+32.0)*G.AXIS_Y.length()
  var sprite=preload("res://world/overhead/BuildingArt.gd").create(b[0],Vector2.ZERO,Transform2D.IDENTITY,Vector2.ZERO,width,height)
- sprite.position+=foot
+ # Keep a walkable strip of pavement visible in front of the doorway one row up.
+ var available_height:float=sprite.texture.get_height()*sprite.scale.y
+ for neighbor in buildings:
+  var north_door=G.project(G.door(neighbor))
+  if north_door.y<foot.y and absf(north_door.x-foot.x)<width*.65:
+   available_height=minf(available_height,foot.y-north_door.y-76.0)
+ var factor=clampf(available_height/(sprite.texture.get_height()*sprite.scale.y),.65,1.0)
+ sprite.scale*=factor
+ sprite.position=sprite.position*factor+foot
  sprite.z_as_relative=true;sprite.z_index=int(foot.y/10)-1
  sprite.set_meta("entrance",foot);town_layer.add_child(sprite);building_sprites.append(sprite)
 func place_decoration(sheet:String,region:Rect2,anchor:Vector2,point:Vector2,width:float):
@@ -78,16 +85,10 @@ func place_sign(text:String,point:Vector2):
 
 
 func plant_frontage(b:Array):
- var r=Rect2(b[1]+4,b[2]+4,b[3]-8,b[4]-8)
- var corners=[r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]
- for i in range(4):
-  var start:Vector2=corners[i];var end:Vector2=corners[(i+1)%4]
-  # Keep a generous opening on the actual entrance face.
-  var front=(i==2 and b[5]=="S") or (i==3 and b[5]=="W") or (i==0 and b[5]=="N") or (i==1 and b[5]=="E")
-  if front:
-   if start.distance_to(end)<140:continue
-   add_garden(start,start.lerp(end,.22));add_garden(start.lerp(end,.78),end)
-  else:add_garden(start,end)
+ if b[0] not in ["Town Hall","Library","Hospital","Cafe"]:return
+ var lot=Rect2(b[1],b[2],b[3],b[4])
+ var edge=lot.get_center()-Vector2(lot.size.x/2-6,0)
+ add_garden(edge-Vector2(0,24),edge+Vector2(0,24))
 func add_garden(a:Vector2,b:Vector2):
  var count=maxi(1,int(a.distance_to(b)/46.0))
  for i in range(count):

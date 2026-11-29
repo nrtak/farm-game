@@ -5,7 +5,8 @@ override = root / "override.cfg"
 previous = override.read_bytes() if override.exists() else None
 checks = ["town_integration", "town_connected_walk", "world_smoke", "farming_loop", "fishing", "tea", "mining", "item_moment", "backpack", "storage", "upgrades_weather", "calendar", "routines", "ambient", "progression", "stewardship", "polish", "farm_systems", "region_layout", "daily_polish", "walk_feedback", "home_recovery", "runtime_art", "layout_feedback", "movement_recovery", "open_regions", "feedback_release", "tea_tasting", "door_routes", "town_interiors", "town_activities", "player_feedback", "world_comfort", "indoor_clock", "expansion_fifty", "save_soak", "game_audio", "ranch_services", "everyday_life", "year_cycle", "farm_dog", "story_arc", "home_weather", "recipe_book", "home_expansion", "construction_journal", "everyday_controls", "visual_cues"]
 checks[:0] = ["photo_revision", "navigation_edges", "reload_equipment_audit", "connected_save_audit", "world_connections", "outdoor_seam", "relationship_moments", "bench_pose", "village_interactions", "relationships", "local_expansion", "resident_routines", "outdoor_flow", "shrine_falls", "phone_revision", "deep_review", "angled_world", "angled_world_regressions", "phone_feedback"]
-checks[:0] = ["character_visibility", "overhead_fixture_actions", "overhead_consistency", "overhead_interiors", "painted_world", "preview_save_isolation", "connected_pace_audit", "overhead_review", "overhead_playtest"]
+checks[:0] = ["soft_shore", "world_access_routes", "tidepool_return", "audio_refresh", "character_visibility", "overhead_fixture_actions", "overhead_consistency", "overhead_interiors", "painted_world", "preview_save_isolation", "connected_pace_audit", "overhead_review", "overhead_playtest"]
+checks[:0] = ["resident_frontages", "walk_smoothing", "path_clarity", "polish_pass"]
 try:
     checks.append("outdoor_finish")
     checks.append("deep_scan_regressions")

@@ -87,10 +87,13 @@ func _draw() -> void:
 			if farm.day-int(state().chopped.get(farm.location+str(i),-10)) < 4: continue
 			var p: Vector2 = origin+WOOD_SPOTS[farm.location][i]
 			if farm.location=="farm" and not farm.is_walkable(p): continue
-			draw_line(p-Vector2(32,6),p+Vector2(30,-10),Color("57432f"),18,true)
-			draw_line(p-Vector2(28,8),p+Vector2(26,-12),Color("a07d4f"),11,true)
-			draw_circle(p+Vector2(30,-10),8,Color("d4b981"))
-			draw_line(p,p+Vector2(5,-25),Color("765639"),7,true)
+			var limb:Texture2D=preload("res://assets/fallen-oak.png")
+			var width:=82.0+4*(i%3)
+			var size:=Vector2(width,width*limb.get_height()/limb.get_width())
+			draw_set_transform(p,[-.14,.18,-.28,.08][i%4])
+			draw_texture_rect(limb,Rect2(Vector2(-size.x*.5,-size.y*.73)+Vector2(1,3),size),false,Color(.14,.10,.06,.32))
+			draw_texture_rect(limb,Rect2(Vector2(-size.x*.5,-size.y*.73),size),false)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	if farm.location == "farm" and farm.interior_progress.get("greenhouse",false) and not farm.has_meta("overhead_review"):
 		draw_rect(Rect2(400,1310,500,250),Color("88714d"))

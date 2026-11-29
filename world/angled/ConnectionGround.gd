@@ -56,4 +56,5 @@ func build():
  queue_redraw()
 func _draw():
  for surface in surfaces:FINISH.dirt(self,surface)
+ preload("res://world/overhead/TeaPark.gd").draw_walk(self,farm.REGION_ORIGINS.tea)
  for water in waters:FINISH.shore_water(self,water)

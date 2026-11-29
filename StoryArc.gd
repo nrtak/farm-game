@@ -104,7 +104,7 @@ static func maybe_visit(f) -> bool:
  state(f).last_offer=f.day;f.save_game(false)
  var visitor=preload("res://Npc.gd").new();f.add_child(visitor);f.farm_visitor=visitor
  visitor.setup(CHAPTERS[i].person,preload("res://CharacterArt.gd").walk(CHAPTERS[i].person))
- visitor.position=f.get_node("FarmDog").safe_point(f.farmhouse.DOOR_POSITION+Vector2(180,100));visitor.z_index=5;visitor.face_player(f.player.position)
+ visitor.position=f.farm_visitor_point();visitor.z_index=5;visitor.face_player(f.player.position)
  offer(f,i);return true
 static func ending(f) -> void:
  if not f.interior_progress.get("story",{}).get("won",false): return

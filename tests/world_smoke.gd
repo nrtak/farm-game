@@ -49,16 +49,14 @@ func run() -> void:
 			while farm.dialogue_open: farm.advance_dialogue()
 			assert(not farm.dialogue_open and not npc.paused, "Dialogue releases controls and NPC")
 		await process_frame
-		farm.player.position = farm.REGION_ORIGINS[area_name] + Vector2(800, 1100)
+		farm.close_dialogue()
+		var gateways = {"tea":Vector2(-20,675), "mountain":Vector2(800,1220), "historic":Vector2(1440,1220), "harbor":Vector2(1620,585)}
 		if area_name=="waterfall":
-			farm.close_dialogue()
-			farm.player.position=farm.REGION_ORIGINS.historic+Vector2(1440,1201)
-			farm.check_walk_exits()
-			assert(farm.location=="town","Shrine falls return to town")
-			farm.travel_to("town",Vector2(1100,940),false)
+			farm.player.position=farm.REGION_ORIGINS.historic+gateways.historic
 		else:
-			farm.interact()
-			assert(farm.location == "town", "Town-connected regions return to town")
+			farm.player.position=farm.REGION_ORIGINS[area_name]+gateways[area_name]
+		farm.check_walk_exits()
+		assert(farm.location == ("mountain" if area_name=="tea" else "town"), "Walk back from " + area_name)
 	var npc = farm.town.npcs[0]
 	farm.start_conversation(npc)
 	var time: float = farm.clock_minutes
@@ -194,6 +192,9 @@ func run() -> void:
 	for service in ["General Store", "Blacksmith", "Café", "Inn", "Clinic", "Town Hall", "Police Box", "Fire Station"]:
 		farm.clock_minutes = 800
 		farm.travel_to("town", farm.service_door(service), false)
+		for door in preload("res://DoorEntry.gd").doors(farm):
+			if door.name==service:
+				farm.player.position=door.point+door.out*36;farm.door_retry=0;farm.update_walk(0,false,-door.out)
 		farm.interact()
 		assert(farm.location == "shop" and farm.shop_name == service,"Door interaction: "+service+" action "+farm.interaction_action()+" location "+farm.location)
 		var room = farm.shops[service]
@@ -240,8 +241,9 @@ func run() -> void:
 		farm.clock_minutes = 600 if room_name == "Mountain Carpentry" else 800
 		var entrance = farm.REGIONAL_ROOMS[room_name]
 		assert(farm.regions[entrance[0]].is_walkable(entrance[1]), "Exterior door has clear approach: " + room_name)
-		farm.travel_to(entrance[0], entrance[1], false)
-		assert(farm.interaction_action() == "regional_door", "Regional doorway reachable: " + room_name + " (" + farm.interaction_action() + ")")
+		farm.travel_to(entrance[0], entrance[1]+Vector2.DOWN*40, false)
+		farm.door_retry=0;farm.update_walk(0,false,Vector2.UP)
+		assert(farm.interaction_action() == "door_enter", "Regional doorway reachable: " + room_name + " (" + farm.interaction_action() + ")")
 		farm.interact()
 		assert(farm.location == "shop" and farm.shop_name == room_name)
 		assert(farm.shops[room_name].is_walkable(farm.ShopScript.ENTRY))

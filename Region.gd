@@ -9,6 +9,7 @@ var fishing_state := 0
 var fishing_spot := Vector2.ZERO
 var npcs: Array[Node2D] = []
 var solids: Array[Rect2] = []
+var resident_buildings: Array[Rect2] = []
 var title := ""
 var background: Texture2D
 var scenery_polygons: Array = []
@@ -18,6 +19,13 @@ var pond_outline := PackedVector2Array()
 var pier_area := Rect2()
 var walk_outline := PackedVector2Array()
 var water_polygons: Array[PackedVector2Array] = []
+var water_bounds: Array[Rect2] = []
+const PARK_BENCHES := preload("res://world/overhead/TeaPark.gd").BENCHES
+const TEA_LAND := Vector2(1600,1650)
+
+func land_size() -> Vector2:
+	return TEA_LAND if kind=="tea" else SIZE
+
 const MINE_DOOR := Vector2(1380,205)
 
 func setup(area: String, people: Array) -> void:
@@ -33,13 +41,22 @@ func setup(area: String, people: Array) -> void:
 		var polygon := PackedVector2Array()
 		for point in outline: polygon.append(Vector2(point[0],point[1]))
 		water_polygons.append(polygon)
+		var bounds=Rect2(polygon[0],Vector2.ZERO)
+		for vertex in polygon:bounds=bounds.expand(vertex)
+		water_bounds.append(bounds.grow(13))
 	for point in spec.get("land",[]): land_outline.append(Vector2(point[0],point[1]))
 	for point in spec.get("pond",[]): pond_outline.append(Vector2(point[0],point[1]))
 	var dock: Array=spec.get("pier",spec.get("dock",[]))
 	if dock.size()==4: pier_area=Rect2(dock[0],dock[1],dock[2],dock[3])
-	for rect in preload("res://ApprovedMapLayout.gd").buildings(kind)+preload("res://ApprovedMapLayout.gd").scenery(kind)+preload("res://RegionBorders.gd").rects(kind):
+	# The overhead forest uses individual visible trunks, not old artwork-sized
+	# rectangular no-walk patches across otherwise open grass.
+	for rect in preload("res://ApprovedMapLayout.gd").buildings(kind)+preload("res://RegionBorders.gd").rects(kind):
 		solids.append(rect)
 		obstacle(rect)
+	if area=="tea":
+		for bench in PARK_BENCHES:
+			solids.append(bench)
+			obstacle(bench)
 	scenery_polygons=[]
 	scenery_circles=[]
 	for polygon in scenery_polygons:
@@ -59,7 +76,7 @@ func setup(area: String, people: Array) -> void:
 		var person: String = people[i]
 		var npc := NpcScript.new()
 		add_child(npc)
-		var posts := {"Mika":Vector2(1200,400),"Sachiko":Vector2(1200,570),"Ken":Vector2(770,470),"Masao":Vector2(1230,480),"Emi":Vector2(470,520),"Hiro":Vector2(1210,530),"Haruka":Vector2(1260,550),"Rei":Vector2(950,750)}
+		var posts := {"Mika":Vector2(960,445),"Sachiko":Vector2(1425,555),"Ken":Vector2(770,470),"Masao":Vector2(1230,480),"Emi":Vector2(470,520),"Hiro":Vector2(1210,530),"Haruka":Vector2(1260,550),"Rei":Vector2(950,750)}
 		npc.position = safe_npc_point(posts.get(person,Vector2(800,600)))
 		var index := Cast.index_of(person)
 		var walk_path := "res://assets/npc-%s-walk.png" % person.to_lower()
@@ -115,16 +132,27 @@ func nearest_npc(point: Vector2) -> Node2D:
 	return result
 
 func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
-	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,preload("res://world/angled/TidepoolCove.gd").land()):return preload("res://world/angled/TidepoolCove.gd").walkable(point)
+	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,preload("res://world/angled/TidepoolCove.gd").land()):
+		if not preload("res://world/angled/TidepoolCove.gd").walkable(point,land_outline):return false
+		for rect in solids:
+			if rect.grow(16).has_point(point):return false
+		return true
 	if preload("res://OutdoorContinuity.gd").corridor(kind,point) and not joined_edge:return true
 	for offset in [Vector2.ZERO,Vector2(12,0),Vector2(-12,0),Vector2(0,12),Vector2(0,-12)]:
 		var foot: Vector2=point+offset
 		if not walk_outline.is_empty() and not Geometry2D.is_point_in_polygon(foot,walk_outline): return false
 		for water in water_polygons:
 			if Geometry2D.is_point_in_polygon(foot,water): return false
-		if kind=="harbor" and not Geometry2D.is_point_in_polygon(foot,land_outline) and not pier_area.has_point(foot) and not Rect2(130,510,330,90).has_point(foot): return false
+		if kind=="harbor" and not Geometry2D.is_point_in_polygon(foot,land_outline) and not Geometry2D.is_point_in_polygon(foot,preload("res://world/angled/TidepoolCove.gd").land()) and not pier_area.has_point(foot) and not Rect2(130,510,330,90).has_point(foot): return false
 		if kind=="tea" and Geometry2D.is_point_in_polygon(foot,pond_outline) and not pier_area.has_point(foot): return false
-	if not (Rect2(Vector2.ZERO,SIZE).grow(20) if joined_edge else Rect2(Vector2(24,24),SIZE-Vector2(48,48))).has_point(point):return false
+	# Axis samples alone can leave a one-person "safe" dot between diagonal water edges.
+	# Match the round player body so recovery never strands somebody on that false ledge.
+	for i in range(water_polygons.size()):
+		if i>=water_bounds.size() or not water_bounds[i].has_point(point):continue
+		var water=water_polygons[i]
+		for edge in range(water.size()):
+			if point.distance_squared_to(Geometry2D.get_closest_point_to_segment(point,water[edge],water[(edge+1)%water.size()]))<169:return false
+	if not (Rect2(Vector2.ZERO,land_size()).grow(20) if joined_edge else Rect2(Vector2(24,24),land_size()-Vector2(48,48))).has_point(point):return false
 	for polygon in scenery_polygons:
 		if Geometry2D.is_point_in_polygon(point,polygon): return false
 	for circle in scenery_circles:
@@ -214,14 +242,19 @@ func draw_mountain_resort() -> void:
 	for p in [Vector2(180,940),Vector2(360,1030),Vector2(480,1110)]:
 		draw_arc(p,28,-1.7,0.4,14,Color(0.95,0.97,0.93,0.55),3)
 
+func is_npc_walkable(point:Vector2)->bool:
+	for bounds in resident_buildings:
+		if bounds.has_point(point):return false
+	return is_walkable(point)
+
 func safe_npc_point(preferred: Vector2) -> Vector2:
 	var doors: Array = preload("res://ApprovedMapLayout.gd").doors(kind).values()
 	for radius in range(0,500,32):
-		for step in range(24):
+		for step in range(1 if radius==0 else 24):
 			var candidate := preferred+Vector2.from_angle(step*TAU/24)*radius
-			if not is_walkable(candidate) or not (preload("res://ApprovedMapLayout.gd").is_path(kind,candidate,SIZE) or preload("res://MapHabitat.gd").sample(kind,candidate,SIZE,"grass")): continue
+			if not is_npc_walkable(candidate) or not (preload("res://ApprovedMapLayout.gd").is_path(kind,candidate,SIZE) or preload("res://MapHabitat.gd").sample(kind,candidate,SIZE,"grass")): continue
 			var clear := true
 			for door in doors:
 				if absf(candidate.x-door.x)<180 and candidate.y>door.y-40 and candidate.y<door.y+180: clear=false
 			if clear: return candidate
-	return safe_point(Vector2(800,600))
+	return preload("res://world/overhead/BuildingArt.gd").nearest_open_ground(self,preferred,land_size())

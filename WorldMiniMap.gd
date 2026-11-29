@@ -20,7 +20,7 @@ func _draw():
   var polygon=PackedVector2Array()
   if area=="town":
    for corner in [Vector2(165,275),Vector2(1900,275),Vector2(1900,1585),Vector2(165,1585)]:polygon.append(point(origin+farm.town.G.project(corner)))
-  elif area=="harbor":
+  elif area in ["harbor","tea"]:
    for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
   else:
    var dimensions=Vector2(3000,2000) if area=="farm" else Vector2(1600,1200)

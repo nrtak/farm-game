@@ -212,7 +212,7 @@ static func maybe_visit(f)->bool:
   f.interior_progress.partner_visit_week=week
   var npc=load("res://Npc.gd").new();f.add_child(npc);f.farm_visitor=npc
   npc.setup(person,load("res://CharacterArt.gd").walk(person))
-  npc.position=f.get_node("FarmDog").safe_point(f.farmhouse.DOOR_POSITION+Vector2(180,100))
+  npc.position=f.farm_visitor_point()
   npc.z_index=5;npc.face_player(f.player.position)
   var c=f.make_modal(person,true)
   f.dialogue_text.text=greeting(f,person)+" I stopped by before heading back to my usual day."

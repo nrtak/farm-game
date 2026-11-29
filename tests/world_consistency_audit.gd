@@ -4,12 +4,12 @@ func run():
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.clock_minutes=800
  var c=preload("res://OutdoorContinuity.gd");var origin=f.REGION_ORIGINS.harbor
- var water=[Vector2(-1300,-250),Vector2(-1240,-220),Vector2(-600,-700),Vector2(-799,-483),Vector2(-834,-495)]
+ var water=[Vector2(-1300,-250),Vector2(-1240,-220),Vector2(-600,-700),preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(500,500)),preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(520,500))]
  for area in c.AREAS:
   f.location=area
   for point in water:assert(not c.walkable(f,origin+point),"Coast and pool limits do not depend on the current map: "+area+str(point))
  await physics_frame
- for point in [Vector2(-799,-483),Vector2(-834,-495)]:assert(f.polish.blocked(origin+point),"Painted pool has a matching physical collider")
+ for point in [preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(500,500)),preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(520,500))]:assert(f.polish.blocked(origin+point),"Painted pool has a matching physical collider")
  var landmarks=[Vector2(-480,200),Vector2(-1000,-360),Vector2(350,300)]
  for point in landmarks:
   f.travel_to("harbor",point,false);f.coins=613;f.friendship.Akira=37;f.save_game(false)
@@ -17,7 +17,7 @@ func run():
   assert(f.location=="harbor" and f.player.position.distance_to(origin+point)<1,"Cove save restores exact safe position")
   assert(f.coins==613 and f.friendship.Akira==37,"Cove reload preserves progress")
  f.travel_to("harbor",Vector2(-480,200),false);f.save_game(false)
- var data=f.read_saved_json(f.SAVE_FILE);var old=origin+Vector2(-799,-483);data.x=old.x;data.y=old.y
+ var data=f.read_saved_json(f.SAVE_FILE);var old=origin+preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(500,500));data.x=old.x;data.y=old.y
  var file=FileAccess.open(f.SAVE_FILE,FileAccess.WRITE);file.store_string(JSON.stringify(data));file.close()
  f.load_game()
  assert(c.walkable(f,f.player.position),"Old water-edge save recovers onto dry land")

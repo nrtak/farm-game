@@ -7,6 +7,7 @@ const WALLET := Vector2(360,450)
 var kind := ""
 var depleted := [false, false, false, false]
 var solids: Array[Rect2] = []
+var furnishings: Dictionary = {}
 var lost_item_visible := false
 var residents: Array[Node2D] = []
 
@@ -36,6 +37,8 @@ func setup(service: String) -> void:
 	solids=preload("res://WallFurniture.gd").arrange(kind,solids)
 	for rect in [Rect2(90, 150, 920, 20), Rect2(90, 790, 920, 20), Rect2(90, 170, 20, 620), Rect2(990, 170, 20, 620)]: obstacle(rect)
 	for rect in solids: obstacle(rect)
+	furnishings=preload("res://RoomFurnishings.gd").plan(kind,solids)
+	for rect:Rect2 in furnishings: obstacle(rect)
 	var people: Array = {"School": [], "Restaurant": ["Hana"], "General Store": ["Keiko", "Seira"], "Blacksmith": ["Gen", "Shohei"], "Café": ["Naomi", "Keiko", "Akira"], "Inn": ["Yumi", "Hana"], "Clinic": ["Kenji", "Aya"], "Town Hall": ["Akira"], "Police Box": ["Taro"], "Fire Station": ["Jiro", "Yuta"], "Archive": ["Haruka"], "Shrine Residence": ["Rei"], "Mountain Lodge": ["Emi", "Hiro"], "Tea Farmhouse": ["Sachiko", "Mika"], "Tea Processing Shed": ["Sachiko"], "Harbor Homes": ["Ken", "Masao"], "Fishing Shop": ["Masao"], "Hiro Cabin": ["Hiro"], "Mine": [], "Carpentry":["Kenta"], "Mountain Carpentry":["Kenta"], "Onsen Resort":[],"Barn":[],"Greenhouse":[],"Upper Floor":[],"Ranch":[],"Veterinarian":[]}[kind]
 	var regular_count=people.size()
 	for person in preload("res://ResidentRoutine.gd").extra_people(kind):
@@ -71,6 +74,8 @@ func obstacle(rect: Rect2) -> void:
 func is_walkable(point: Vector2) -> bool:
 	if not Rect2(125, 185, 850, 585).has_point(point): return false
 	if preload("res://TownInteriorLayout.gd").FURNITURE.has(kind) and point.y>710 and (point.x<480 or point.x>620): return false
+	for rect:Rect2 in furnishings:
+		if rect.grow(14).has_point(point): return false
 	for rect in solids:
 		if rect.grow(14).has_point(point): return false
 	return true
@@ -210,7 +215,7 @@ func apply_expanded_layout() -> void:
 			solids = [Rect2(420,185,260,75)]
 			for i in range(8):
 				var p: Vector2 = preload("res://BarnLife.gd").animal_point(i)
-				var footprint=Vector2(136,84) if i%2==0 else Vector2(84,136)
+				var footprint=Vector2(136,84) if i%2==0 else Vector2(84,100)
 				solids.append(Rect2(p-footprint*.5,footprint))
 		"Onsen Resort": solids = [Rect2(360,230,380,80),Rect2(145,220,160,180),Rect2(790,425,175,210),Rect2(150,570,165,65)]
 		"Carpentry", "Mountain Carpentry": solids = [Rect2(360,230,380,80),Rect2(145,215,165,180),Rect2(810,215,150,200),Rect2(150,550,170,80)]

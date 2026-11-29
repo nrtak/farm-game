@@ -1,8 +1,9 @@
 extends Node2D
 # Presentation projection only: physics, saved positions and quest destinations stay in world units.
 const BASIS = Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
+const OUTDOOR_RESIDENT_SCALE = .44
 const TOWN_ZOOM = 1.5
-const INDOOR_BASIS = BASIS
+const INDOOR_BASIS = Transform2D(Vector2(.85,0),Vector2(0,.5),Vector2.ZERO)
 func presentation_basis()->Transform2D:
 	return INDOOR_BASIS if farm!=null and (farm.inside_house or farm.location=="shop") else BASIS
 var farm
@@ -12,6 +13,7 @@ var actor_roots: Array = []
 var redraw_clock := 0.0
 var travel_pan := Vector2.ZERO
 var travel_left := 0.0
+var door_transition=preload("res://world/overhead/DoorTransition.gd").new()
 func depth_origin()->Vector2:
 	return Vector2.ZERO if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS else farm.polish.area_origin()
 func depth(foot:Vector2)->int:
@@ -31,6 +33,9 @@ func begin_outdoor_pan(direction:Vector2):
 func setup(f):
 	process_priority=100
 	farm=f;process_priority=1000
+
+	f.add_child(door_transition)
+	var boundaries=preload("res://world/overhead/LandBoundaries.gd").new();boundaries.farm=f;f.add_child(boundaries)
 	f.set_meta("angled_world",true)
 	f.set_meta("overhead_review",true)
 	var entrances=preload("res://world/overhead/Entrances.gd").new();entrances.farm=f;f.add_child(entrances)
@@ -44,11 +49,39 @@ func setup(f):
 	add_layer(f.road,"road",f.ROAD_ORIGIN)
 	for area in f.regions: add_layer(f.regions[area],area,f.REGION_ORIGINS[area])
 	for room in f.shops: add_layer(f.shops[room],"room",f.shops[room].position)
+	share_border_buildings()
 	actor_roots=[f,f.town]+f.regions.values()+f.shops.values()
 	for area in f.regions.values():
 		for child in area.get_children():
 			if child is Label: child.hide()
 	_process(0)
+# A roof near a seam can reach pavement in the neighbouring map. Register
+# those bounds once, using each map's own coordinates for its route checks.
+func share_border_buildings():
+	var continuity=preload("res://OutdoorContinuity.gd")
+	var sources={}
+	for area in continuity.AREAS:
+		var host=continuity.node_for(farm,area)
+		sources[area]=host.resident_buildings.duplicate()
+	for area in continuity.AREAS:
+		var host=continuity.node_for(farm,area)
+		continuity.footprint(farm,area)
+		var changed=false
+		for other in sources:
+			if other==area:continue
+			var origin=continuity.origin_for(farm,other)
+			for bounds:Rect2 in sources[other]:
+				var world=Rect2(bounds.position+origin,bounds.size)
+				if not farm.outdoor_search_bounds[area].intersects(world):continue
+				host.resident_buildings.append(Rect2(host.to_local(world.position),world.size))
+				changed=true
+		if not changed:continue
+		if host==farm.town:host.navigation.clear()
+		for actor in host.get_children():
+			if actor.get_script()==preload("res://Npc.gd") and not host.is_npc_walkable(actor.position):
+				actor.position=host.safe_npc_point(actor.position)
+				actor.set_route([])
+
 func add_layer(host,kind:String,origin:Vector2):
 	var layer=preload("res://world/angled/WorldScenery.gd").new()
 	layer.farm=farm;layer.host=host;layer.kind=kind;layer.position=origin
@@ -64,9 +97,10 @@ func movement_velocity(direction:Vector2,speed:float)->Vector2:
 	return direction.normalized()*(speed*.5*strength/projected.length())
 func _process(_delta):
 	if farm==null or not is_instance_valid(farm.player):return
+	var scene="inside:home" if farm.inside_house else ("inside:"+farm.shop_name if farm.location=="shop" else "outside")
+	door_transition.observe(scene,not farm.choosing_character)
 	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
-		farm.town.show();farm.outdoor_world.show()
-		for area in ["mountain","tea","harbor","historic"]:farm.regions[area].show()
+		farm.outdoor_world.show()
 	travel_left=maxf(0,travel_left-_delta)
 	var angled:bool=true
 	var basis=presentation_basis()
@@ -83,7 +117,7 @@ func _process(_delta):
 		var floor_rect:Rect2=farm.interior.FLOOR if farm.inside_house else Rect2(110,170,880,620)
 		var viewport_size=farm.get_viewport_rect().size
 		# A room is framed by both axes, including expanded homes on 4:3 tablets.
-		zoom=minf(zoom,(viewport_size.x-64.0)/(floor_rect.size.x*.5))
+		zoom=minf(zoom,(viewport_size.x-64.0)/(floor_rect.size.x*INDOOR_BASIS.x.x))
 		# The farmer stands above the ground anchor. Reserve that full height,
 		# rather than fitting only the floor and clipping heads at the north edge.
 		zoom=minf(zoom,(viewport_size.y-24.0)/(floor_rect.size.y*.5+118.0))
@@ -116,10 +150,15 @@ func _process(_delta):
 		farm.item_moment.transform=(basis.affine_inverse() if angled else Transform2D.IDENTITY)*Transform2D(0,Vector2.ONE*.7,0,lift)
 	redraw_clock+=_delta
 	for layer in layers:
-		layer.visible=layer.active() and (layer.kind in ["home","room"] or near_area(layer.position,Vector2(3000,2000) if layer.kind=="farm" else Vector2(1600,1200)))
+		var was_visible:bool=layer.visible
+		layer.visible=layer.active() and (layer.kind in ["home","room"] or near_area(layer.position,Vector2(3000,2000) if layer.kind=="farm" else (layer.host.land_size() if layer.kind=="tea" else Vector2(1600,1200))))
 		if layer.visible:
 			layer.refresh_props()
-			if redraw_clock>=.12:layer.queue_redraw()
+			if not was_visible or (layer.kind=="farm" and layer.field_count!=farm.plots.size()):
+				layer.queue_redraw()
+			if redraw_clock>=.12:
+				if layer.kind in ["room","home","harbor"]:layer.queue_redraw()
+				if layer.spring_steam!=null:layer.spring_steam.queue_redraw()
 	if redraw_clock>=.12:redraw_clock=0
 	var visible_actors:Array=[]
 	for root in actor_roots:
@@ -127,7 +166,11 @@ func _process(_delta):
 		for actor in root.get_children():
 			if actor.get_script()!=preload("res://Npc.gd") and actor.get_script()!=preload("res://AmbientPet.gd"):continue
 			visible_actors.append(actor)
-			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (.55 if farm.location=="shop" or farm.inside_house else .44)
+			if actor.get_script()==preload("res://Npc.gd") and is_instance_valid(actor.label):
+				var fade_name=not indoor and not farm.festival_active and farm.active_scene.is_empty() and actor!=farm.talking_npc and actor.label.text==actor.first_name
+				var distance=actor.global_position.distance_to(farm.player.position)
+				actor.label.self_modulate.a=1.0-smoothstep(140.0,300.0,distance) if fade_name else 1.0
+			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (.55 if farm.location=="shop" or farm.inside_house else OUTDOOR_RESIDENT_SCALE)
 			actor.set_meta("ground_projection",basis)
 			actor.transform=Transform2D(basis.affine_inverse().x*size,basis.affine_inverse().y*size,actor.position)
 			actor.z_as_relative=false;actor.z_index=depth(actor.global_position)

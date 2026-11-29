@@ -24,16 +24,13 @@ func _process(delta:float) -> void:
 	check_time=0.2;pulse+=0.2
 	var working:bool=farm.location=="farm" and not farm.inside_house and farm.interior_progress.has("construction") and not farm.festival_active
 	if working and not is_instance_valid(worker):
-		worker=preload("res://Npc.gd").new();add_child(worker)
+		worker=preload("res://Npc.gd").new();farm.add_child(worker)
 		worker.setup("Kenta",preload("res://CharacterArt.gd").walk("Kenta"));worker.paused=true
 	if is_instance_valid(worker):
 		worker.visible=working
 		if working:
 			var preferred:Vector2=project_point(farm,farm.interior_progress.construction.kind)+Vector2(95,25)
-			if not farm.polish.clear_position(preferred):
-				for offset in [Vector2(-190,0),Vector2(0,90),Vector2(-95,90),Vector2(0,160)]:
-					if farm.polish.clear_position(preferred+offset): preferred+=offset;break
-			worker.position=preferred
+			worker.position=farm.safe_npc_point(preferred)
 			worker.show_frame(1,int(pulse*2)%2)
 
 	cue=""
@@ -78,12 +75,17 @@ func _draw() -> void:
 	if cue!="":
 		draw_circle(cue_point,22,Color("f4e3bb"));draw_arc(cue_point,22,0,TAU,24,Color("735536"),2)
 		draw_string(ThemeDB.fallback_font,cue_point+Vector2(-9,8),cue,HORIZONTAL_ALIGNMENT_LEFT,-1,27,Color("493b2d"))
-	if farm.location=="farm" and not farm.inside_house and farm.interior_progress.has("construction"):
-		var kind:String=farm.interior_progress.construction.kind
-		var p:Vector2=project_point(farm,kind)
-		for x in [-70,70]: draw_line(p+Vector2(x,-45),p+Vector2(x,35),Color("977245"),8)
-		draw_line(p+Vector2(-85,-15),p+Vector2(85,-15),Color("d7b967"),12)
-		draw_string(ThemeDB.fallback_font,p+Vector2(-65,-45),"Work in progress",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("493b2d"))
+	if is_instance_valid(worker) and worker.visible and farm.location=="farm" and not farm.inside_house and farm.interior_progress.has("construction"):
+		var site:=project_point(farm,farm.interior_progress.construction.kind)
+		var side:=1 if worker.position.x>=site.x else -1
+		var base:Vector2=worker.position+Vector2(side*143,8)
+		var board:=Rect2(base+Vector2(-85,-68),Vector2(170,48))
+		for x in [-63,63]:
+			draw_line(base+Vector2(x,0),base+Vector2(x,-52),Color("705039"),8,true)
+		draw_rect(board,Color("765034"))
+		draw_rect(board.grow(-3),Color("e5bf85"))
+		draw_line(board.position+Vector2(4,6),board.position+Vector2(166,6),Color("f2d6a3"),2)
+		draw_string(ThemeDB.fallback_font,board.position+Vector2(0,31),"Work in progress",HORIZONTAL_ALIGNMENT_CENTER,board.size.x,20,Color("433021"))
 static func project_point(f,kind:String) -> Vector2:
 	match kind:
 		"home","second_story": return f.farmhouse.DOOR_POSITION+Vector2(150,55)

@@ -22,7 +22,9 @@ func _ready():
 func quad(r:Rect2,c:Color):draw_colored_polygon(G.polygon(r),c)
 func stone(tile:Rect2,tone:Color,wear:float):
  var art=preload("res://world/painted/PaintedArt.gd")
- var r=art.region("paving-stones",int(wear*3.99))
+ # Most stones share a pale limestone family; occasional warm/grey pieces
+ # become accents instead of a random four-colour checkerboard.
+ var r=art.region("paving-stones",0 if wear<.92 else 1).grow(-8)
  var dimensions=art.sheet("paving-stones").get_size()
  var uv=PackedVector2Array([r.position/dimensions,(r.position+Vector2(r.size.x,0))/dimensions,r.end/dimensions,(r.position+Vector2(0,r.size.y))/dimensions])
  draw_polygon(G.polygon(tile),PackedColorArray([Color.WHITE.lerp(tone,.18)]),uv,art.sheet("paving-stones"))
@@ -54,28 +56,49 @@ func _draw():
     var flower=G.project(Vector2(x+8+n*13,row-49))
     draw_circle(flower,3.5,Color("4f713c"))
     draw_circle(flower+Vector2(0,-2),1.8,Color("efd0a0") if n%2==0 else Color("dca0b4"))
- for y in range(150,1730,20):
-  for x in range(45,2170,28):
-   var p=Vector2(x+(14 if y%40==0 else 0),y)
-   var center=p+Vector2(14,10)
+ for row in range(66):
+  var y=150+row*24
+  var course=[34,42,38,46,36][row%5]
+  for x in range(35,2170,course):
+   var p=Vector2(x+(course*.48 if row%2==0 else 0),y)
+   var center=p+Vector2(course*.5,12)
    if not G.on_road(center,data):continue
    var depth=transition_depth(center)
-   var coverage=smoothstep(-110,170,depth)
+   var coverage=minf(smoothstep(-110,170,depth),smoothstep(-5,32,verge_depth(center)))
    var wear=sin(p.x*12.9898+p.y*78.233)*43758.5453;wear-=floor(wear)
    var patch=sin(p.x*.037+sin(p.y*.019))*cos(p.y*.031)
    if wear>clampf(coverage+patch*(1.0-coverage)*.32,0,1):continue
-   var colors=[Color("e6cea8"),Color("dcc199"),Color("c9bca7"),Color("eed8b2"),Color("cbb6a0"),Color("e4c7a0")]
-   var tone=colors[rng.randi_range(0,colors.size()-1)]
+   var tone=Color("e0cbae").lerp(Color("c9bea9"),.5+.5*sin(p.x*.008+p.y*.005))
    var buried=1.0-coverage
    tone=tone.lerp(Color("bfa276"),buried*.65+maxf(0,patch)*.10)
-   var tile=Rect2(p+Vector2(wear*.7,0),Vector2(27.0-wear*.5,18.8))
+   var tile=Rect2(p+Vector2(wear*.7,wear*.8),Vector2(course-1.0-wear*.5,23.0-wear*.6))
    # Individual stones extend past the old cut line; no clipped half bricks.
-   quad(tile.grow(.35),Color("b9a486"));stone(tile,tone,wear)
+   quad(tile.grow(.2),Color("c4b294"));stone(tile,tone,wear)
    if buried>.03 or wear>.84:
     var a=G.project(tile.position+Vector2(1,1));var b=G.project(tile.position+Vector2(tile.size.x-2,1))
     draw_line(a,b,tone.lightened(.12),.7,true)
     var dust=tile.position+Vector2(2+wear*7,5)
     draw_circle(G.project(dust),.65+buried,Color(.65,.52,.34,.20+buried*.42))
+   if buried>.08:
+    # Sparse exposed earth and tiny verge growth sit between whole stones.
+    var root=G.project(tile.end-Vector2(2,2))
+    draw_circle(root,1.2+buried*2,Color(.65,.54,.35,buried*.38))
+    if wear>.68:draw_line(root,root+Vector2(-1,-3),Color(.44,.52,.28,buried*.65),1,true)
+func verge_depth(p:Vector2)->float:
+ var projected=G.project(p);var distance=10000.0
+ # The merged perimeter excludes internal joins at road/apron intersections.
+ for shape in paving:
+  for i in range(shape.size()):
+   var a=shape[i];var b=shape[(i+1)%shape.size()]
+   var closest=Geometry2D.get_closest_point_to_segment(projected,a,b)
+   var candidate=projected.distance_to(closest)
+   if candidate>=distance:continue
+   var normal=(b-a).normalized().orthogonal()*2
+   # Polygon unions can retain a hole or overlap at a T junction. Boundaries
+   # with paving on BOTH sides are internal seams, not an exposed verge.
+   if G.on_road(G.unproject(closest+normal),data) and G.on_road(G.unproject(closest-normal),data):continue
+   distance=candidate
+ return distance/.767
 func transition_depth(p:Vector2)->float:
  if absf(p.x-1300)<110:
   if p.y<540:return p.y-280

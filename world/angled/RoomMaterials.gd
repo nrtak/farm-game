@@ -14,6 +14,25 @@ static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
   var tone=Color("8d665b") if room!="Harbor Homes" else Color("668e99")
   canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color(.80,.94,1.0) if room=="Harbor Homes" else Color.WHITE)
   canvas.draw_rect(mat.grow(-21),Color("b8a477"),false,2)
+ elif room in ["Café","Restaurant","Clinic","Veterinarian"]:
+  var warm=room in ["Café","Restaurant"]
+  var centers=[Vector2(399,610),Vector2(714,520)] if warm else [Vector2(399,610)]
+  for center:Vector2 in centers:
+   var tile=Rect2(center-Vector2(79,68),Vector2(158,136))
+   var border=Color("a47650") if warm else Color("7ea59b")
+   # An inset band of small tiles follows the table footprint.
+   canvas.draw_rect(tile,border.lightened(.3)*Color(1,1,1,.65),false,2)
+   for k in range(12):
+    for y in [tile.position.y+2,tile.end.y-6]:
+     var glaze=border if k%3==0 else border.lightened(.42)
+     canvas.draw_rect(Rect2(tile.position.x+3+k*12.8,y,11.7,4),Color(glaze,.72))
+   for k in range(10):
+    for x in [tile.position.x+2,tile.end.x-6]:
+     var glaze=border if k%3==1 else border.lightened(.42)
+     canvas.draw_rect(Rect2(x,tile.position.y+6+k*12.5,4,11.4),Color(glaze,.72))
+ elif room in ["Police Box","Town Hall","Archive","School","General Store","Upper Floor"]:
+  var tint=Color("90abc5") if room in ["Police Box","Town Hall"] else (Color("8ca27a") if room=="Archive" else Color("d6bc97"))
+  canvas.draw_texture_rect(ART.texture("interior-special",6),Rect2(307,505,190,175),false,tint)
  elif room=="Barn":
   for i in range(650):
    var p=Vector2(rng.randf_range(r.position.x+12,r.end.x-12),rng.randf_range(r.position.y+12,r.end.y-12))
@@ -57,3 +76,40 @@ static func wall_detail(canvas:CanvasItem,room:String,a:Vector2,b:Vector2,d:Vect
    var center=left.lerp(right,.5)+rise*.58
    canvas.draw_line(center-direction*18,center+direction*18,Color("a85f52"),9,true)
    canvas.draw_line(center-rise*.14,center+rise*.14,Color("a85f52"),9,true)
+
+static func back_windows(canvas:CanvasItem,room:String,start:Vector2,finish:Vector2,minute:int):
+ var accent=Color("977451")
+ if room in ["Police Box","Town Hall","Archive"]:accent=Color("577580")
+ if room in ["Café","Tea Farmhouse","Restaurant"]:accent=Color("6b8358")
+ for fraction in [.24,.72]:
+  var sill=start.lerp(finish,fraction)
+  var frame=Rect2(sill-Vector2(43,57),Vector2(86,44))
+  var pane=frame.grow(-4)
+  canvas.draw_rect(frame.grow(2),Color("826243"))
+  canvas.draw_rect(frame,Color("c7a279"))
+  canvas.draw_rect(pane,Color("9dbbb7"))
+  canvas.draw_rect(Rect2(pane.position,Vector2(pane.size.x,13)),Color("91afb0"))
+  for offset in [9,16,51]:
+   var point=pane.position+Vector2(offset,26)
+   canvas.draw_line(point,point+Vector2(12,-17),Color(1,.98,.84,.26),3,true)
+  canvas.draw_line(sill-Vector2(0,53),sill-Vector2(0,16),Color("ede0bd"),3,true)
+  canvas.draw_line(sill-Vector2(39,37),sill+Vector2(39,-37),Color("e1d2b0"),2,true)
+  canvas.draw_rect(Rect2(sill-Vector2(48,13),Vector2(96,5)),accent)
+  if room in ["Café","Restaurant","Inn","Tea Farmhouse"]:
+   for i in range(8):
+    var strip=Rect2(frame.position+Vector2(i*10.75,-1),Vector2(10.75,11))
+    canvas.draw_rect(strip,accent if i%2==0 else Color("efdfb8"))
+ if room in ["Police Box","Town Hall","School","Archive","Clinic","Veterinarian"]:
+  var center=start.lerp(finish,.395)+Vector2(0,-37)
+  # The wall is drawn in ground coordinates. Keep the dial round on screen.
+  canvas.draw_set_transform(center,0,Vector2(.82,1.39))
+  var at=Vector2.ZERO
+  canvas.draw_circle(at+Vector2(1,2),18,Color("9d815c"),true,-1,true)
+  canvas.draw_circle(at,17,Color("73583d"),true,-1,true)
+  canvas.draw_circle(at,14,Color("f0e3c8"),true,-1,true)
+  for i in range(12):
+   var dir=Vector2.UP.rotated(i*TAU/12)
+   canvas.draw_line(at+dir*11,at+dir*13,Color("806e53"),1.3,true)
+  canvas.draw_line(at,at+Vector2.UP.rotated(TAU*minute/720.0)*7,Color("514735"),2.3,true)
+  canvas.draw_line(at,at+Vector2.UP.rotated(TAU*minute/60.0)*10,Color("514735"),1.5,true)
+  canvas.draw_set_transform_matrix(Transform2D.IDENTITY)

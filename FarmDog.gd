@@ -140,7 +140,7 @@ static func maybe_visit(f) -> bool:
  var visitor=preload("res://Npc.gd").new()
  f.farm_visitor=visitor;f.add_child(visitor)
  visitor.setup("Renji",preload("res://CharacterArt.gd").walk("Renji"))
- visitor.position=f.get_node("FarmDog").safe_point(f.farmhouse.DOOR_POSITION+Vector2(180,100))
+ visitor.position=f.farm_visitor_point()
  visitor.z_index=5;visitor.face_player(f.player.position)
  var c=f.make_modal("Renji",true)
  f.dialogue_text.text="A little Shiba has been following me around the ranch. I think a farm like yours could be a good home. Would you like to meet the puppy? No pressure—you can visit us later."
