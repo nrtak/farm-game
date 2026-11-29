@@ -1,5 +1,5 @@
 Version 0.4.0 (305)
 
-Town streets have more visible pavement between buildings. Residents stand clear of roofs, Kenta's construction sign sits beside him, and fallen oak branches mark wood you can chop. The farm-to-town crossing, joystick movement, building entrances, and Tidepool Cove return route have been refined. Interiors have more furnishings. Footsteps now vary by surface, and the seasonal music has been refreshed.
+Town streets have more visible pavement between buildings. Residents stand clear of roofs, Kenta's construction sign sits beside him, and fallen oak branches mark wood you can chop. The farm-to-town crossing, joystick movement, building entrances, and Tidepool Cove return route have been refined. Interiors have more furnishings, and the passage to the farmhouse storage room and kitchen stays clear after upgrading. Footsteps now vary by surface, and the seasonal music has been refreshed.
 
 Please try updating with an existing farm. Check your day, coins, crops, and location, then save, close the app, and reopen it. Walk from the farm into town, enter the clinic, and visit Tidepool Cove and return to the village. Try both the joystick and tap-to-walk. Listen to the music and footsteps through the phone speaker. If something catches or blocks you, please include your device model, location, and a screenshot.

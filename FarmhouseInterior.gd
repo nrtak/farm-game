@@ -11,7 +11,7 @@ const CALENDAR_APPROACH := Vector2(570, 320)
 const CHEST := Rect2(100, 510, 145, 115)
 const CHEST_APPROACH := Vector2(190, 665)
 const READING_CHAIR := Rect2(300,490,120,95)
-const LINEN_CABINET := Rect2(760,553,128,80)
+const LINEN_CABINET := Rect2(760,635,128,80)
 const SOLIDS := [BED, TABLE, CHEST, Rect2(110, 200, 140, 85), Rect2(500, 200, 140, 65), READING_CHAIR, LINEN_CABINET]
 
 func _ready() -> void:
