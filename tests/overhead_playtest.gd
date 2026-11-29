@@ -4,6 +4,8 @@ func touch(stick,direction:Vector2,pressed:bool):
  var event=InputEventScreenTouch.new();event.index=17;event.pressed=pressed
  event.position=root.get_stretch_transform()*(stick.global_position+stick.size/2+direction*38)
  Input.parse_input_event(event)
+ # Deliver the synthetic touch before stepping physics, including on slow CI frames.
+ Input.flush_buffered_events()
 func run():
  root.size=Vector2i(852,393)
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame

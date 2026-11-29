@@ -4,6 +4,8 @@ func touch(stick,direction:Vector2,pressed:bool):
  var event=InputEventScreenTouch.new();event.index=17;event.pressed=pressed
  event.position=root.get_stretch_transform()*(stick.global_position+stick.size/2+direction*38)
  Input.parse_input_event(event)
+ # Deliver the synthetic touch before stepping physics, including on slow CI frames.
+ Input.flush_buffered_events()
 func run():
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true}
@@ -51,9 +53,10 @@ func run():
   touch(f.joystick,direction,false);await physics_frame;await physics_frame
   var motion=b*(f.player.position-start)
   assert(motion.length()>4 and motion.normalized().dot(direction)>.98,"Real touch moves in the requested overhead direction")
+  assert(f.joystick.finger==-1 and f.joystick.direction==Vector2.ZERO,"Finger lift cleared indoor joystick")
   var stopped=f.player.position
   for frame in range(5):await physics_frame
-  assert(f.player.position.distance_to(stopped)<.1,"Interior touch release stops the farmer")
+  assert(f.player.position.distance_to(stopped)<.1,"Interior touch release stops the farmer: %s to %s, velocity %s, path %s" % [stopped,f.player.position,f.player.velocity,f.polish.path])
  for room in ["Police Box","Home"]:
   if room=="Home":f.enter_house()
   else:f.enter_shop(room,true)
