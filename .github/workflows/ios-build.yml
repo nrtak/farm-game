@@ -41,7 +41,7 @@ jobs:
     uses: ./.github/workflows/ios-crash-check.yml
   build:
     if: ${{ !inputs.upload_existing && !inputs.diagnose_crash }}
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: ${{ inputs.signed && 'ios' || 'ios-check' }}
     env:
@@ -58,7 +58,8 @@ jobs:
         run: |
           xcodebuild -version
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ "${sdk%%.*}" -ge 26 ]]
+          echo "iPhone SDK $sdk"
+          [[ "${sdk%%.*}" -eq 27 ]]
       - name: Verify App Store Connect app and build number
         if: inputs.signed && inputs.upload_testflight
         env:
@@ -82,6 +83,20 @@ jobs:
         run: bash ci/install_signing.sh
       - name: Build iOS
         run: bash ci/build_ios.sh
+      - name: Verify unsigned app SDK and minimum iOS version
+        if: inputs.signed != true
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          app = Path("export/DerivedData/Build/Products/Release-iphoneos/CoastalFarm.app")
+          with (app / "Info.plist").open("rb") as source:
+              info = plistlib.load(source)
+          print("Built with", info["DTSDKName"], "for iOS", info["MinimumOSVersion"], "and later")
+          assert info["DTSDKName"].startswith("iphoneos27.")
+          assert info["MinimumOSVersion"] == "16.0"
+          assert any(key in info for key in ("UILaunchStoryboardName", "UILaunchStoryboards", "UILaunchScreen", "UILaunchScreens")), "Missing iOS launch screen configuration"
+          PY
       - name: Save build
         uses: actions/upload-artifact@v4
         with:
