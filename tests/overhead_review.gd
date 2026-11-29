@@ -11,7 +11,12 @@ func run():
   var out:Vector2=door.out
   f.polish.path.clear();f.player.position=door.point+out*30+out.orthogonal()*38
   f.player.velocity=-out*100
-  assert(rules.wants(f,door),"Broad manual entrance: "+door.name)
+  f.update_walk(0,true,-out)
+  assert(not rules.wants(f,door),"Walking alone cannot open the door: "+door.name)
+  assert(rules.offered(f)==door.name,"Named entrance across the landing: "+door.name)
+  f.polish.path.assign([door.point])
+  assert(rules.wants(f,door),"Tapped door accepts an off-center approach: "+door.name)
+  f.polish.path.clear()
   for v in [Vector2.ZERO,out*100,out.orthogonal()*100]:
    f.player.velocity=v;assert(not rules.wants(f,door),"No idle or pass-by entry: "+door.name)
   var tap=door.point+b.affine_inverse()*Vector2(30,-30)
