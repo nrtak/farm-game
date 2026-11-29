@@ -7,12 +7,22 @@ func run():
 		f.travel_to("town",b.back,false);f.door_retry=0
 		f.player.position=f.TOWN_ORIGIN+b.door+(b.back-b.door).normalized()*35
 		f.player.velocity=(f.TOWN_ORIGIN+b.door-f.player.position).normalized()*100
+		f.close_dialogue()
+		f.update_walk(0,true,f.player.velocity.normalized())
 		f.check_walk_exits()
+		assert(f.location=="town","Walking past a door stays outdoors")
+		f.refresh_hud()
+		assert(f.action_button.visible and f.action_button.text=="Enter\n"+b.name,"Named storefront entrance")
+		f.action_button.pressed.emit()
 		assert(f.location=="shop" and f.shop_name==b.name,"Approaching entrance: "+b.name)
 	for offset in [Vector2(-20,30),Vector2(0,35),Vector2(20,30)]:
 		f.travel_to("farm",f.farmhouse.DOOR_POSITION+offset,false);f.close_dialogue();f.door_retry=0
 		f.player.velocity=-offset.normalized()*100
-		f.check_walk_exits();assert(f.inside_house,"Intentional home entry from either side of the doorstep")
+		f.update_walk(0,true,Vector2.UP)
+		f.check_walk_exits();assert(not f.inside_house,"Doorstep waits for intentional entry")
+		f.refresh_hud()
+		assert(f.action_button.visible and f.action_button.text=="Enter\nHome")
+		f.action_button.pressed.emit();assert(f.inside_house,"Intentional home entry from either side of the doorstep")
 		f.leave_house();f.close_dialogue();await process_frame
 	var stick=f.joystick
 	var touch=InputEventScreenTouch.new();touch.index=3;touch.pressed=true;touch.position=stick.global_position+stick.size/2+Vector2(25,0);stick._input(touch)
