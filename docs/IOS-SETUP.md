@@ -2,7 +2,7 @@
 
 Repository: https://github.com/nrtak/farm-game
 
-The project includes a manual GitHub Actions workflow for an unsigned compilation check or a signed App Store IPA. It does not upload or publish automatically. Windows cannot compile the iOS app; the workflow uses a macOS runner with Xcode 26 or newer and Godot 4.7.2.
+The project includes a manual GitHub Actions workflow for an unsigned compilation check or a signed App Store IPA. It does not upload or publish automatically. Windows cannot compile the iOS app; the workflow uses a macOS runner with Xcode 27 and Godot 4.7.2.
 
 ## Repository layout
 

@@ -30,7 +30,7 @@ on:
         required: true
       build:
         description: Unique increasing build number
-        default: '305'
+        default: '306'
         required: true
 permissions:
   contents: read
@@ -83,15 +83,23 @@ jobs:
         run: bash ci/install_signing.sh
       - name: Build iOS
         run: bash ci/build_ios.sh
-      - name: Verify unsigned app SDK and minimum iOS version
-        if: inputs.signed != true
+      - name: Verify packaged app SDK and minimum iOS version
         run: |
           python3 - <<'PY'
+          import os
           import plistlib
+          import zipfile
           from pathlib import Path
-          app = Path("export/DerivedData/Build/Products/Release-iphoneos/CoastalFarm.app")
-          with (app / "Info.plist").open("rb") as source:
-              info = plistlib.load(source)
+          if os.environ["SIGNED_BUILD"] == "true":
+              ipa, = Path("export/ipa").glob("*.ipa")
+              with zipfile.ZipFile(ipa) as package:
+                  plist, = (name for name in package.namelist()
+                            if Path(name).match("Payload/*.app/Info.plist") and len(Path(name).parts) == 3)
+                  info = plistlib.loads(package.read(plist))
+          else:
+              app = Path("export/DerivedData/Build/Products/Release-iphoneos/CoastalFarm.app")
+              info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleVersion"] == os.environ["BUILD_NUMBER"]
           print("Built with", info["DTSDKName"], "for iOS", info["MinimumOSVersion"], "and later")
           assert info["DTSDKName"].startswith("iphoneos27.")
           assert info["MinimumOSVersion"] == "16.0"

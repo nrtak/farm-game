@@ -1,0 +1,5 @@
+Version 0.4.0 (306)
+
+This build brings the farm to the iOS 27 SDK and supports iOS 16 and later.
+
+Please update over your existing farm and check that the app launches, your farmer appears in the right place, and your crops and coins carry over. Try walking from the farm into town, entering the clinic, and lifting your thumb to stop. Put the app in the background, reopen it, then save and relaunch. If you see a launch, display, sound, or control issue, please include your device model and iOS version.
