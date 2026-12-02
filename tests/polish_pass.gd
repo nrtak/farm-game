@@ -41,6 +41,7 @@ func run():
   if child.get_script()==preload("res://world/town/TownGround.gd"):ground=child
  assert(ground!=null)
  assert(ground.verge_depth(Vector2(1300,985))>32,"The middle of a cross street stays fully paved")
- assert(ground.verge_depth(Vector2(1241,1100))<3,"Exposed paving shoulder receives the narrow earth blend")
+ var main_street=ground.data.roads.filter(func(r): return ground.G.rect(r).has_point(Vector2(1300,1100))).front()
+ assert(ground.verge_depth(Vector2(main_street[0]+1,1100))<3,"Exposed paving shoulder receives the narrow earth blend")
  print("PASS: finite touch-transparent doorway fade, fixed indoor framing, rapid-change/startup recovery, "+str(count)+" road-safe garden details, "+str(cove_count)+" coastal plants and merged paving verge")
  quit()
