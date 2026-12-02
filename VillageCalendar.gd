@@ -2,7 +2,7 @@ extends RefCounted
 
 const Festivals = preload("res://SeasonalFestivals.gd")
 const Life = preload("res://EverydayLife.gd")
-const PLACES := {"town":"Town square", "tea":"Tea country", "harbor":"West harbor", "historic":"Shrine grounds", "mountain":"Mountain onsen"}
+const PLACES := {"town":"Festival Green · southwest town", "tea":"Tea country", "harbor":"West harbor", "historic":"Shrine grounds", "mountain":"Mountain onsen"}
 
 static func entries(f, day_of_year: int) -> Array:
 	var result: Array = []

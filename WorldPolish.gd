@@ -1,6 +1,8 @@
 extends Node2D
 var farm
 var path: Array[Vector2] = []
+var harvest_target:=-1
+var greenhouse_target:=false
 var stalled_time := 0.0
 var attempted_detour := false
 var crossing_target:Variant=null
@@ -58,13 +60,25 @@ func tap(screen: Vector2) -> void:
 	var world: Vector2 = farm.get_canvas_transform().affine_inverse() * screen
 	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
 		world=preload("res://DoorEntry.gd").tap_target(farm,world)
+	var crop=preload("res://CropTarget.gd").tapped_ripe(farm,world)
+	var greenhouse=farm.location=="shop" and farm.shop_name=="Greenhouse"
+	if crop>=0:
+		if greenhouse:
+			var pos=preload("res://FarmBuildings.gd").greenhouse(farm)[crop].position
+			world=farm.SHOP_ORIGIN+Vector2(pos[0],pos[1])
+		else:world=farm.plots[crop].position
 	plan(world)
+	if crop>=0 and (not path.is_empty() or farm.player.position.distance_to(world)<=110):
+		harvest_target=crop
+		greenhouse_target=greenhouse
+		try_harvest()
 	get_viewport().set_input_as_handled()
 func resume_crossing():
 	if crossing_target==null or path.is_empty():crossing_target=null;return
 	var target:Vector2=crossing_target
 	plan(target)
 func plan(world: Vector2, local_only:bool=false, approach_door:bool=true) -> void:
+	harvest_target=-1
 	stalled_time=0.0
 	attempted_detour=false
 	path.clear()
@@ -78,8 +92,10 @@ func plan(world: Vector2, local_only:bool=false, approach_door:bool=true) -> voi
 					var landing:Vector2=door.point+door.out*distance
 					if not clear_position(landing) or not segment_clear(landing,door.point):continue
 					plan(landing,local_only,false)
-					if not path.is_empty():path.append(door.point);marker=door.point
-					return
+					if not path.is_empty():
+						path.append(door.point)
+						marker=door.point
+						return
 			break
 	if outdoors:
 		crossing_target=null
@@ -183,9 +199,33 @@ func nearest_cell(grid: AStarGrid2D, cell: Vector2i) -> Vector2i:
 	return nearest
 func direction(manual: Vector2) -> Vector2:
 	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:farm.player.collision_mask=21
-	if manual.length() > 0.1: path.clear();crossing_target=null; return manual
+	if manual.length() > 0.1: path.clear();harvest_target=-1;crossing_target=null; return manual
 	while not path.is_empty() and farm.player.position.distance_to(path[0]) < 5.0: path.pop_front()
 	return (path[0]-farm.player.position).normalized() if not path.is_empty() else Vector2.ZERO
+func try_harvest():
+	if harvest_target<0:return
+	var i=harvest_target
+	if greenhouse_target and farm.location=="shop" and farm.shop_name=="Greenhouse":
+		var bed:Dictionary=preload("res://FarmBuildings.gd").greenhouse(farm)[i]
+		var foot:Vector2=farm.SHOP_ORIGIN+Vector2(bed.position[0],bed.position[1])
+		if bed.stage==3:
+			if farm.player.position.distance_to(foot)<=105:
+				harvest_target=-1
+				path.clear()
+				if farm.health<2:farm.say("Rest before working.")
+				elif not farm.backpack_has_room():farm.say("Your backpack is full.")
+				else:preload("res://FarmBuildings.gd").tend(farm,i,"harvest","")
+				return
+			if not path.is_empty():return
+	elif not greenhouse_target and farm.location=="farm" and not farm.inside_house and farm.plots[i].stage==3:
+		if farm.player.position.distance_to(farm.plots[i].position)<=110 and segment_clear(farm.player.position,farm.plots[i].position):
+			harvest_target=-1
+			path.clear()
+			farm.work_plot(i,2)
+			return
+		if not path.is_empty():return
+	harvest_target=-1
+
 func check_progress(previous:Vector2,delta:float):
 	if path.is_empty() or previous.distance_to(path[0])-farm.player.position.distance_to(path[0])>.01:
 		stalled_time=0.0

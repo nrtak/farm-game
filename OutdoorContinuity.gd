@@ -1,13 +1,15 @@
 extends RefCounted
 const AREAS=["farm","town","mountain","tea","harbor","historic"]
+# Only stitch close edges. Distant corners can face each other across open water.
+const JOIN_MARGIN:=32.0
 static func connected(area:String,other:String)->bool:return area in AREAS and other in AREAS
 static func corridor(area:String,p:Vector2)->bool:
  match area:
   "town":return (p.y>230 and p.y<370 and (absf(p.x-1300)<65 or absf(p.x-360)<65)) or (p.x>120 and p.x<270 and absf(p.y-910)<65) or (p.y>1490 and p.y<1630 and absf(p.x-1300)<65)
-  "mountain":return (p.x>=1450 and p.x<=1640 and absf(p.y-900)<78) or (p.y>1050 and p.y<1240 and absf(p.x-800)<78)
+  "mountain":return (absf(p.x)<90 and absf(p.y-1080)<65) or (p.x>=1450 and p.x<=1640 and absf(p.y-900)<78) or (p.y>1050 and p.y<1240 and absf(p.x-800)<78)
   "tea":return p.x>=-40 and p.x<=130 and absf(p.y-675)<78
   "harbor":return p.x>1450 and p.x<1640 and absf(p.y-585)<78
-  "historic":return p.y>1050 and p.y<1240 and absf(p.x-1440)<78
+  "historic":return (p.y>1050 and p.y<1240 and absf(p.x-950)<78) or (absf(p.x-1600)<100 and absf(p.y-1080)<65)
  return false
 static func exit_at(f,area:String,world:Vector2)->String:
  var origin=Vector2.ZERO if area=="farm" else (f.TOWN_ORIGIN if area=="town" else f.REGION_ORIGINS[area])
@@ -23,14 +25,16 @@ static func exit_at(f,area:String,world:Vector2)->String:
    elif p.x<165 and absf(p.y-910)<65:target="harbor"
    elif p.y>=1585 and absf(p.x-1300)<65:target="farm"
   "mountain":
-   if p.x>=1600 and absf(p.y-900)<78:target="tea"
+   if p.x<0 and p.x>-80 and absf(p.y-1080)<65:target="historic"
+   elif p.x>=1600 and absf(p.y-900)<78:target="tea"
    elif p.y>=1200 and absf(p.x-800)<78:target="town"
   "tea":
    if p.x<0 and absf(p.y-675)<78:target="mountain"
   "harbor":
    if p.x>=1600 and absf(p.y-585)<78:target="town"
   "historic":
-   if p.y>=1200 and absf(p.x-1440)<78:target="town"
+   if p.x>=1600 and p.x<1680 and absf(p.y-1080)<65:target="mountain"
+   elif p.y>=1200 and absf(p.x-950)<78:target="town"
  return target
 
 static func cross(f)->bool:
@@ -62,7 +66,7 @@ static func route(f,target:Vector2)->Array:
   var node=f if area=="farm" else (f.town if area=="town" else f.regions[area])
   if exit_at(f,area,target).is_empty() and node.is_walkable(target-origins[area]):destination=area;break
  if destination.is_empty() or destination==f.location:return []
- var graph={"farm":["town"],"town":["farm","mountain","historic","harbor"],"mountain":["town","tea"],"tea":["mountain"],"historic":["town"],"harbor":["town"]}
+ var graph={"farm":["town"],"town":["farm","mountain","historic","harbor"],"mountain":["town","tea","historic"],"tea":["mountain"],"historic":["town","mountain"],"harbor":["town"]}
  var queue=[[f.location]]
  var seen=[f.location]
  var next=""
@@ -72,7 +76,7 @@ static func route(f,target:Vector2)->Array:
   for area in graph[chain[-1]]:
    if area not in seen:seen.append(area);queue.append(chain+[area])
  if next.is_empty():return []
- var points={"farm-town":[Vector2(1485,180),Vector2(1485,120)],"mountain-town":[Vector2(800,1160),Vector2(800,1220)],"mountain-tea":[Vector2(1560,900),Vector2(1620,900)],"tea-mountain":[Vector2(40,675),Vector2(-20,675)],"historic-town":[Vector2(1440,1160),Vector2(1440,1220)],"harbor-town":[Vector2(1560,585),Vector2(1620,585)]}
+ var points={"farm-town":[Vector2(1485,180),Vector2(1485,120)],"mountain-town":[Vector2(800,1160),Vector2(800,1220)],"mountain-tea":[Vector2(1560,900),Vector2(1620,900)],"tea-mountain":[Vector2(40,675),Vector2(-20,675)],"mountain-historic":[Vector2(40,1080),Vector2(-30,1080)],"historic-mountain":[Vector2(1560,1080),Vector2(1630,1080)],"historic-town":[Vector2(950,1160),Vector2(950,1220)],"harbor-town":[Vector2(1560,585),Vector2(1620,585)]}
  if f.location=="town":
   var raw={"farm":[Vector2(1300,1545),Vector2(1300,1600)],"mountain":[Vector2(1300,315),Vector2(1300,260)],"historic":[Vector2(360,315),Vector2(360,260)],"harbor":[Vector2(205,910),Vector2(150,910)]}[next]
   return [f.TOWN_ORIGIN+f.town.G.project(raw[0]),f.TOWN_ORIGIN+f.town.G.project(raw[1])]
@@ -86,19 +90,22 @@ static func node_for(f,area:String):
 static func footprint(f,area:String)->PackedVector2Array:
  if f.outdoor_footprints.has(area):return f.outdoor_footprints[area]
  var origin=origin_for(f,area)
- var poly=f.town.G.polygon(f.town.G.WORLD) if area=="town" else PackedVector2Array([Vector2.ZERO,Vector2(3000 if area=="farm" else 1600,0),Vector2(3000,2000) if area=="farm" else Vector2(1600,1200),Vector2(0,2000 if area=="farm" else 1200)])
- if area=="tea":
-  var end=node_for(f,area).land_size()
-  poly=PackedVector2Array([Vector2.ZERO,Vector2(end.x,0),end,Vector2(0,end.y)])
+ var poly:PackedVector2Array
+ if area=="town":
+  poly=f.town.G.polygon(f.town.G.WORLD)
+ elif area=="historic":
+  poly=node_for(f,area).walk_outline.duplicate()
+ else:
+  var land:Rect2=f.FARM_BOUNDS if area=="farm" else Rect2(Vector2.ZERO,node_for(f,area).land_size())
+  poly=PackedVector2Array([land.position,Vector2(land.end.x,land.position.y),land.end,Vector2(land.position.x,land.end.y)])
  if area=="harbor":
   var joined=Geometry2D.merge_polygons(poly,preload("res://world/angled/TidepoolCove.gd").land())
   if joined.size()==1:poly=joined[0]
- if area=="historic":poly=node_for(f,area).walk_outline.duplicate()
  for i in range(poly.size()):poly[i]+=origin
  var bounds=Rect2(poly[0],Vector2.ZERO)
  for vertex in poly:bounds=bounds.expand(vertex)
  f.outdoor_footprints[area]=poly
- f.outdoor_search_bounds[area]=bounds.grow(221)
+ f.outdoor_search_bounds[area]=bounds.grow(JOIN_MARGIN+1)
  return poly
 static func area_at(f,world:Vector2)->String:
  var nearby=[]
@@ -121,7 +128,7 @@ static func area_at(f,world:Vector2)->String:
   for i in range(poly.size()):
    var p=Geometry2D.get_closest_point_to_segment(world,poly[i],poly[(i+1)%poly.size()])
    if p.distance_squared_to(world)<distance:nearest=p;distance=p.distance_squared_to(world)
-  if distance<220*220:
+  if distance<JOIN_MARGIN*JOIN_MARGIN:
    var center=Vector2.ZERO
    for vertex in poly:center+=vertex/float(poly.size())
    var inset=nearest.move_toward(center,22)

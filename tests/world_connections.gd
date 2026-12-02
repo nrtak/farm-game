@@ -9,7 +9,9 @@ func run():
  ["town",f.town.G.project(Vector2(1300,330)),Vector2.UP,"mountain"],
  ["mountain",Vector2(800,1130),Vector2.DOWN,"town"],
  ["town",f.town.G.project(Vector2(360,330)),Vector2.UP,"historic"],
- ["historic",Vector2(1440,1130),Vector2.DOWN,"town"],
+ ["historic",Vector2(950,1130),Vector2.DOWN,"town"],
+ ["historic",Vector2(1510,1080),Vector2.RIGHT,"mountain"],
+ ["mountain",Vector2(75,1080),Vector2.LEFT,"historic"],
  ["town",f.town.G.project(Vector2(220,910)),Vector2.LEFT,"harbor"],
  ["harbor",Vector2(1530,585),Vector2.RIGHT,"town"]]
  for c in cases:

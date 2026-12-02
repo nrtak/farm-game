@@ -35,7 +35,9 @@ func under_tree(point:Vector2)->bool:
 func outline(area:String,points:PackedVector2Array):
  var origin=C.origin_for(farm,area)
  for i in range(points.size()):
-  var a=points[i];var b=points[(i+1)%points.size()];var count=maxi(1,ceili(a.distance_to(b)/48))
+  var a=points[i];var b=points[(i+1)%points.size()]
+  if area=="tea" and is_equal_approx(a.x,b.x) and a.x>farm.regions.tea.land_size().x-25:continue
+  var count=maxi(1,ceili(a.distance_to(b)/48))
   var normal=(b-a).normalized().orthogonal()*30
   for n in range(count):
    var start=a.lerp(b,float(n)/count);var finish=a.lerp(b,float(n+1)/count);var middle=(start+finish)*.5
@@ -57,13 +59,11 @@ func build():
   if not farm.is_ancestor_of(tree):continue
   var bounds:Rect2=tree.global_transform*tree.get_rect()
   tree_cover.append(Rect2(bounds.position+bounds.size*Vector2(-.06,.10),bounds.size*Vector2(1.12,1.26)))
- for area in ["mountain","tea","harbor","historic"]:
+ for area in ["mountain","tea","harbor"]:
   var region=farm.regions[area]
   if not region.walk_outline.is_empty():outline(area,region.walk_outline)
   rect_outline(area,Rect2(Vector2.ZERO,region.land_size()).grow(-24))
- # Forest strips, rather than the farmhouse, barn or southern river.
- for index in [3,4]:outline("farm",farm.world_outline(farm.SOLID_OUTLINES[index]))
- rect_outline("farm",Rect2(Vector2.ONE*farm.PLAYER_RADIUS,farm.WORLD-Vector2.ONE*farm.PLAYER_RADIUS*2))
+ rect_outline("farm",farm.FARM_BOUNDS.grow(-farm.PLAYER_RADIUS))
  outline("town",farm.town.G.polygon(farm.town.G.WORLD))
  tree_cover.clear()
  for entry in segments:

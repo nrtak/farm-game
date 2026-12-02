@@ -36,6 +36,7 @@ func update(farm,actors:Array,candidates:Array):
 		people.append(farmer)
 	for actor in actors:
 		if actor.get_script()==preload("res://Npc.gd") and actor.is_visible_in_tree() and is_instance_valid(actor.sprite):people.append(body(actor.sprite,basis))
+		if actor.get_script()==preload("res://AmbientPet.gd") and actor.is_visible_in_tree() and is_instance_valid(actor.shiba_sprite):people.append(body(actor.shiba_sprite,basis))
 	var active:Dictionary={}
 	for sprite in candidates:
 		if not is_instance_valid(sprite) or not sprite.is_visible_in_tree():continue

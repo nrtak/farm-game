@@ -57,5 +57,13 @@ func run() -> void:
 	assert(restored.interior_progress.cafe_delivery.status=="accepted","New request survives exported save/relaunch")
 	assert(restored.day==2 and restored.character_choice=="girl")
 	assert(restored.interior_progress.tasting_day==1 and restored.interior_progress.tasting_notes.Mika=="Fresh green")
-	print("PASS: isolated exported startup, farmer selection, house sleep and saved relaunch")
+	restored.queue_free()
+	await process_frame
+	var valley=load("res://world/river_valley/RiverValley.tscn").instantiate()
+	root.add_child(valley)
+	await process_frame
+	assert(valley.playing and valley.facades.has("Home") and valley.bridge_decks.size()==3,"River Valley map, navigation and art load from the exported pack")
+	valley.toggle_map()
+	assert(valley.action.visible and valley.action.text=="Return to main farm")
+	print("PASS: exported farm startup, saved relaunch and River Valley map")
 	quit()

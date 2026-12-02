@@ -3,7 +3,7 @@ func _initialize():call_deferred("run")
 func run():
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue()
- for c in [["mountain",Vector2(1540,900),Vector2(1610,900),"tea"],["tea",Vector2(60,675),Vector2(-10,675),"mountain"],["harbor",Vector2(1540,585),Vector2(1610,585),"town"],["historic",Vector2(1440,1140),Vector2(1440,1210),"town"]]:
+ for c in [["mountain",Vector2(1540,900),Vector2(1610,900),"tea"],["tea",Vector2(60,675),Vector2(-10,675),"mountain"],["harbor",Vector2(1540,585),Vector2(1610,585),"town"],["historic",Vector2(950,1140),Vector2(950,1210),"town"],["historic",Vector2(1540,1080),Vector2(1620,1080),"mountain"],["mountain",Vector2(65,1080),Vector2(-25,1080),"historic"]]:
   f.travel_to(c[0],c[1],false);await physics_frame
   var target:Vector2=f.REGION_ORIGINS[c[0]]+c[2]
   f.polish.plan(target)

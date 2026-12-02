@@ -69,7 +69,7 @@ func switch_theme(key:String) -> void:
 	var season=clampi(int((farm.day-1)/28)%4,0,3)
 	if current==key and current_season==season: return
 	current_season=season
-	var score=["spring","summer","autumn","winter"][season] if key in ["farm","town","nature"] else key
+	var score=["spring","summer","autumn","winter"][season] if key in ["farm","nature"] else key
 	current=key
 	if current_score==score and players[slot].stream!=null:return
 	current_score=score

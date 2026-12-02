@@ -26,7 +26,7 @@ static func check_visit(farm) -> bool:
 	elif not SeasonalFestivals.today(farm.day+1).is_empty() and not state.has("invite_%d" % farm.day):
 		key = "invite_%d" % farm.day
 		var event := SeasonalFestivals.today(farm.day+1)
-		words = "I stopped by to invite you to tomorrow's " + event.name + ". Join us in " + {"town":"the town plaza","tea":"tea country","harbor":"the harbor","historic":"the shrine district","mountain":"the mountain onsen"}[event.area] + ". Check the farmhouse calendar for the time. We would love to see you there."
+		words = "I stopped by to invite you to tomorrow's " + event.name + ". Join us in " + {"town":"Festival Green on the southwest edge of town","tea":"tea country","harbor":"the harbor","historic":"the shrine district","mountain":"the mountain onsen"}[event.area] + ". Check the farmhouse calendar for the time. We would love to see you there."
 	elif VolunteerRequests.delivery_ready(farm) and not state.has("delivery_offer_%d" % farm.day):
 		key = "delivery_offer_%d" % farm.day
 		person = "Seira"

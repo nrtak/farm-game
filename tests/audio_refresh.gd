@@ -25,13 +25,14 @@ func run():
  f.enter_shop("Clinic",true);assert(f.sound.footstep_surface()=="stone")
  f.travel_to("harbor",Vector2(1000,650),false);assert(f.sound.footstep_surface()=="sand")
  f.player.position=f.REGION_ORIGINS.harbor+Vector2(600,300);assert(f.sound.footstep_surface()=="wood","Harbor boardwalk uses wood, not sand")
- f.travel_to("town",f.town.G.project(f.town.G.rect(f.town.data.plaza).get_center()),false);assert(f.sound.footstep_surface()=="stone","Town paving uses soft stone footsteps")
+ f.travel_to("town",f.town.G.project(f.town.G.rect(f.town.data.plaza).get_center()),false);assert(f.sound.footstep_surface()=="grass","The festival lawn uses grass footsteps")
+ f.travel_to("town",f.town.G.project(Vector2(1300,970)),false);assert(f.sound.footstep_surface()=="stone","The main street uses stone footsteps")
  for surface in ["grass","dirt","wood","stone","sand"]:
   for variant in range(1,4):
    var stream=load("res://assets/audio/sfx-step-"+surface+"-"+str(variant)+".wav")
    assert(stream!=null and stream.get_length()<.18)
- for key in ["spring","summer","autumn","winter","interior","night","rain","falls"]:
+ for key in ["spring","summer","autumn","winter","town","interior","night","rain","falls"]:
   var stream=f.sound.loop_stream("res://assets/audio/music-"+key+".wav")
   assert(stream.stereo and stream.get_length()>90 and stream.loop_mode==AudioStreamWAV.LOOP_FORWARD,"Full stereo arrangement loops: "+key)
- print("PASS: soft varied surface footsteps; bounded walking/running cadence; pause, idle and mute guards; eight longer stereo music loops")
+ print("PASS: soft varied surface footsteps; bounded walking/running cadence; pause, idle and mute guards; nine longer stereo music loops")
  quit()

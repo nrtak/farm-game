@@ -1,6 +1,6 @@
 extends RefCounted
 # Taps and the named entrance prompt share the live doorway positions.
-const HALF_WIDTH=44.0
+const HALF_WIDTH=54.0
 static func doors(f)->Array:
  var result=[{"name":"Home","point":f.farmhouse.DOOR_POSITION,"out":Vector2.DOWN},{"name":"Barn","point":f.BARN_DOOR,"out":Vector2.DOWN}]
  if f.interior_progress.get("greenhouse",false):result.append({"name":"Greenhouse","point":f.FarmBuildings.GREENHOUSE_DOOR,"out":Vector2.DOWN})
@@ -20,9 +20,11 @@ static func offered(f)->String:
  if f.inside_house or f.location not in preload("res://OutdoorContinuity.gd").AREAS or f.festival_active or f.fishing_active or f.door_retry>0:return ""
  var facing=Vector2.DOWN.rotated(f.facing_direction*PI/4)
  for door in doors(f):
-  if not on_landing(f,door,96) or facing.dot(-door.out)<.60:continue
+  if not on_landing(f,door,96) or facing.dot(-door.out)<-.15:continue
   if f.polish.segment_clear(f.player.position,door.point):return door.name
  return ""
+static func walking_in(f,door:Dictionary,motion:Vector2)->bool:
+ return motion.normalized().dot(-door.out)>.72 and on_landing(f,door,42) and absf((f.player.position-door.point).dot(door.out.orthogonal()))<36 and f.polish.segment_clear(f.player.position,door.point)
 static func wants(f,door:Dictionary)->bool:
  # Tapping the door is explicit intent. Manual walking uses the named button.
  return not f.polish.path.is_empty() and f.polish.path[-1].distance_to(door.point)<1 and on_landing(f,door,56)
@@ -31,6 +33,6 @@ static func tap_target(f,world:Vector2)->Vector2:
  var best=world;var distance=INF
  for door in doors(f):
   var offset=basis*(world-door.point)
-  if absf(offset.x)>40 or offset.y< -60 or offset.y>18:continue
+  if absf(offset.x)>50 or offset.y< -85 or offset.y>21:continue
   if offset.length_squared()<distance:best=door.point;distance=offset.length_squared()
  return best

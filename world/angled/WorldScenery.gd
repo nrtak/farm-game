@@ -155,12 +155,16 @@ func build_props():
 		greenhouse_visual=preload("res://world/painted/PaintedArt.gd").create("world-greenhouse",0,farm.FarmBuildings.GREENHOUSE_DOOR,B,Vector2.ZERO,250)
 		greenhouse_visual.set_meta("entrance",farm.FarmBuildings.GREENHOUSE_DOOR);add_child(greenhouse_visual);props.append(greenhouse_visual)
 		farm.resident_greenhouse_bounds=preload("res://world/overhead/BuildingArt.gd").resident_bounds(greenhouse_visual,farm)
-		for i in range(1,farm.SOLID_OUTLINES.size()):
-			if i in [1,2,5,6,7,8]:continue
-			var poly:PackedVector2Array=farm.world_outline(farm.SOLID_OUTLINES[i])
-			for y in range(65,2000,125):
-				for x in range(65,3000,130):
-					if Geometry2D.is_point_in_polygon(Vector2(x,y),poly):prop(landmarks,11,3,Vector2(x,y),120)
+		# Small, broken stands leave views across the water between the crowns.
+		for foot in [Vector2(160,2130),Vector2(318,2170),Vector2(725,2140),Vector2(890,2180),Vector2(1350,2074),Vector2(1910,2100),Vector2(2090,2150),Vector2(2670,2160)]:
+			prop(landmarks,11,3,foot,105+fmod(foot.x,32))
+		for foot in [Vector2(490,2030),Vector2(1160,2034),Vector2(1412,2010),Vector2(1770,2000),Vector2(2250,2010),Vector2(2800,2020)]:
+			painted_prop(4,foot,44)
+			painted_prop(2,foot+Vector2(35,10),29)
+		# A single windbreak stands just outside each field edge.
+		for y in range(390,1760,165):
+			for x in [farm.FARM_BOUNDS.position.x-18,farm.FARM_BOUNDS.end.x+18]:
+				prop(landmarks,11,3,Vector2(x,y),110)
 	elif kind in ["tea","harbor","mountain","historic"]:
 		var indices={"Tea Farmhouse":3,"Tea Processing Shed":2,"Fishing Shop":4,"Harbor Homes":5,"Onsen Resort":6,"Mountain Lodge":7,"Mountain Carpentry":7,"Mine":9,"Shrine Residence":8}
 		for title in Layout.doors(kind):
@@ -308,12 +312,13 @@ func school_desk(foot:Vector2):
 func build_yards():
 	# The regional building paintings already include pots, lights and shop details.
 	if kind=="tea":
-		for x in [1510,1710,1910]:
-			for y in [775,995,1215]:farm_prop(3,Vector2(x,y),72)
+		# Frame the eastern field with two short rows and an open central aisle.
+		for x in [1180,1330,1480]:
+			for y in [845,1080]:farm_prop(3,Vector2(x,y),62)
 	if kind=="farm":
 		for point in [Vector2(400,400),Vector2(2530,260)]:coastal_prop(2,point,48)
 	if kind=="historic":
-		for point in [Vector2(980,900),Vector2(1280,900),Vector2(1570,580)]:painted_prop(2,point,32)
+		for point in [Vector2(388,842),Vector2(461,852),Vector2(1570,580)]:painted_prop(2,point,32)
 func build_horizon():
 	# Continue the scenery past the navigation bounds; never put new solids in a road.
 	if kind not in ["tea","mountain","historic","waterfall","harbor"]:return
@@ -329,13 +334,14 @@ func build_horizon():
 		var width=850.0;var scale=width/hills.texture.get_width();var foot=Vector2(2500,860)
 		hills.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*scale,0,B*foot-Vector2(width*.5,hills.texture.get_height()*scale*.93))
 		hills.z_as_relative=false;hills.z_index=-950;add_child(hills)
-	if kind in ["tea","mountain"]:
+	if kind=="tea":
+		for y in range(130,int(host.land_size().y)+1,160):
+			var foot=Vector2(host.land_size().x+40+18*sin(y*.02),y)
+			if horizon_clear(foot):prop(landmarks,11,3,foot,120+10*cos(y*.03))
+	elif kind=="mountain":
 		for y in range(140,1180,170):
-			for x in [-180,1780]:
-				if not horizon_clear(Vector2(x,y)):continue
-				if (kind=="tea" and x<0) or (kind=="mountain" and x>1600):continue
-				if (kind=="tea" and absf(y-675)<180) or (kind=="mountain" and absf(y-900)<180):continue
-				prop(landmarks,11,3,Vector2(x,y),145)
+			var foot=Vector2(-180,y)
+			if absf(y-900)>=180 and horizon_clear(foot):prop(landmarks,11,3,foot,145)
 func garden_clear(point:Vector2)->bool:
 	if kind not in ["mountain","tea","historic"]:return false
 	if not tree_clear(point) or not host.is_walkable(point):return false
@@ -518,9 +524,6 @@ func _draw():
 			if host.fishing_state==2:draw_circle(bob,20,Color("ffe18c"),false,4)
 	if kind=="farm":
 		road(Vector2(1485,140),Vector2(1485,530),140)
-		var river=farm.world_outline(farm.SOLID_OUTLINES[8])
-		river[river.size()-2].y=7000;river[river.size()-1].y=7000
-		water(river)
 		if field_count!=farm.plots.size():
 			field_count=farm.plots.size();field_shapes.clear()
 			for plot in farm.plots:
@@ -708,7 +711,7 @@ func build_direction_signs():
 	if kind=="mountain":
 		painted_prop(5,Vector2(1535,700),102)
 		return
-	var signs={"historic":[Vector2(1340,1110),"Town"],"mountain":[Vector2(1480,735),"Tea Farm"]}
+	var signs={"historic":[Vector2(810,1110),"Town"],"mountain":[Vector2(1480,735),"Tea Farm"]}
 	if not signs.has(kind):return
 	var entry=signs[kind];var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=entry[1]
 	if kind=="mountain":sign.directions=[["Highlands",true],["Tea Farm",false]]

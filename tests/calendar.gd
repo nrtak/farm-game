@@ -35,7 +35,7 @@ func run() -> void:
 	assert(farm.dialogue_text.text.contains("Spring 14"))
 	farm.day = 14
 	farm.close_dialogue()
-	farm.travel_to("town", Vector2(1200, 1000), false)
+	farm.travel_to("town", farm.town.G.project(farm.town.G.rect(farm.town.data.plaza).get_center()), false)
 	farm.check_scheduled_gathering()
 	assert(not farm.festival_active)
 	farm.clock_minutes = 600

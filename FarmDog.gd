@@ -16,7 +16,11 @@ static func state(f) -> Dictionary:
  return s
 static func owned(f) -> bool: return bool(state(f).get("adopted",false))
 static func adult(f) -> bool:
- return owned(f) and f.day-int(state(f).get("arrival",f.day))>=28 and int(state(f).get("fed_days",0))>=14
+ return grown(state(f),f.day)
+static func grown(s:Dictionary,day:int)->bool:
+ return s.get("adopted",false) and day-int(s.get("arrival",day))>=28 and int(s.get("fed_days",0))>=14
+static func shelters(day:int,minute:float)->bool:
+ return minute>=1140 or preload("res://WeatherLife.gd").forecast(day) in ["Rain","Hurricane","Heatwave"]
 func setup(f) -> void:
  farm=f;name="FarmDog";z_index=8
  pet=preload("res://AmbientPet.gd").new();pet.kind="shiba";pet.artwork=ART;add_child(pet)
@@ -37,14 +41,13 @@ func _process(delta:float) -> void:
  if farm==null: return
  visible=owned(farm) and farm.location in ["farm","house"] and not farm.choosing_character
  if not visible: view="";return
- var sheltered:bool=farm.is_rainy_day() or preload("res://WeatherLife.gd").forecast(farm.day) in ["Hurricane","Heatwave"] or farm.clock_minutes>=1140
+ var sheltered:bool=shelters(farm.day,farm.clock_minutes)
  if sheltered and not farm.inside_house: visible=false;view="";return
  var key:String=str(farm.inside_house)
  if view!=key:
   view=key;follow=false
-  home=safe_point(farm.ROOM_ORIGIN+Vector2(610,595) if farm.inside_house else farm.farmhouse.DOOR_POSITION+Vector2(155,155))
+  home=safe_point(farm.ROOM_ORIGIN+Vector2(610,595) if farm.inside_house else farm.farmhouse.DOOR_POSITION+Vector2(85,120))
   pet.position=home;target=home
- pet.scale=Vector2.ONE*(1.0 if adult(farm) else .68)
  pet.affection_time=maxf(0,pet.affection_time-delta)
  if not farm.window_focused or farm.paused_by_player or farm.dialogue_open or farm.sleep_in_progress:
   pet.wait=1;pet.resting=farm.sleep_in_progress;pet.update_shiba();return

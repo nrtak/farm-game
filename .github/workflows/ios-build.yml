@@ -30,7 +30,7 @@ on:
         required: true
       build:
         description: Unique increasing build number
-        default: '306'
+        default: '307'
         required: true
 permissions:
   contents: read

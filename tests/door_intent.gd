@@ -12,6 +12,8 @@ func run():
    f.player.velocity=velocity;assert(not rules.wants(f,door),"No proximity/pass-by entry: "+door.name)
   f.player.velocity=-out*100;f.update_walk(0,true,-out)
   assert(not rules.wants(f,door),"Walking alone must not enter: "+door.name)
+  assert(rules.walking_in(f,door,-out),"Walking into the sill should enter: "+door.name)
+  assert(not rules.walking_in(f,door,out.orthogonal()),"Passing the sill must not enter: "+door.name)
   assert(rules.offered(f)==door.name,"Named entrance from the front: "+door.name)
   f.update_walk(0,true,out);assert(rules.offered(f).is_empty(),"No prompt facing away: "+door.name)
   f.player.position=door.point+out.orthogonal()*50;assert(not rules.wants(f,door),"No sideways entry: "+door.name)

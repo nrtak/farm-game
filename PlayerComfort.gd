@@ -104,6 +104,10 @@ static func open_settings(f) -> void:
 	f.dialogue_text.text="%s · v%s · Build %s\nThese preferences are saved with your farm. Tap the ground or use the joystick to move." % [release.get("edition","Tea Blossom Hills"),release.get("version","0.2.0"),release.get("build","100")]
 	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=120;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;c.add_child(scroll)
 	var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+	if f == f.get_tree().current_scene:
+		list.add_child(f.make_button("Try River Valley",func():
+			f.save_game(false)
+			f.get_tree().change_scene_to_file("res://world/river_valley/RiverValley.tscn")))
 	var s:=settings(f)
 	for option in ["large_stick","right_stick","gentle_stick","large_text"]:
 		var names={"large_stick":"Larger joystick","right_stick":"Joystick on right","gentle_stick":"Gentler joystick sensitivity","large_text":"Larger dialogue text"}

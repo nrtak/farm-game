@@ -28,7 +28,6 @@ static func river_distance(p:Vector2,data:Dictionary)->float:
   distance=minf(distance,p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b)))
  return distance
 static func on_road(p:Vector2,data:Dictionary)->bool:
- if rect(data.plaza).has_point(p):return true
  for a in data.roads+data.aprons:
   if rect(a).has_point(p):return true
  return false

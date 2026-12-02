@@ -39,8 +39,29 @@ func run():
  walk_to(origin+Vector2(50,780),"Highland lower bank via forest loop");walk_to(origin+Vector2(800,1080),"Highland lower bank return")
  check(not f.polish.clear_position(origin+Vector2(21.5,580.5)),"Tiny false ledge between diagonal water edges cannot trap a recovery")
  walk_to(origin+Vector2(120,310),"Highland upper lake bank");walk_to(origin+Vector2(800,1080),"Highland upper bank return")
+ for trip in [
+  ["farm",Vector2(175,680),Vector2(175,1630)],
+  ["farm",Vector2(2830,680),Vector2(2830,1630)],
+  ["tea",Vector2(1060,960),Vector2(1480,960)],
+  ["historic",Vector2(700,700),Vector2(358,700)],
+  ["historic",Vector2(270,965),Vector2(1440,965)]]:
+  f.travel_to(trip[0],trip[1],false);await physics_frame
+  var start:Vector2=f.polish.area_origin()+trip[1]
+  var finish:Vector2=f.polish.area_origin()+trip[2]
+  check(f.polish.segment_clear(start,finish),"Open ground along "+str(trip))
+  walk_to(finish,"Outward walk "+str(trip))
+  walk_to(start,"Return walk "+str(trip))
+ for point in [Vector2(328,700),Vector2(240,965)]:
+  check(not f.polish.clear_position(f.REGION_ORIGINS.historic+point),"The visible western bank stops at the water")
+ f.travel_to("farm",Vector2(175,1200),false)
+ check(f.perspective.outdoor_frame_offset(1400)>100,"West edge frames the playable fields")
+ f.player.position=Vector2(2830,1200)
+ check(f.perspective.outdoor_frame_offset(1400)<-100,"East edge frames the playable fields")
+ f.player.position=Vector2(1500,1200)
+ check(is_zero_approx(f.perspective.outdoor_frame_offset(1400)),"The middle of the farm stays centered")
+ check(not f.polish.clear_position(Vector2(-1580,-1840)),"Close map corners cannot create an isolated walkable patch offshore")
  f.enter_shop("Barn",true);await physics_frame
  f.player.position=f.SHOP_ORIGIN+Vector2(550,650)
  walk_to(f.SHOP_ORIGIN+Vector2(945,205),"Barn east-stall rear aisle");walk_to(f.SHOP_ORIGIN+Vector2(550,730),"Barn rear aisle back to exit")
- if failures.is_empty():print("PASS: five wide cove lanes in both directions, original painted basin, harbor gate, both highland banks and barn rear-aisle return routes")
+ if failures.is_empty():print("PASS: five wide cove lanes in both directions, original painted basin, harbor gate, both highland banks and barn rear-aisle return routes, both farm verges, tea-field crossing and shrine lawn")
  quit(0 if failures.is_empty() else 1)

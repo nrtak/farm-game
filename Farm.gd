@@ -23,7 +23,7 @@ const Cast = preload("res://Cast.gd")
 const CharacterScenes = preload("res://CharacterScenes.gd")
 var outdoor_footprints := {}
 var outdoor_search_bounds := {}
-const REGION_ORIGINS := {"tea": Vector2(2278.50198,-2835.46060), "harbor": Vector2(-1869.26587,-1473.35884), "mountain": Vector2(678.50198,-3060.46060), "historic": Vector2(-1411.59722,-3058.46230), "waterfall":Vector2(24000,0)}
+const REGION_ORIGINS := {"tea": Vector2(2278.50198,-2835.46060), "harbor": Vector2(-1869.26587,-1473.35884), "mountain": Vector2(678.50198,-3060.46060), "historic": Vector2(-921.49802,-3060.46060), "waterfall":Vector2(24000,0)}
 var regions: Dictionary = {}
 const ShopScript = preload("res://ShopInterior.gd")
 var SHOP_ORIGIN := Vector2(24000, 0)
@@ -134,16 +134,15 @@ var sleep_sequence: Node2D
 var recovering_launch := false
 var game_ready := false
 # Coordinates follow the visible silhouettes on the 1536 x 1024 map.
-const SOLID_OUTLINES := [
-    [Vector2(266.24,112.64),Vector2(527.36,112.64),Vector2(527.36,266.24),Vector2(266.24,266.24)],
-    [Vector2(0,0),Vector2(720,0),Vector2(720,88),Vector2(100,88),Vector2(100,0)],
-    [Vector2(810,0),Vector2(1536,0),Vector2(1536,95),Vector2(810,95)],
-    [Vector2(0,0),Vector2(110,0),Vector2(110,350),Vector2(95,420),Vector2(100,610),Vector2(85,720),Vector2(110,940),Vector2(0,1024)],
-    [Vector2(1435,90),Vector2(1536,90),Vector2(1536,1024),Vector2(1410,1024),Vector2(1430,930),Vector2(1400,720),Vector2(1425,550)],
-    [Vector2(0,960),Vector2(1536,960),Vector2(1536,1024),Vector2(0,1024)],
+const FARM_BOUNDS := Rect2(100, 0, 2800, 2000)
+const HOUSE_OUTLINE := [Vector2(266.24,112.64),Vector2(527.36,112.64),Vector2(527.36,266.24),Vector2(266.24,266.24)]
+const RIVER_NORTH_BANK := [Vector2(0,935),Vector2(220,925),Vector2(480,940),Vector2(740,930),Vector2(1000,925),Vector2(1250,940),Vector2(1536,930)]
+const RIVER_SOUTH_BANK := [Vector2(1536,1002),Vector2(1390,1010),Vector2(1240,1024),Vector2(1100,1016),Vector2(970,1002),Vector2(780,1018),Vector2(630,1030),Vector2(480,1015),Vector2(360,1005),Vector2(210,1019),Vector2(0,1012)]
+const RIVER_OUTLINE := RIVER_NORTH_BANK + RIVER_SOUTH_BANK
+const YARD_SOLIDS := [
     [Vector2(824.32,107.52),Vector2(1018.88,107.52),Vector2(1018.88,225.28),Vector2(824.32,225.28)],
     [Vector2(604.16,199.68),Vector2(655.36,199.68),Vector2(655.36,230.4),Vector2(604.16,230.4)],
-    [Vector2(0,935),Vector2(220,925),Vector2(480,940),Vector2(740,930),Vector2(1000,925),Vector2(1250,940),Vector2(1536,930),Vector2(1536,1024),Vector2(0,1024)]
+    RIVER_OUTLINE
 ]
 const JoystickScript = preload("res://Joystick.gd")
 var item_moment: Node2D
@@ -193,13 +192,17 @@ var rocks := [Vector2(430, 810), Vector2(1410, 770), Vector2(1640, 1230)]
 func _enter_tree() -> void:
 	if "--preview-painted-highlands" in OS.get_cmdline_user_args():preload("res://world/overhead/HighlandsPreview.gd").configure_profile(self)
 
+static func session_save_path(default_path:String)->String:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--test-session="):
+			return "user://test_"+argument.trim_prefix("--test-session=").validate_filename()+".json"
+	return default_path
+
 func _ready() -> void:
 	for crop_name in CROPS:stored_items[crop_name]=0
 	var release:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/build_info.json"))
 	get_window().title="Tea Blossom Hills — %s · v%s (%s)" % [release.edition,release.version,release.build]
-	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("--test-session="):
-			SAVE_FILE = "user://test_" + argument.trim_prefix("--test-session=").validate_filename() + ".json"
+	SAVE_FILE=session_save_path(SAVE_FILE)
 	recovering_launch=FileAccess.file_exists(SAVE_FILE+".starting")
 	var startup_marker := FileAccess.open(SAVE_FILE+".starting",FileAccess.WRITE)
 	if startup_marker: startup_marker.store_string("Loading saved farm")
@@ -244,10 +247,9 @@ func _ready() -> void:
 	for group in Cast.GROUPS:
 		for person in group: friendship[person] = 0
 	preload("res://FarmPlots.gd").fill(self,0)
-	for rect in [Rect2(-24, 2000, 3048, 24), Rect2(-24, 0, 24, 2000), Rect2(3000, 0, 24, 2000)]:
-		obstacle(rect)
+	# The joined terrain owns the farm perimeter, including the open village edge.
 	# The separate farmhouse scene owns its facade collision.
-	for outline in SOLID_OUTLINES.slice(3):
+	for outline in YARD_SOLIDS:
 		var body := StaticBody2D.new()
 		var collision := CollisionPolygon2D.new()
 		collision.polygon = world_outline(outline)
@@ -335,6 +337,17 @@ func obstacle(rect: Rect2) -> void:
 	body.add_child(collision)
 	outdoor_world.add_child(body)
 
+# Continue the channel beyond both field edges so its ends stay out of view.
+func river_surface() -> PackedVector2Array:
+	var north := world_outline(RIVER_NORTH_BANK)
+	var south := world_outline(RIVER_SOUTH_BANK)
+	var downstream := Vector2(2400,-60)
+	north.insert(0,north[0]-Vector2(2400,0))
+	north.append(north[-1]+downstream)
+	south.insert(0,south[0]+downstream)
+	south.append(south[-1]-Vector2(2400,0))
+	return north+south
+
 func world_outline(outline: Array) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for point in outline:
@@ -365,9 +378,9 @@ func is_walkable(position: Vector2) -> bool:
 	for fence in preload("res://AnimalPasture.gd").FENCES:
 		if fence.grow(PLAYER_RADIUS).has_point(position): return false
 	if interior_progress.get("greenhouse",false) and Rect2(400,1310,500,250).grow(PLAYER_RADIUS).has_point(position): return false
-	if not Rect2(Vector2.ONE * PLAYER_RADIUS, WORLD - Vector2.ONE * PLAYER_RADIUS * 2.0).has_point(position):
+	if not FARM_BOUNDS.grow(-PLAYER_RADIUS).has_point(position):
 		return false
-	for outline in [SOLID_OUTLINES[0]]+SOLID_OUTLINES.slice(3):
+	for outline in [HOUSE_OUTLINE] + YARD_SOLIDS:
 		var points := world_outline(outline)
 		if Geometry2D.is_point_in_polygon(position, points):
 			return false
@@ -527,8 +540,7 @@ func make_ui() -> void:
 	hud.add_child(festival_button)
 	select_tool(0)
 
-func layout_ui() -> void:
-	var view := get_viewport_rect().size
+static func hud_insets(view:Vector2)->Vector4:
 	var margin := Vector2(28, 24)
 	var right := 28.0
 	var bottom := 28.0
@@ -540,6 +552,14 @@ func layout_ui() -> void:
 			margin = Vector2(safe.position) * ratio + Vector2(20, 20)
 			right = (screen.x - safe.end.x) * ratio.x + 20
 			bottom = (screen.y - safe.end.y) * ratio.y + 24
+	return Vector4(margin.x,margin.y,right,bottom)
+
+func layout_ui() -> void:
+	var view := get_viewport_rect().size
+	var insets=hud_insets(view)
+	var margin=Vector2(insets.x,insets.y)
+	var right=insets.z
+	var bottom=insets.w
 	quest_label.position = margin + Vector2(0,80)
 	date_label.position = margin
 	pocket_label.position=margin+Vector2(0,48)
@@ -668,6 +688,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_S): direction.y += 1
 	direction += joystick.direction
 	if is_instance_valid(perspective): direction=perspective.manual_direction(direction)
+	var manual_approach=direction
 	direction = polish.direction(direction)
 	running = Input.is_physical_key_pressed(KEY_SHIFT) or ((location!="town" or has_meta("overhead_review")) and joystick.wants_run)
 	player.velocity = perspective.movement_velocity(direction,movement_speed()) if is_instance_valid(perspective) else direction.limit_length()*movement_speed()
@@ -678,6 +699,7 @@ func _physics_process(delta: float) -> void:
 	polish.constrain_motion(previous_position)
 	polish.yield_residents(direction,delta)
 	polish.check_progress(previous_position,delta)
+	polish.try_harvest()
 	var travel := player.position.distance_to(previous_position)
 	update_walk(delta, travel > 0.01, direction, travel)
 	if is_instance_valid(sound): sound.walked(travel)
@@ -693,7 +715,7 @@ func _physics_process(delta: float) -> void:
 	if location == "town" and not festival_active: town.tick(delta, clock_minutes, is_rainy_day())
 	elif regions.has(location): regions[location].tick(delta, clock_minutes)
 	elif location == "shop": shops[shop_name].tick(delta)
-	check_walk_exits()
+	check_walk_exits(manual_approach)
 	check_scheduled_gathering()
 	var previous_nearest := nearest
 	nearest = preload("res://CropTarget.gd").find(self)
@@ -803,9 +825,9 @@ func refresh_hud() -> void:
 	if tool_buttons.size()>1: tool_buttons[1].text="Water %d" % resources.state().water
 	if is_instance_valid(rain_overlay): rain_overlay.visible = is_rainy_day() and not inside_house and location != "shop" and not dialogue_open and not choosing_character and not paused_by_player and window_focused
 	update_resident_presence()
-	if is_instance_valid(town) and town.festival_decorated != (not SeasonalFestivals.today(day).is_empty()):
-		town.festival_decorated = not SeasonalFestivals.today(day).is_empty()
-		town.queue_redraw()
+	if is_instance_valid(town):
+		town.festival_decorated = SeasonalFestivals.today(day).get("area","") == "town"
+		if is_instance_valid(town.visuals.festival_flags): town.visuals.festival_flags.visible = town.festival_decorated
 	quest_label.text = ["", "Wallet: search Haruka's archive.", "Wallet: return to Taro.", ""][lost_item_stage]
 	if tea_delivery_stage == 1 and lost_item_stage not in [1, 2]: quest_label.text = "Tea delivery: bring Mika's parcel to Naomi."
 	if tea_delivery_stage == 1 and lost_item_stage in [1, 2]: quest_label.text += "\nTea: deliver to Naomi."
@@ -892,7 +914,7 @@ func refresh_hud() -> void:
 		"cook": hint = "Kitchen · Browse recipes, ingredients and health benefits."
 		"room_activity": hint = "Explore " + InteriorLife.ACTIVITIES[shop_name][0] + "."
 		"counter": hint = "Shop at the counter."
-		"noticeboard": hint = "Plaza Noticeboard · Festivals, requests, and shop hours."
+		"noticeboard": hint = "Festival Green Noticeboard · Festivals, requests, and shop hours."
 		"talk_region": hint = "Talk to %s." % regions[location].nearest_npc(player.position - REGION_ORIGINS[location]).first_name
 		"return_town": hint = "Return to Main Town."
 		"historic": hint = "Northwest path · Shrine and local history."
@@ -1136,7 +1158,7 @@ func interact() -> void:
 			travel_to("town", town.design(Vector2(1200,910)))
 			return
 		"historic":
-			travel_to("historic", Vector2(1440,1060))
+			travel_to("historic", Vector2(950,1060))
 			return
 		"town":
 			travel_to("town", town.design(Vector2(1200,2000)))
@@ -1166,19 +1188,26 @@ func interact() -> void:
 			offer_sleep()
 			return
 	if location != "farm": return
-	if selected_tool==0 and not preload("res://CropCatalog.gd").in_season(selected_crop,day):
+	work_plot(nearest,selected_tool)
+
+func work_plot(index:int,tool:int) -> void:
+	if index>=plots.size():return
+	if WeatherLife.forecast(day)=="Hurricane":
+		say("Hurricane: rest in bed until tomorrow.")
+		return
+	if tool==0 and not preload("res://CropCatalog.gd").in_season(selected_crop,day):
 		say("This crop is out of season. Plant it in an owned greenhouse.")
 		return
-	if nearest < 0:
+	if index < 0:
 		say("Move closer to a crop bed.")
 		return
-	var work_cost: float = maxf(1.0, WORK_COSTS[1] - tool_level) if selected_tool == 1 else (maxf(1, WORK_COSTS[2] - harvest_level * 2) if selected_tool == 2 else WORK_COSTS[selected_tool])
+	var work_cost: float = maxf(1.0, WORK_COSTS[1] - tool_level) if tool == 1 else (maxf(1, WORK_COSTS[2] - harvest_level * 2) if tool == 2 else WORK_COSTS[tool])
 	work_cost *= WeatherLife.work_multiplier(self)
 	if health < work_cost:
 		say("Too tired to work. Rest in bed to restore Health.")
 		return
-	var plot: Dictionary = plots[nearest]
-	match selected_tool:
+	var plot: Dictionary = plots[index]
+	match tool:
 		0:
 			if plot.stage != 0: say("This bed is already planted.")
 			elif seed_count(selected_crop) < 1: say("No seeds. Visit the General Store in town.")
@@ -1235,7 +1264,7 @@ func save_game(show_message: bool = true, overnight_checkpoint: bool = false) ->
 		crop_data.append({"stage": plot.stage, "growth": plot.growth, "crop": plot.crop, "last_growth_day": plot.last_growth_day})
 	var file := FileAccess.open(SAVE_FILE+".pending", FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"version": 25, "interior_progress": interior_progress, "festival_years": festival_years, "pick_level": pick_level, "harvest_level": harvest_level, "stored_items": stored_items, "backpack_level": backpack_level, "mine_lesson_seen": mine_lesson_seen, "ore_basket": ore_basket, "ore_shipping": ore_shipping, "ore_picked_days": ore_picked_days, "tea_lesson_seen": tea_lesson_seen, "tea_leaves": tea_leaves, "packed_tea": packed_tea, "tea_shipping": tea_shipping, "tea_picked_days": tea_picked_days, "fish_basket": fish_basket, "fish_shipping": fish_shipping, "fish_catches": fish_catches, "fishing_quest_stage": fishing_quest_stage, "tea_delivery_stage": tea_delivery_stage, "selected_crop": selected_crop, "extra_seeds": extra_seeds, "produce": produce, "shipping_queue": shipping_queue, "lost_item_stage": lost_item_stage, "day": day, "clock_minutes": clock_minutes, "health": health, "location": location, "shop_name": shop_name, "character": character_choice, "coins": coins, "seeds": seeds, "tool_level": tool_level, "friendship": friendship, "talked_on_day": talked_on_day, "seen_scenes": seen_scenes, "harvests": harvests, "x": player.position.x, "y": player.position.y, "plots": crop_data}))
+		file.store_string(JSON.stringify({"version": 26, "interior_progress": interior_progress, "festival_years": festival_years, "pick_level": pick_level, "harvest_level": harvest_level, "stored_items": stored_items, "backpack_level": backpack_level, "mine_lesson_seen": mine_lesson_seen, "ore_basket": ore_basket, "ore_shipping": ore_shipping, "ore_picked_days": ore_picked_days, "tea_lesson_seen": tea_lesson_seen, "tea_leaves": tea_leaves, "packed_tea": packed_tea, "tea_shipping": tea_shipping, "tea_picked_days": tea_picked_days, "fish_basket": fish_basket, "fish_shipping": fish_shipping, "fish_catches": fish_catches, "fishing_quest_stage": fishing_quest_stage, "tea_delivery_stage": tea_delivery_stage, "selected_crop": selected_crop, "extra_seeds": extra_seeds, "produce": produce, "shipping_queue": shipping_queue, "lost_item_stage": lost_item_stage, "day": day, "clock_minutes": clock_minutes, "health": health, "location": location, "shop_name": shop_name, "character": character_choice, "coins": coins, "seeds": seeds, "tool_level": tool_level, "friendship": friendship, "talked_on_day": talked_on_day, "seen_scenes": seen_scenes, "harvests": harvests, "x": player.position.x, "y": player.position.y, "plots": crop_data}))
 		file.flush()
 		file.close()
 		if DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_FILE+".pending"),ProjectSettings.globalize_path(SAVE_FILE))!=OK:
@@ -1245,14 +1274,17 @@ func save_game(show_message: bool = true, overnight_checkpoint: bool = false) ->
 		if show_message and is_instance_valid(sound): sound.play_effect("save")
 	elif show_message: say("Could not save. Check storage permissions.")
 
+static func read_farm_save(path:String)->Dictionary:
+	for suffix in ["",".bak",".daily"]:
+		if FileAccess.file_exists(path+suffix):
+			var data=read_saved_json(path+suffix)
+			if data is Dictionary:return data
+	return {}
+
 func load_game() -> void:
 	if is_instance_valid(relationship_moment): close_dialogue()
-	if not FileAccess.file_exists(SAVE_FILE) and not FileAccess.file_exists(SAVE_FILE+".bak") and not FileAccess.file_exists(SAVE_FILE+".daily"): return
-	var parsed = read_saved_json(SAVE_FILE) if FileAccess.file_exists(SAVE_FILE) else null
-	if not parsed is Dictionary and FileAccess.file_exists(SAVE_FILE + ".bak"):
-		parsed = read_saved_json(SAVE_FILE + ".bak")
-	if not parsed is Dictionary and FileAccess.file_exists(SAVE_FILE+".daily"): parsed=read_saved_json(SAVE_FILE+".daily")
-	if not parsed is Dictionary: return
+	var parsed=read_farm_save(SAVE_FILE)
+	if parsed.is_empty(): return
 	save_loaded=true
 	if is_instance_valid(polish):polish.grids.clear();polish.crossing_target=null
 	held_gift="" # A held selection belongs to the current inventory session.
@@ -1340,6 +1372,10 @@ func load_game() -> void:
 		var saved_position := Vector2(float(parsed.get("x", 450)), float(parsed.get("y", 1120)))
 		if (indoors and interior.is_walkable(saved_position - ROOM_ORIGIN)) or (not indoors and is_walkable(saved_position)):
 			destination = saved_position
+		elif str(parsed.get("location","farm")) == "farm" and Rect2(Vector2.ZERO, WORLD).has_point(saved_position):
+			var inset := FARM_BOUNDS.grow(-PLAYER_RADIUS - 1)
+			var nearby := saved_position.clamp(inset.position, inset.end)
+			if is_walkable(nearby): destination = nearby
 	interior.apply_upgrade(int(interior_progress.get("home",0)))
 	var crops = parsed.get("plots", [])
 	# Reload replaces crop state, including beds absent from older save formats.
@@ -1370,12 +1406,14 @@ func load_game() -> void:
 			var old_origins={"tea":Vector2(19600,-5775),"mountain":Vector2(18000,-6000),"harbor":Vector2(15000,0),"historic":Vector2(21000,0),"waterfall":Vector2(24000,0)}
 			if int(parsed.get("version",1))<24:old_origins.tea=Vector2(12000,0);old_origins.mountain=Vector2(18000,0)
 			point=Vector2(float(parsed.get("x",0)),float(parsed.get("y",0)))-old_origins[saved_area]
+		elif saved_area=="historic" and int(parsed.get("version",1))==25:
+			point=Vector2(float(parsed.get("x",0)),float(parsed.get("y",0)))-Vector2(-1411.59722,-3058.46230)
 		travel_to(saved_area, regions[saved_area].safe_point(point), false)
 	if saved_area == "shop" and shops.has(str(parsed.get("shop_name", ""))):
 		enter_shop(str(parsed.shop_name), true)
 	say("Welcome back. Your farm has been restored.")
 
-func read_saved_json(path: String) -> Variant:
+static func read_saved_json(path: String) -> Variant:
 	var parser := JSON.new()
 	if parser.parse(FileAccess.get_file_as_string(path)) != OK: return null
 	return parser.data
@@ -1855,7 +1893,7 @@ func open_service(service: String) -> void:
 		return
 	if service in ["Town Hall", "Police Box", "Fire Station"]:
 		var column := make_modal(service)
-		dialogue_text.text = {"Town Hall": "Welcome to town hall. Akira can tell you about the community. The plaza noticeboard lists festivals and community gatherings.", "Police Box": "Taro keeps watch over the town. Walk over to talk with him. Ask him about any lost property that needs returning.", "Fire Station": "Jiro and Yuta prepare equipment here between calls. Walk over to talk with them. Keep the station approach clear for their equipment."}[service]
+		dialogue_text.text = {"Town Hall": "Welcome to town hall. Akira can tell you about the community. The noticeboard at Festival Green lists festivals and community gatherings.", "Police Box": "Taro keeps watch over the town. Walk over to talk with him. Ask him about any lost property that needs returning.", "Fire Station": "Jiro and Yuta prepare equipment here between calls. Walk over to talk with them. Keep the station approach clear for their equipment."}[service]
 		column.add_child(make_button("Close", close_dialogue))
 		return
 	if service == "Clinic":
@@ -1994,7 +2032,7 @@ func open_shop_hours() -> void:
 	column.add_child(make_button("Close", close_dialogue))
 
 func open_noticeboard() -> void:
-	var column := make_modal("Plaza Noticeboard")
+	var column := make_modal("Festival Green Noticeboard")
 	# A scrollable catalog makes every original scene available for critique.
 	dialogue_panel.get_child(0).offset_top = -380
 	dialogue_text.text = "Check festival dates, volunteer requests, and opening hours here. Scene previews are below."
@@ -2198,7 +2236,7 @@ func enter_outdoor_door(title:String) -> void:
 	if title=="Home":enter_house()
 	else:enter_shop(title)
 
-func check_walk_exits() -> void:
+func check_walk_exits(manual:Vector2=Vector2.ZERO) -> void:
 	if preload("res://OutdoorContinuity.gd").cross(self): return
 	if location == "shop":
 		var point := player.position - SHOP_ORIGIN
@@ -2220,9 +2258,9 @@ func check_walk_exits() -> void:
 		if local.distance_to(interior.EXIT)<20: leave_house()
 		elif interior_progress.get("second_story",false) and local.distance_to(FarmBuildings.STAIRS)<45: enter_shop("Upper Floor")
 		return
-	if door_retry<=0 and not polish.path.is_empty():
+	if door_retry<=0 and (not polish.path.is_empty() or manual.length()>.1):
 		for door in preload("res://DoorEntry.gd").doors(self):
-			if preload("res://DoorEntry.gd").wants(self,door):
+			if preload("res://DoorEntry.gd").wants(self,door) or preload("res://DoorEntry.gd").walking_in(self,door,manual):
 				enter_outdoor_door(door.name)
 				return
 	match location:
@@ -2245,7 +2283,7 @@ func open_guide() -> void:
 	var revision: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/build_info.json"))
 	var column := make_modal("Tea Blossom Hills · Build "+str(revision.build)+" · "+str(revision.content))
 	dialogue_panel.get_child(0).offset_top = -380
-	dialogue_text.text = "Move with arrows/WASD or the joystick. Hold Shift, or push the joystick farther, to run.\n\nChoose seeds → Plant → Water daily → Sleep → Harvest → Shipping box. Sleep in the house to recover Health.\n\nWalk onto the Town walkway on the farm to enter town directly. All marked region exits work by walking through them; Routes shows directions. Visit the store for seeds, the forge for an upgrade, and the café for meals.\n\nTown exits: Highlands north (mountains, tea country, mine and onsen), harbor west, shrine northwest, farm south. The plaza Events board previews scenes and the festival."
+	dialogue_text.text = "Move with arrows/WASD or the joystick. Hold Shift, or push the joystick farther, to run.\n\nChoose seeds → Plant → Water daily → Sleep → Harvest → Shipping box. Sleep in the house to recover Health.\n\nWalk onto the Town walkway on the farm to enter town directly. All marked region exits work by walking through them; Routes shows directions. Visit the store for seeds, the forge for an upgrade, and the café for meals.\n\nTown exits: Highlands north (mountains, tea country, mine and onsen), harbor west, shrine northwest, farm south. The Events board is at Festival Green in the southwest corner of town."
 	dialogue_text.add_theme_font_size_override("font_size", 18)
 	preload("res://PlayerComfort.gd").scroll_text(self,column)
 	column.add_child(make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(self)))
@@ -2674,7 +2712,7 @@ func gathering_available() -> bool:
 func check_scheduled_gathering() -> void:
 	SeasonalFestivals.maybe_start(self)
 	if location != "town" or dialogue_open or festival_active or active_scene != "" or choosing_character: return
-	if gathering_available() and (player.position - TOWN_ORIGIN).distance_to(town.design(Vector2(1200,910))) < 340:
+	if gathering_available() and town.on_festival_green(player.position - TOWN_ORIGIN):
 		start_scheduled_gathering()
 
 func start_scheduled_gathering() -> void:
@@ -2683,7 +2721,7 @@ func start_scheduled_gathering() -> void:
 	scheduled_gathering = true
 	festival_button.text = "Finish Gathering"
 	say("Spring Gathering! Meet everyone, then choose Finish Gathering.")
-	dialogue_lines = ["Welcome to our Spring Gathering! Every year, we come together in this plaza to celebrate the season.", "Seeing your family's farm come alive again gives us something extra to celebrate. Take a moment to meet everyone.", "When you're ready, choose Finish Gathering. We've set aside a small welcome gift for you."]
+	dialogue_lines = ["Welcome to our Spring Gathering! Every year, we meet on Festival Green to celebrate the season.", "Seeing your family's farm come alive again gives us something extra to celebrate. Take a moment to meet everyone.", "When you're ready, choose Finish Gathering. We've set aside a small welcome gift for you."]
 	dialogue_index = 0
 	var column := make_modal("Akira", true)
 	dialogue_text.text = dialogue_lines[0]

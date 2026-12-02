@@ -86,7 +86,7 @@ func setup(area: String, people: Array) -> void:
 		npc.set_route([])
 		npcs.append(npc)
 	add_label(title, Vector2(570, 60), Vector2(460, 50))
-	var return_labels := {"harbor":["East · Town",Vector2(1350,555)],"tea":["West · Town",Vector2(24,555)],"historic":["Southeast · Town",Vector2(1300,1070)],"mountain":["South · Town",Vector2(680,1070)]}
+	var return_labels := {"harbor":["East · Town",Vector2(1350,555)],"tea":["West · Town",Vector2(24,555)],"historic":["South · Town",Vector2(810,1070)],"mountain":["South · Town",Vector2(680,1070)]}
 	if kind not in ["tea","harbor"]: add_label(return_labels[kind][0],return_labels[kind][1],Vector2(260,45))
 	# Signs are painted beside each building in the approved artwork.
 	queue_redraw()
@@ -140,7 +140,9 @@ func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
 	if preload("res://OutdoorContinuity.gd").corridor(kind,point) and not joined_edge:return true
 	for offset in [Vector2.ZERO,Vector2(12,0),Vector2(-12,0),Vector2(0,12),Vector2(0,-12)]:
 		var foot: Vector2=point+offset
-		if not walk_outline.is_empty() and not Geometry2D.is_point_in_polygon(foot,walk_outline): return false
+		# At a joined map edge the neighbouring ground can support the rest of the body.
+		if not walk_outline.is_empty() and (not joined_edge or offset==Vector2.ZERO):
+			if not Geometry2D.is_point_in_polygon(foot,walk_outline):return false
 		for water in water_polygons:
 			if Geometry2D.is_point_in_polygon(foot,water): return false
 		if kind=="harbor" and not Geometry2D.is_point_in_polygon(foot,land_outline) and not Geometry2D.is_point_in_polygon(foot,preload("res://world/angled/TidepoolCove.gd").land()) and not pier_area.has_point(foot) and not Rect2(130,510,330,90).has_point(foot): return false

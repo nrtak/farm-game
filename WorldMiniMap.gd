@@ -18,13 +18,7 @@ func _draw():
  for area in COLORS:
   var origin=Vector2.ZERO if area=="farm" else farm.TOWN_ORIGIN if area=="town" else farm.REGION_ORIGINS[area]
   var polygon=PackedVector2Array()
-  if area=="town":
-   for corner in [Vector2(165,275),Vector2(1900,275),Vector2(1900,1585),Vector2(165,1585)]:polygon.append(point(origin+farm.town.G.project(corner)))
-  elif area in ["harbor","tea"]:
-   for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
-  else:
-   var dimensions=Vector2(3000,2000) if area=="farm" else Vector2(1600,1200)
-   for corner in [Vector2.ZERO,Vector2(dimensions.x,0),dimensions,Vector2(0,dimensions.y)]:polygon.append(point(origin+corner))
+  for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
   draw_colored_polygon(polygon,Color(COLORS[area],.66))
   var center=Vector2.ZERO
   for p in polygon:center+=p
@@ -33,7 +27,8 @@ func _draw():
   if expanded:draw_string(ThemeDB.fallback_font,center+Vector2(-32,0),title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("fff2cd"))
   if area=="farm":
    var river=PackedVector2Array()
-   for vertex in farm.world_outline(farm.SOLID_OUTLINES[8]):river.append(point(vertex))
+   for vertex in farm.world_outline(farm.RIVER_OUTLINE):
+    river.append(point(Vector2(clampf(vertex.x,farm.FARM_BOUNDS.position.x,farm.FARM_BOUNDS.end.x),vertex.y)))
    draw_colored_polygon(river,Color("7abcca"))
   if area in farm.regions:
    for water in water_shapes(area):
@@ -44,8 +39,13 @@ func _draw():
    var cove=preload("res://world/angled/TidepoolCove.gd")
    draw_circle(point(origin+cove.CENTER),3 if not expanded else 8,Color("65b5b7"))
    if expanded:draw_string(ThemeDB.fallback_font,point(origin+cove.CENTER)+Vector2(-24,-13),"Tidepool Cove",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff2cd"))
-  for route in preload("res://WideRoads.gd").ROUTES.get(area,[]):
-   if area!="town":draw_line(point(origin+route[0]),point(origin+route[1]),Color(.95,.88,.65,.6),1 if not expanded else 2,true)
+  var routes=farm.town.street_routes() if area=="town" else preload("res://WideRoads.gd").ROUTES.get(area,[])
+  for route in routes:
+   draw_line(point(origin+route[0]),point(origin+route[1]),Color(.95,.88,.65,.6),1 if not expanded else 2,true)
+ if expanded:
+  var green=point(farm.TOWN_ORIGIN+farm.town.G.project(farm.town.G.rect(farm.town.data.plaza).get_center()))
+  draw_circle(green,4,Color("b9d894"))
+  draw_string(ThemeDB.fallback_font,green+Vector2(-39,16),"Festival Green",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff2cd"))
  var location=world_location()
  var p=point(location)
  draw_circle(p,6 if expanded else 4,Color("fff6dc"));draw_circle(p,3 if expanded else 2,Color("c36548"))

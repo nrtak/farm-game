@@ -18,6 +18,13 @@ func run():
 	f.travel_to("waterfall",Vector2(800,700),false)
 	assert(f.location=="historic","Legacy waterfall location migrates")
 	f.save_game(false);f.load_game();assert(preload("res://ShrineFalls.gd").nearby(f),"Combined-area save reload")
+	var legacy=f.read_saved_json(f.SAVE_FILE)
+	var old_position=Vector2(-1411.59722,-3058.46230)+preload("res://ShrineFalls.gd").APPROACH
+	legacy.version=25;legacy.x=old_position.x;legacy.y=old_position.y
+	var old_save=FileAccess.open(f.SAVE_FILE,FileAccess.WRITE)
+	old_save.store_string(JSON.stringify(legacy));old_save.close()
+	f.load_game()
+	assert(f.player.position.distance_to(f.REGION_ORIGINS.historic+preload("res://ShrineFalls.gd").APPROACH)<2,"Old shrine save restores at the same landmark")
 	f.travel_to("mountain",Vector2(1490,760),false);f.check_walk_exits();assert(f.location=="mountain","Old mountain gate removed")
 	f.travel_to("waterfall",Vector2.ZERO,false)
 	var depth=preload("res://VillageDepth.gd");depth.state(f).falls=2;f.packed_tea=1

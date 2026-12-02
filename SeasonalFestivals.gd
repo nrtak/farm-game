@@ -42,7 +42,9 @@ static func maybe_start(farm) -> void:
 	var attendance: Dictionary = farm.interior_progress.get("festival_attendance",{})
 	if attendance.has(key(farm,event)): return
 	var origin: Vector2 = farm.TOWN_ORIGIN if event.area == "town" else farm.REGION_ORIGINS[event.area]
-	if farm.player.position.distance_to(origin+(farm.town.design(center(event.area)) if event.area=="town" else center(event.area))) > 220: return
+	if event.area == "town":
+		if not farm.town.on_festival_green(farm.player.position-origin): return
+	elif farm.player.position.distance_to(origin+center(event.area)) > 220: return
 	event.people = PEOPLE[event.area]
 	farm.begin_festival(event)
 	farm.scheduled_gathering = true
@@ -85,13 +87,13 @@ static func open_activity(farm) -> void:
 		"catch":"Masao's casting challenge. Watch the signal, then press Reel!",
 		"memory":"Rei invites you to share a quiet memory of someone who helped you.",
 		"bat":"Yuta pitches! Press Swing when the moving ball reaches the center.",
-		"carve":"Choose a pumpkin face for the plaza display.",
+		"carve":"Choose a pumpkin face for the display on Festival Green.",
 		"pie":"Naomi's pie contest: choose the filling for your entry.",
 		"lantern":"Write a wish on your lantern, then send it into the evening.",
 		"dinner":"Bring the neighbors together around the harvest table. What will you share?",
 		"chocolate":"Chanel is serving warm chocolate. Choose your topping.",
 		"onsen":"Enjoy the warm bath and quiet conversation beneath the winter sky.",
-		"snow":"Help Hana choose a winter decoration for the plaza.",
+		"snow":"Help Hana choose a winter decoration for the bandstand.",
 		"wish":"A new year begins. What would you like to work toward?"
 	}
 	farm.dialogue_text.text = introductions.get(event.game,"Enjoy the gathering.")

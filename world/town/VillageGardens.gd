@@ -1,5 +1,5 @@
 extends RefCounted
-const POINTS=[Vector2(420,1450),Vector2(650,1460),Vector2(890,1450),Vector2(1520,320),Vector2(1760,330)]
+const POINTS=[Vector2(238,1514),Vector2(438,1565),Vector2(652,1540),Vector2(890,1450),Vector2(1520,320),Vector2(1760,330)]
 static func sites(data:Dictionary)->Array:
 	var result=[]
 	for p in POINTS:

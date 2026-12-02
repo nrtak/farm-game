@@ -8,7 +8,7 @@ func run():
 	f.choose_character("boy")
 	root.size = Vector2i(1170,540)
 	f.clock_minutes=800
-	f.travel_to("town",Vector2(1200,930),false)
+	f.travel_to("town",f.town.G.project(f.town.G.rect(f.town.data.plaza).get_center()),false)
 	f.camera.position_smoothing_enabled=false
 	f.town.tick_ambient(0.1,800,false,f.shops,f.regions)
 	await create_timer(0.6).timeout

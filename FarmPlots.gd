@@ -1,5 +1,5 @@
 extends RefCounted
-static func fill(farm, level: int) -> void:
+static func positions_for(level:int)->Array[Vector2]:
 	var positions: Array[Vector2]=[]
 	# Keep the original save indices before adding the remaining soil beds.
 	for row in range(3):
@@ -10,10 +10,14 @@ static func fill(farm, level: int) -> void:
 			var point:=Vector2(x,y)
 			if not positions.has(point): positions.append(point)
 	for n in range(clampi(level,0,3)*3): positions.append(Vector2(1120+n*100,1450))
-	if farm.plots.size()>positions.size():farm.plots.resize(positions.size())
 	# Relocate beds by stable index; preserve crops, stages and growth on old saves.
 	# Keep a generous northern lawn without pushing the last row into the pond.
 	for i in range(positions.size()):positions[i]=Vector2(positions[i].x+100,900+(positions[i].y-700)*.8)
+	return positions
+
+static func fill(farm,level:int)->void:
+	var positions=positions_for(level)
+	if farm.plots.size()>positions.size():farm.plots.resize(positions.size())
 	for i in range(mini(farm.plots.size(),positions.size())):farm.plots[i].position=positions[i]
 	while farm.plots.size()<positions.size():
 		farm.plots.append({"position":positions[farm.plots.size()],"stage":0,"growth":0.0,"crop":"Turnip","last_growth_day":farm.day})

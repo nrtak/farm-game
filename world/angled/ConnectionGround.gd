@@ -29,7 +29,8 @@ func build():
   var origin=Vector2.ZERO if area=="farm" else farm.REGION_ORIGINS[area]
   var routes=ROADS.ROUTES[area]
   for route in routes:
-   lane(origin+route[0],origin+route[1],180)
+   var width=76 if area=="historic" and route in ROADS.SHRINE_LAWN_WALK else 180
+   lane(origin+route[0],origin+route[1],width)
   for door:Vector2 in LAYOUT.doors(area).values():
    var best=door;var distance=INF
    for route in routes:
@@ -39,7 +40,7 @@ func build():
  var t=farm.TOWN_ORIGIN;var g=farm.town.G
  # Paths meet paving well inside town, where scattered intact stones replace a dissolve.
  lane(t+g.project(Vector2(1300,420)),farm.REGION_ORIGINS.mountain+Vector2(800,1080),180)
- lane(t+g.project(Vector2(360,420)),farm.REGION_ORIGINS.historic+Vector2(1440,1080),180)
+ lane(t+g.project(Vector2(360,420)),farm.REGION_ORIGINS.historic+Vector2(950,1080),180)
  lane(t+g.project(Vector2(1300,1460)),Vector2(1485,440),180)
  lane(farm.REGION_ORIGINS.mountain+Vector2(1450,900),farm.REGION_ORIGINS.tea+Vector2(180,675),180)
  # Banks cover the decorative path shoulders wherever a lane skirts a pond.
@@ -50,8 +51,7 @@ func build():
    var world=polygon.duplicate()
    for i in range(world.size()):world[i]+=farm.REGION_ORIGINS[area]
    waters.append(world)
- var river=farm.world_outline(farm.SOLID_OUTLINES[8])
- river[river.size()-2].y=7000;river[river.size()-1].y=7000;waters.append(river)
+ waters.append(farm.river_surface())
  for i in range(surfaces.size()):surfaces[i]=FINISH.rounded(surfaces[i])
  queue_redraw()
 func _draw():

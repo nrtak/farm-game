@@ -8,9 +8,15 @@ func run():
 	f.sound.switch_theme("farm")
 	var seasonal_slot=f.sound.slot
 	f.sound.fade=.6
-	for area in ["town","nature","farm"]:
+	for area in ["nature","farm"]:
 		f.sound.switch_theme(area)
 		assert(f.sound.slot==seasonal_slot and f.sound.fade==.6,"Crossing daytime areas preserves the seasonal track and fade")
+	f.sound.switch_theme("town")
+	var town_slot=f.sound.slot
+	assert(town_slot!=seasonal_slot and f.sound.fade==0)
+	assert(f.sound.players[town_slot].stream.resource_path.ends_with("music-town.wav"))
+	f.day=29;f.sound.switch_theme("town");assert(f.sound.slot==town_slot)
+	f.day=1
 	f.sound.switch_theme("interior")
 	var indoor_slot=f.sound.slot
 	f.day=29;f.sound.switch_theme("interior")

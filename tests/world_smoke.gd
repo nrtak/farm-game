@@ -50,7 +50,7 @@ func run() -> void:
 			assert(not farm.dialogue_open and not npc.paused, "Dialogue releases controls and NPC")
 		await process_frame
 		farm.close_dialogue()
-		var gateways = {"tea":Vector2(-20,675), "mountain":Vector2(800,1220), "historic":Vector2(1440,1220), "harbor":Vector2(1620,585)}
+		var gateways = {"tea":Vector2(-20,675), "mountain":Vector2(800,1220), "historic":Vector2(950,1220), "harbor":Vector2(1620,585)}
 		if area_name=="waterfall":
 			farm.player.position=farm.REGION_ORIGINS.historic+gateways.historic
 		else:
@@ -168,7 +168,7 @@ func run() -> void:
 		assert(farm.location == area, "Walk into " + area)
 		farm._physics_process(0.016)
 		assert(farm.location == area, "Arrival does not bounce back")
-		var returns := {"harbor":Vector2(1601,585),"tea":Vector2(-1,665),"historic":Vector2(1440,1201),"mountain":Vector2(800,1201)}
+		var returns := {"harbor":Vector2(1601,585),"tea":Vector2(-1,665),"historic":Vector2(950,1201),"mountain":Vector2(800,1201)}
 		farm.player.position = farm.REGION_ORIGINS[area] + returns[area]
 		farm._physics_process(0.016)
 		assert(farm.location == "town", "Walk back from " + area)

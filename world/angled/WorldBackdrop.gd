@@ -12,8 +12,3 @@ func _process(_delta):
 func _draw():
  var bounds=Rect2(-5000,-6000,11000,10000)
  preload("res://world/painted/PaintedArt.gd").fill(self,PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),bounds.end,Vector2(bounds.position.x,bounds.end.y)]),"grass",400.0)
-
-
- # The farm's southern river continues beyond the viewport, with no distant land strip.
- var water=PackedVector2Array([Vector2(-5000,1880),Vector2(6000,1880),Vector2(6000,7000),Vector2(-5000,7000)])
- preload("res://world/angled/TerrainFinish.gd").water(self,water)

@@ -39,7 +39,8 @@ func _ready() -> void:
  for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
   foot_samples.append(G.unproject(offset))
  for b in data.buildings:register_walk_obstacle(G.rect(b.slice(1,5)))
- register_walk_obstacle(G.rect(data.fountain))
+ register_walk_obstacle(G.rect(data.bandstand))
+ for bench in data.square_benches:register_walk_obstacle(G.rect(bench))
  for tree in garden_sites:register_walk_obstacle(Rect2(tree-Vector2(10,10),Vector2(20,20)))
  visuals=preload("res://world/town/TownVisuals.gd").new();add_child(visuals)
  for sprite in visuals.building_sprites:
@@ -243,6 +244,9 @@ func nearest_npc(point: Vector2) -> Node2D:
             result = npc
     return result
 
+func on_festival_green(local_point:Vector2)->bool:
+ return G.rect(data.plaza).has_point(G.unproject(local_point))
+
 func nearest_service(point: Vector2) -> String:
     var result=""
     var distance=110.0
@@ -253,9 +257,6 @@ func nearest_service(point: Vector2) -> String:
             result=building.name
     return result
 
-func _draw()->void:
- if festival_decorated:
-  for i in range(7):draw_circle(G.project(Vector2(650+i*45,590)),6,Color("efae70"))
 func update_label_visibility(point:Vector2)->void:visuals.follow_player(point)
 
 func add_ambient_life() -> void:
@@ -352,11 +353,11 @@ func is_npc_walkable(point:Vector2)->bool:
  for b in BUILDINGS:
   if point.distance_to(b.door)<65:return false
  return true
-static func design(point:Vector2)->Vector2:
+func design(point:Vector2)->Vector2:
  # Legacy story destinations resolve to the new festival plaza or farm arrival.
  if point.y>1600:return G.project(Vector2(1300,1480))
- if point==Vector2(1350,730):return G.project(Vector2(930,750))
- return G.project(Vector2(820,800))
+ if point==Vector2(1350,730):return G.project(Vector2(data.noticeboard[0],data.noticeboard[1])+Vector2.DOWN*24)
+ return G.project(G.rect(data.plaza).get_center())
 
 func panel(color: Color) -> StyleBoxFlat:
     var style:=StyleBoxFlat.new()
@@ -368,6 +369,8 @@ func panel(color: Color) -> StyleBoxFlat:
 
 func street_routes()->Array:
  var result=[]
- for pair in [[Vector2(1300,365),Vector2(1300,1480)],[Vector2(260,970),Vector2(1870,970)],[Vector2(950,700),Vector2(1870,700)],[Vector2(950,1250),Vector2(1870,1250)],[Vector2(970,700),Vector2(970,1250)],[Vector2(1630,700),Vector2(1630,1510)]]:
-  result.append([G.project(pair[0]),G.project(pair[1])])
+ for raw in data.roads:
+  var street=G.rect(raw).intersection(G.WORLD.grow(-24))
+  var span=Vector2(street.size.x,0) if street.size.x>street.size.y else Vector2(0,street.size.y)
+  result.append([G.project(street.get_center()-span*.5),G.project(street.get_center()+span*.5)])
  return result

@@ -46,7 +46,7 @@
     ],
     [
       "Carpenter",
-      672.5,
+      1372.5,
       1310,
       225,
       140,
@@ -110,7 +110,7 @@
     ],
     [
       "School",
-      697.5,
+      672.5,
       470,
       225,
       140,
@@ -118,62 +118,64 @@
     ]
   ],
   "roads": [
+    [307, 985, 65, 216],
     [
       150,
-      920,
+      925,
       1750,
-      130
+      90
     ],
     [
-      1240,
+      1254,
       280,
-      120,
+      92,
       1320
     ],
     [
-      680,
-      640,
-      1220,
-      130
+      360,
+      650,
+      1540,
+      84
     ],
     [
-      680,
-      1200,
-      1220,
-      130
+      603,
+      1205,
+      1297,
+      84
     ],
     [
-      680,
+      1245,
       1480,
-      1220,
-      100
+      655,
+      80
     ],
     [
-      900,
-      640,
-      110,
-      690
+      920,
+      650,
+      84,
+      640
     ],
     [
-      1590,
-      640,
-      140,
-      940
+      1612,
+      650,
+      84,
+      910
     ],
     [
       310,
       370,
       100,
-      680
+      645
     ],
     [
       1300,
       390,
       570,
-      90
+      68
     ]
   ],
   "aprons": [
+    [369, 1193, 162, 39],
     [
       1022.5,
       610,
@@ -205,7 +207,7 @@
       70
     ],
     [
-      672.5,
+      1372.5,
       1450,
       225,
       70
@@ -253,7 +255,7 @@
       70
     ],
     [
-      697.5,
+      672.5,
       610,
       225,
       70
@@ -266,16 +268,16 @@
     ]
   ],
   "plaza": [
-    620,
-    580,
-    380,
-    380
+    235,
+    1135,
+    430,
+    410
   ],
-  "fountain": [
-    655,
-    620,
-    50,
-    50
+  "bandstand": [
+    380,
+    1110,
+    140,
+    91
   ],
   "start": [
     1300,
@@ -397,5 +399,10 @@
       "Vet"
     ]
   },
-  "note": "Four aligned frontage columns and three main building rows, with the school on the civic row and a southern crafts row. All fourteen entrances face a cross street; wide avenues connect the farm, harbor and northern paths."
+  "note": "The civic buildings share the north row, shops and services face the central cross streets, and both workshops face the southern street. Festival Green occupies the southwest meadow, with paths from Harbor Road and the street south of the vet.",
+  "square_benches": [[255, 1216, 64, 23], [515, 1216, 64, 23]],
+  "noticeboard": [
+    632,
+    1298
+  ]
 }

@@ -24,6 +24,25 @@ func near_area(origin:Vector2,size:Vector2)->bool:
 	var bounds=Rect2(inverse*Vector2.ZERO,Vector2.ZERO)
 	for corner in [Vector2(viewport.x,0),viewport,Vector2(0,viewport.y)]:bounds=bounds.expand(inverse*corner)
 	return bounds.grow(450).intersects(Rect2(origin,size))
+# Measure the whole joined map so the framing stays continuous at district seams.
+func distance_outside_map(point:Vector2,limit:float)->float:
+	var nearest=limit*limit
+	for area in preload("res://OutdoorContinuity.gd").AREAS:
+		var outline=preload("res://OutdoorContinuity.gd").footprint(farm,area)
+		if not farm.outdoor_search_bounds[area].grow(limit).has_point(point):continue
+		if Geometry2D.is_point_in_polygon(point,outline):return 0.0
+		for i in range(outline.size()):
+			var edge=Geometry2D.get_closest_point_to_segment(point,outline[i],outline[(i+1)%outline.size()])
+			nearest=minf(nearest,point.distance_squared_to(edge))
+	return sqrt(nearest)
+
+func outdoor_frame_offset(visible_width:float)->float:
+	# Leave a glimpse of the landscape beyond either edge on a wide phone.
+	var reach=minf(visible_width*.38,630)
+	var limit=minf(visible_width*.20,280)
+	var side=Vector2.RIGHT*reach
+	return distance_outside_map(farm.player.position-side,limit)-distance_outside_map(farm.player.position+side,limit)
+
 func cancel_outdoor_pan():
 	travel_left=0.0
 	travel_pan=Vector2.ZERO
@@ -127,6 +146,8 @@ func _process(_delta):
 	if indoor:
 		# Frame the entire rectangular room and its south exit at both review sizes.
 		camera_target=(farm.ROOM_ORIGIN+farm.interior.FLOOR.get_center() if farm.inside_house else farm.SHOP_ORIGIN+Vector2(550,480))-Vector2(0,82)
+	elif farm.location in preload("res://OutdoorContinuity.gd").AREAS:
+		camera_target.x+=outdoor_frame_offset(farm.get_viewport_rect().size.x/view.x.length())
 	view.origin=farm.get_viewport_rect().size/2+(Vector2.ZERO if indoor else Vector2(0,65))-view*camera_target
 	if travel_left>0:view.origin+=travel_pan*pow(travel_left/.42,2)
 	farm.get_viewport().canvas_transform=view
@@ -177,9 +198,10 @@ func _process(_delta):
 
 	if farm.has_node("FarmDog"):
 		var dog=farm.get_node("FarmDog")
-		var pet_size=.45 if dog.adult(farm) else .31
+		var pet_size=.78 if dog.adult(farm) else .58
 		dog.pet.transform=Transform2D(basis.affine_inverse().x*pet_size,basis.affine_inverse().y*pet_size,dog.pet.position)
 		dog.pet.z_as_relative=false;dog.pet.z_index=depth(dog.pet.position)
+		if dog.visible:visible_actors.append(dog.pet)
 
 	var occluders:Array=[]
 	for layer in layers:

@@ -21,7 +21,17 @@ func run():
   if not arrived:print("STUCK ",b.name," at ",f.player.position-f.TOWN_ORIGIN," goal ",b.door," path ",f.polish.path," delta ",f.player.get_physics_process_delta_time())
   assert(arrived,"Continuous walking reaches "+b.name)
   f.player.position=f.SHOP_ORIGIN+Vector2(550,760);f.check_walk_exits();await physics_frame
- f.day=4;f.clock_minutes=800;f.travel_to("town",f.town.design(Vector2(1200,910)),false)
+ f.day=4;f.clock_minutes=800
+ for road in [Vector2(430,720),Vector2(350,970)]:
+  f.travel_to("town",f.town.G.project(road),false);SeasonalFestivals.maybe_start(f)
+  assert(not f.festival_active,"A town street must not trigger the festival")
+ var lawn=f.town.design(Vector2(1200,910))
+ for approach in [Vector2(344,1060),Vector2(675,1250)]:
+  var start=f.town.G.project(approach)
+  f.travel_to("town",start,false)
+  f.polish.plan(f.TOWN_ORIGIN+lawn)
+  assert(not f.polish.path.is_empty() and f.polish.path.back().distance_to(f.TOWN_ORIGIN+lawn)<20,"Both approaches lead to the green")
+ f.travel_to("town",lawn,false)
  SeasonalFestivals.maybe_start(f);assert(f.festival_active,"Festival starts at relocated square")
  for record in f.festival_people:assert(f.town.is_walkable(record.npc.position),"Festival guest on dry land")
  var guest=f.festival_people[0].npc
@@ -35,7 +45,7 @@ func run():
  f.end_festival();assert(f.coins==coins_before+50,"Repeated festival exit cannot repeat rewards")
  assert(not f.festival_active and is_equal_approx(f.camera.zoom.x,1.45))
  for name in ["mountain","harbor","historic"]:
-  var exits={"mountain":Vector2(800,1201),"harbor":Vector2(1601,585),"historic":Vector2(1440,1201)}
+  var exits={"mountain":Vector2(800,1201),"harbor":Vector2(1601,585),"historic":Vector2(950,1201)}
   f.travel_to(name,exits[name],false);f.player.position=f.REGION_ORIGINS[name]+exits[name];f.check_walk_exits()
   assert(f.location=="town" and f.town.is_walkable(f.player.position-f.TOWN_ORIGIN),"Return from "+name)
  print("PASS: continuous physics walking to every town building, no accidental doors, festival at new square, neighboring map returns")

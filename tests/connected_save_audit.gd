@@ -15,6 +15,10 @@ func run():
     elif version==24 and area=="mountain":old=Vector2(18000,-6000)+local
     elif version==24 and area=="tea":old=Vector2(19600,-5775)+local
     data.x=old.x;data.y=old.y
+   elif version==25 and area=="historic":
+    # The shrine moved west of the mountains after version 25.
+    var old_position=Vector2(-1411.59722,-3058.46230)+local
+    data.x=old_position.x;data.y=old_position.y
    data.version=version
    var file=FileAccess.open(f.SAVE_FILE,FileAccess.WRITE);file.store_string(JSON.stringify(data));file.close()
    f.load_game()

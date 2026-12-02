@@ -7,92 +7,92 @@
     {
       "season": "spring",
       "file": "music-spring.wav",
-      "bpm": 112,
-      "seconds": 102.857,
+      "bpm": 111,
+      "seconds": 103.784,
       "peak": 0.7,
       "melody_midi_range": [
-        57,
-        69
+        62,
+        78
       ],
       "channels": 2,
-      "rms": 0.13957,
+      "rms": 0.09629,
       "theme": "spring",
       "bars": 48,
       "voices": [
-        "strummed strings",
-        "melody",
-        "moving bass",
-        "warm harmony",
-        "soft hand percussion"
+        "mandolin",
+        "plucked guitar",
+        "upright bass",
+        "hammered strings",
+        "brushed percussion"
       ],
       "loop_delta": 0.0
     },
     {
       "season": "summer",
       "file": "music-summer.wav",
-      "bpm": 120,
-      "seconds": 96.0,
+      "bpm": 119,
+      "seconds": 96.807,
       "peak": 0.7,
       "melody_midi_range": [
-        55,
-        67
+        67,
+        83
       ],
       "channels": 2,
-      "rms": 0.14394,
+      "rms": 0.09937,
       "theme": "summer",
       "bars": 48,
       "voices": [
-        "strummed strings",
-        "melody",
-        "moving bass",
-        "warm harmony",
-        "soft hand percussion"
+        "dulcimer",
+        "plucked guitar",
+        "upright bass",
+        "hammered strings",
+        "brushed percussion"
       ],
       "loop_delta": 0.0
     },
     {
       "season": "autumn",
       "file": "music-autumn.wav",
-      "bpm": 104,
-      "seconds": 110.769,
+      "bpm": 102,
+      "seconds": 112.941,
       "peak": 0.7,
       "melody_midi_range": [
-        55,
-        65
+        59,
+        72
       ],
       "channels": 2,
-      "rms": 0.13147,
+      "rms": 0.08795,
       "theme": "autumn",
       "bars": 48,
       "voices": [
-        "strummed strings",
-        "melody",
-        "moving bass",
-        "warm harmony",
-        "soft hand percussion"
+        "nylon",
+        "plucked guitar",
+        "upright bass",
+        "hammered strings",
+        "brushed percussion"
       ],
       "loop_delta": 0.0
     },
     {
       "season": "winter",
       "file": "music-winter.wav",
-      "bpm": 96,
-      "seconds": 120.0,
+      "bpm": 94,
+      "seconds": 122.553,
       "peak": 0.7,
       "melody_midi_range": [
-        50,
-        65
+        64,
+        77
       ],
       "channels": 2,
-      "rms": 0.15194,
+      "rms": 0.08366,
       "theme": "winter",
       "bars": 48,
       "voices": [
-        "strummed strings",
-        "melody",
-        "moving bass",
-        "warm harmony",
-        "soft hand percussion"
+        "dulcimer",
+        "plucked guitar",
+        "upright bass",
+        "hammered strings",
+        "brushed percussion"
       ],
       "loop_delta": 0.0
     }

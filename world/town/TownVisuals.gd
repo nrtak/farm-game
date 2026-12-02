@@ -17,6 +17,7 @@ const ART={
 var art_cache={}
 var building_sprites:Array[Sprite2D]=[]
 var town_layer:Node2D
+var festival_flags:Line2D
 func _ready():
  use_parent_material=true
  var basis=Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
@@ -24,27 +25,54 @@ func _ready():
  town_layer=self
  z_index=1000+int((basis*get_parent().position-G.ORIGIN).y/10)
  add_child(preload("res://world/town/TownGround.gd").new())
- var buildings:Array=G.layout().buildings
+ var layout:Dictionary=get_parent().data
+ var buildings:Array=layout.buildings
  for b in buildings:
   place_building(b,buildings)
   plant_frontage(b)
- place_decoration("garden",Rect2(690,0,564,625),Vector2(282,578),Vector2(680,650),90)
- place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(360,300),190)
+ decorate_square(layout)
+ place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(510,380),140)
  for e in G.EXITS:
   if e[0]!="Farm":
    var point=e[1]+Vector2(95,55)
    var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=e[0];sign.points_left=true;sign.position=G.project(point);sign.z_index=int(sign.position.y/10);add_child(sign)
  # Cluster planting in unused lawn while preserving the streets and door approaches.
- for p in preload("res://world/town/VillageGardens.gd").sites(G.layout()):
-  if G.on_road(p,G.layout()):continue
+ for p in preload("res://world/town/VillageGardens.gd").sites(layout):
+  if G.on_road(p,layout):continue
   place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
- place_sign("Festival Square\nEvents",Vector2(850,625))
+ place_sign("Festival Green",Vector2(layout.noticeboard[0],layout.noticeboard[1]))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
  var playground=Sprite2D.new();playground.texture=load("res://world/angled/playground-open-v2.png");playground.centered=false;playground.scale=Vector2.ONE*(195.0/playground.texture.get_width())
  var foot=G.project(Vector2(900,350));playground.position=foot-Vector2(97,145);playground.z_index=int(foot.y/10)-1;add_child(playground)
  for child in get_children():
   if child is Sprite2D and child.material==null:child.use_parent_material=true
+
+func decorate_square(layout:Dictionary):
+ var coastal=preload("res://world/angled/CoastalGardenArt.gd")
+ var stage=G.rect(layout.bandstand)
+ var pavilion=yard_sprite(preload("res://world/town/festival-bandstand.png"),Vector2(stage.get_center().x,stage.end.y),149)
+ get_parent().resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(pavilion,get_parent()))
+ for raw in layout.square_benches:
+  var bench=G.rect(raw)
+  yard_sprite(coastal.texture(7),bench.get_center(),66)
+ var square=G.rect(layout.plaza)
+ var left=G.project(Vector2(square.position.x+20,stage.end.y+5))
+ var right=G.project(Vector2(square.end.x-20,stage.end.y+5))
+ for foot in [left,right]:
+  yard_sprite(coastal.texture(6),G.unproject(foot),31)
+ var cable=Line2D.new();cable.width=1.5;cable.antialiased=true;cable.default_color=Color("665339")
+ cable.z_index=int(left.y/10);add_child(cable)
+ festival_flags=cable;festival_flags.visible=get_parent().festival_decorated
+ var colors=[Color("b94e49"),Color("dfa442"),Color("578f7e"),Color("7188a0")]
+ for i in range(25):
+  var t=i/24.0
+  var top=left.lerp(right,t)+Vector2(-3,-43+18*sin(PI*t))
+  cable.add_point(top)
+  if i%2==1:
+   var flag=Polygon2D.new()
+   flag.polygon=PackedVector2Array([top-Vector2(5,0),top+Vector2(5,0),top+Vector2(1,10)])
+   flag.color=colors[(i/2)%colors.size()];cable.add_child(flag)
 
 func follow_player(_point:Vector2):
  # Shared character visibility now handles NPCs and the farmer after depth sorting.
@@ -95,12 +123,13 @@ func add_garden(a:Vector2,b:Vector2):
   var point=a.lerp(b,(i+.5)/count)
   var bloom=preload("res://world/overhead/PaintedGarden.gd").create(2,G.project(point),Transform2D.IDENTITY,Vector2.ZERO,24+fposmod(point.x,7))
   bloom.z_as_relative=true;bloom.z_index=int(G.project(point).y/10);add_child(bloom)
-func yard_sprite(texture:Texture2D,point:Vector2,width:float):
+func yard_sprite(texture:Texture2D,point:Vector2,width:float)->Sprite2D:
  var sprite=Sprite2D.new();sprite.texture=texture;sprite.centered=false
  sprite.scale=Vector2.ONE*width/texture.get_width()
  var foot=G.project(point)
  sprite.position=foot-Vector2(width*.5,texture.get_height()*sprite.scale.y*.94)
  sprite.z_index=int(foot.y/10);town_layer.add_child(sprite)
+ return sprite
 func fill_yard(b:Array):
  var r=Rect2(b[1]+14,b[2]+14,b[3]-28,b[4]-28)
  var corners=[r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]
