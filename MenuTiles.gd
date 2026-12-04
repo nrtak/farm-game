@@ -33,7 +33,8 @@ static func tile(button:Button) -> void:
   button.resized.connect(func(): icon.position=Vector2(button.size.x/2,31))
   icon.position=Vector2(61,31)
 static func arrange(f,column) -> void:
- if not is_instance_valid(column): return
+ if not is_instance_valid(column) or not is_instance_valid(f) or not is_instance_valid(f.dialogue_panel): return
+ if not f.dialogue_panel.is_ancestor_of(column): return
  for child in column.get_children():
   if child is ScrollContainer:
    for inner in child.get_children():
