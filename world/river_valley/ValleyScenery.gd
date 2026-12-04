@@ -89,7 +89,7 @@ static func add_prop(v,texture:Texture2D,p:Vector2,width:float,solid:bool=true):
 	return sprite
 
 static func tree(v,p:Vector2,w:float):
-	if not v.walkable(p) or v.near_road(p,12):return
+	if not v.walkable(p) or v.near_road(p,18):return
 	if v.tree_covers_building(p,w):return
 	for key in v.stations:
 		if p.distance_to(v.stations[key])<14:return

@@ -17,7 +17,7 @@ var current_station=""
 var ripe_nearby=-1
 var start_point: Vector2
 const SPEED = 39.0
-const STEP = 4
+const STEP = 3
 var pier: Rect2
 var bridge_decks: Array[Rect2] = []
 var world_extent: Vector2
@@ -45,6 +45,9 @@ const SHIPPING_CRATE=preload("res://world/river_valley/ValleyScenery.gd").SHIPPI
 var shipping_landing:Vector2
 var pending_shipping=false
 var stations = {"Tend field":Vector2(135,622),"Fish from pier":Vector2(620,821),"Pick tea":Vector2(833,220),"Visit falls":Vector2(301,167)}
+var stick=preload("res://Joystick.gd").new()
+var thumb_layout=preload("res://ThumbMenu.gd").enabled()
+var stick_on_right=false
 var map_button = Button.new()
 var action = Button.new()
 var hud = CanvasLayer.new()
@@ -80,7 +83,8 @@ func point(a: Array) -> Vector2:
 func _ready():
 	get_window().title = "Tea Blossom Hills · River Valley playtest"
 	layout = JSON.parse_string(FileAccess.get_file_as_string(ROOT+"layout.json"))
-	barriers = Image.load_from_file(ROOT+"barriers.png")
+	barriers = Image.new()
+	barriers.load_png_from_buffer(FileAccess.get_file_as_bytes(ROOT+"barriers.png"))
 	world_extent=Vector2(barriers.get_size())
 	start_point=from_plan(Vector2(114,604))
 	pier=Rect2(from_plan(Vector2(613,774)),Vector2(14,59))
@@ -117,12 +121,14 @@ func _ready():
 	var saved=source.read_farm_save(source.session_save_path(FARM_SAVE))
 	sync_farm(saved.get("interior_progress",{}),saved.get("plots",[]),saved.get("day",1),saved.get("clock_minutes",780))
 	terrain.add_child(actor)
-	var character="girl" if saved.get("character","boy")=="girl" else "boy"
+	var main_save=source.read_farm_save(source.session_save_path("user://draft_save.json"))
+	var appearance=saved if saved.has("character") else main_save
+	apply_stick_settings(saved.get("interior_progress",{}).get("comfort",main_save.get("interior_progress",{}).get("comfort",{})))
+	var character="girl" if appearance.get("character","boy")=="girl" else "boy"
 	actor.setup(character,preload("res://CharacterArt.gd").walk(character))
 	actor.label.hide()
 	ground_character(actor)
 	actor.scale = Vector2.ONE*.13
-	actor.sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	actor.position = start_point
 	add_child(camera)
 	camera.make_current()
@@ -188,7 +194,7 @@ func build_world():
 			var angle=rng.randf()*TAU
 			var offset=Vector2(cos(angle)*g[2],sin(angle)*g[3])*sqrt(rng.randf())
 			var foot=from_plan(Vector2(g[0],g[1])+offset)
-			if not dry(foot) or near_road(foot,13):continue
+			if not dry(foot) or near_road(foot,18):continue
 			var width=rng.randf_range(18,28)
 			if tree_covers_building(foot,width):continue
 			var tree=GARDEN.create(0,foot,Transform2D.IDENTITY,Vector2.ZERO,width)
@@ -254,7 +260,6 @@ func build_residents():
 		person.scale=Vector2.ONE*.109
 		person.label.hide()
 		ground_character(person)
-		person.sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		person.position=from_plan(spec[1])
 		person.z_index=1000+roundi(person.position.y)
 		residents.append({"person":person,"stops":[person.position,from_plan(spec[2])],"next":1,"wait":rng.randf_range(.6,3.8),"speed":rng.randf_range(5.5,8.0),"stride":0.0,"row":0})
@@ -426,17 +431,25 @@ func build_hud():
 	map_button.text="Map"
 	bar.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	map_button.pressed.connect(toggle_map)
-	bar.add_child(map_button)
+	if not thumb_layout:bar.add_child(map_button)
 	column.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var bottom=HBoxContainer.new()
 	bottom.alignment=BoxContainer.ALIGNMENT_END
 	bottom.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bottom.add_theme_constant_override("separation",16)
+	if thumb_layout:
+		hud.add_child(stick)
+		stick.size=Vector2(132,132)
 	column.add_child(bottom)
 	bottom.add_child(controls)
 	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	controls.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	bottom.add_child(action)
+	var right_buttons=VBoxContainer.new()
+	right_buttons.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	right_buttons.add_theme_constant_override("separation",8)
+	bottom.add_child(right_buttons)
+	right_buttons.add_child(action)
+	if thumb_layout:right_buttons.add_child(map_button)
 	action.pressed.connect(enter_place)
 	controls.text=walk_hint()
 	controls.add_theme_constant_override("outline_size",5)
@@ -462,14 +475,27 @@ func build_hud():
 	layout_hud()
 	get_viewport().size_changed.connect(layout_hud)
 
+func apply_stick_settings(prefs:Dictionary):
+	stick_on_right=prefs.get("right_stick",false)
+	stick.stick_radius=70 if prefs.get("large_stick",false) else 58
+	stick.sensitivity=.75 if prefs.get("gentle_stick",false) else 1.0
+
 func layout_hud():
 	var insets=preload("res://Farm.gd").hud_insets(get_viewport_rect().size)
 	for i in range(4):
 		safe_hud.add_theme_constant_override(["margin_left","margin_top","margin_right","margin_bottom"][i],roundi(insets[i]))
-	if is_instance_valid(visitor):activity_return.offset_top=insets.y
+	if thumb_layout:
+		var view=get_viewport_rect().size
+		stick.position=Vector2(view.x-insets.z-stick.size.x,view.y-insets.w-290) if stick_on_right else Vector2(insets.x,view.y-insets.w-150)
+		safe_hud.add_theme_constant_override("margin_left",roundi(insets.x+146))
+	if is_instance_valid(visitor):
+		if thumb_layout:
+			activity_return.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+			activity_return.position=Vector2(insets.x+140,get_viewport_rect().size.y-insets.w-70)
+		else:activity_return.offset_top=insets.y
 
 func walk_hint()->String:
-	if DisplayServer.is_touchscreen_available():return "Tap to walk. Tap a building to enter."
+	if thumb_layout:return "Move with the stick or tap a destination."
 	return "Click to walk · WASD or arrows to move · Shift to run · M for map"
 
 func feedback(message:String,seconds:float):
@@ -512,10 +538,10 @@ func refresh():
 	action.visible=viewing or not nearest.is_empty()
 	current_resident=""
 	if nearest.is_empty() and not viewing:
-		var closest=9.0
+		var closest=14.0
 		for state in residents:
 			var gap=actor.position.distance_to(state.person.position)
-			if gap<closest:closest=gap;current_resident=state.person.first_name
+			if gap<closest and segment_clear(actor.position,state.person.position):closest=gap;current_resident=state.person.first_name
 	if viewing:
 		action.text="Return to main farm"
 	elif not current_resident.is_empty():
@@ -538,6 +564,7 @@ func toggle_map():
 func update_map_view():
 	for label in map_labels:label.visible=viewing
 	map_button.text="Back" if viewing else "Map"
+	if thumb_layout:stick.visible=not viewing
 	chatter_time=0
 	controls.text="Choose a destination" if viewing else walk_hint()
 	update_camera()
@@ -599,6 +626,7 @@ func _unhandled_input(event):
 func _physics_process(dt):
 	if not playing:return
 	if visitor_layer.visible:
+		activity_return.visible=not activity.is_empty() and activity!="Ship goods" and not game.dialogue_open
 		if (ready_to_return and game.location!="shop" and not game.inside_house) or (activity=="Ship goods" and not game.dialogue_open):leave_place()
 		return
 	if chatter_time>0:
@@ -615,7 +643,8 @@ func _physics_process(dt):
 	var direction=Vector2(
 		int(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)),
 		int(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))).normalized()
-	var stride=SPEED*dt*(1.8 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+	if thumb_layout and stick.direction!=Vector2.ZERO:direction=stick.direction
+	var stride=SPEED*dt*(1.8 if Input.is_key_pressed(KEY_SHIFT) or (thumb_layout and stick.wants_run) else 1.0)
 	var manual=direction!=Vector2.ZERO
 	if manual:
 		path.clear()
@@ -675,12 +704,12 @@ func create_visitor():
 	game=load("res://Main.tscn").instantiate()
 	game.SAVE_FILE=FARM_SAVE
 	port.add_child(game)
-	if game.choosing_character:game.choose_character("boy")
+	if game.choosing_character:game.choose_character(actor.first_name)
 	if not game.interior_progress.has("story"):game.interior_progress.story={}
 	game.interior_progress.story["intro"]=true
 	game.close_dialogue()
 	visitor_layer.move_child(activity_return,-1)
-	activity_return.text="Return to River Valley"
+	activity_return.text="Back to Valley" if thumb_layout else "Return to River Valley"
 	activity_return.pressed.connect(leave_place)
 	activity_return.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	layout_hud()
@@ -749,6 +778,9 @@ func leave_place():
 	visitor_layer.hide()
 	visitor.process_mode=Node.PROCESS_MODE_DISABLED
 	hud.show()
+	if game.interior_progress.has("comfort"):
+		apply_stick_settings(game.interior_progress.comfort)
+		layout_hud()
 	chatter_time=0
 	controls.text=walk_hint()
 	if activity.is_empty():actor.position=facades[last_door]+Vector2(0,5)

@@ -4,6 +4,8 @@ var speech: Button
 var clock: Label
 var held: Button
 var held_art
+var tools_button:Button
+var thumb_layout:=preload("res://ThumbMenu.gd").enabled()
 var displayed_item := ""
 var minimap:Control
 var character_panel:Panel
@@ -22,7 +24,9 @@ func setup(f):
 	character_panel=Panel.new();character_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE;character_panel.add_theme_stylebox_override("panel",f.parchment());f.hud.add_child(character_panel);f.hud.move_child(character_panel,0)
 	avatar=TextureRect.new();avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;avatar.mouse_filter=Control.MOUSE_FILTER_IGNORE;character_panel.add_child(avatar)
 
-	speech=f.make_button("…",f.interact);f.hud.add_child(speech);speech.size=Vector2(48,44)
+	speech=f.make_button("Talk",talk_to_neighbor);f.hud.add_child(speech);speech.custom_minimum_size=Vector2(154,72)
+	if thumb_layout:
+		tools_button=f.make_button("Tools",open_tools);f.hud.add_child(tools_button)
 	clock=Label.new();clock.add_theme_font_size_override("font_size",20);clock.add_theme_color_override("font_color",Color("493b2d"));clock.add_theme_stylebox_override("normal",f.parchment());f.hud.add_child(clock)
 	held_art=preload("res://ItemMoment.gd").new();held_art.show_caption=false;held_art.scale=Vector2.ONE*.55;f.hud.add_child(held_art)
 	held=f.make_button("",func(): f.held_gift="");f.hud.add_child(held)
@@ -66,18 +70,76 @@ func _process(_delta):
 	elif action=="talk_shop":npc=f.shops[f.shop_name].nearest_resident(f.player.position-f.SHOP_ORIGIN)
 	speech.visible=is_instance_valid(npc) and not f.dialogue_open and not f.choosing_character and not f.paused_by_player and not f.sleep_in_progress and f.window_focused
 	if speech.visible:
-		var bounds:Rect2=npc.sprite.get_global_transform_with_canvas()*npc.sprite.get_rect()
-		speech.position=Vector2(bounds.get_center().x-24,bounds.position.y-68)
-		speech.position.x=clampf(speech.position.x,8,f.get_viewport_rect().size.x-56)
-		speech.position.y=maxf(82,speech.position.y)
-		speech.text="…" if f.held_gift.is_empty() else "♥"
+		var view=f.get_viewport_rect().size
+		var insets=f.hud_insets(view)
+		var above_stick=160 if preload("res://PlayerComfort.gd").settings(f).get("right_stick",false) else 0
+		speech.text=("Talk to " if f.held_gift.is_empty() else "Give to ")+npc.first_name
+		speech.size=speech.get_combined_minimum_size()
+		speech.position=Vector2(view.x-insets.z-speech.size.x,view.y-insets.w-128-above_stick)
 	if action in ["talk","talk_region","talk_shop"] or f.action_button.disabled:f.action_button.hide()
 	var quiet=action in ["","talk","talk_region","talk_shop","service","regional_door","enter","leave","return_town","historic","north","west","east","town","road"]
 	if quiet and f.toast_time<=0 and not f.paused_by_player and f.health>=25:f.message_label.hide()
 	held.visible=not f.held_gift.is_empty() and not f.dialogue_open and not f.choosing_character and not f.paused_by_player and f.window_focused
 	held.text="Holding: "+f.held_gift+"  ×";held.position=Vector2((f.get_viewport_rect().size.x-230)/2,70);held.size=Vector2(230,42)
 
+	if thumb_layout:layout_thumb_controls(f,bag)
 	held_art.visible=held.visible
 	if held_art.visible:
 		if displayed_item!=f.held_gift:held_art.show_item(f.held_gift);displayed_item=f.held_gift
 		held_art.position=f.get_viewport().canvas_transform*f.player.position+Vector2(20,-40)
+func talk_to_neighbor():
+	if speech.visible and farm.interaction_action() in ["talk","talk_region","talk_shop"]:
+		farm.interact()
+
+func layout_thumb_controls(f,bag):
+	var view=f.get_viewport_rect().size
+	var insets=f.hud_insets(view)
+	var right=view.x-insets.z
+	var bottom=view.y-insets.w
+	var active=not f.dialogue_open and not f.choosing_character and not f.sleep_in_progress
+	var mirrored=preload("res://PlayerComfort.gd").settings(f).get("right_stick",false)
+	var menu=f.hud.get_node("GuideButton")
+	menu.text="Menu"
+	menu.position=Vector2(right-100,bottom-60)
+	menu.size=Vector2(100,60)
+	menu.visible=active and not f.paused_by_player
+	bag.position=Vector2(right-201,bottom-60)
+	bag.size=Vector2(94,60)
+	bag.visible=menu.visible
+	var pause=f.hud.get_node("PauseButton")
+	pause.visible=active and f.paused_by_player
+	pause.position=menu.position
+	pause.size=menu.size
+	f.hud.get_node("SaveButton").hide()
+	character_panel.size.x=132
+	character_panel.position.x=right-character_panel.size.x
+	f.pocket_label.position=character_panel.position+Vector2(14,10)
+	f.health_bar.position=character_panel.position+Vector2(14,46)
+	var action_bottom=menu.position.y-8
+	f.action_button.position.y=action_bottom-f.action_button.size.y
+	if mirrored:
+		f.joystick.position.y=action_bottom-f.joystick.size.y
+		f.action_button.position.x=insets.x
+	if speech.visible:
+		var talk_bottom=f.joystick.position.y-8 if mirrored else action_bottom
+		speech.position.y=talk_bottom-speech.size.y
+	f.tool_bar.hide()
+	tools_button.visible=menu.visible and f.location=="farm" and not f.inside_house and not preload("res://AnimalPasture.gd").BOUNDS.grow(80).has_point(f.player.position)
+	tools_button.position=Vector2(insets.x,bottom-237 if not mirrored else bottom-60)
+	tools_button.size=Vector2(96,60)
+	if held.visible:
+		held.position=Vector2(insets.x,bottom-300)
+	if f.festival_button.visible:f.festival_button.position=Vector2(right-160,bottom-206)
+
+func open_tools():
+	var f=farm
+	if f.dialogue_open:return
+	var c=f.make_modal("Farm tools")
+	f.dialogue_text.hide()
+	for index in range(3):
+		var label=["Seeds","Watering can","Harvest"][index]
+		c.add_child(f.make_button(label,func():
+			f.close_dialogue()
+			f.select_tool(index)
+			if index==0:f.open_seed_picker()))
+	c.add_child(f.make_button("Back",f.close_dialogue))

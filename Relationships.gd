@@ -66,16 +66,87 @@ static func available(f,person:String)->bool:
 
 static func panel(f,person:String):
 
- return load("res://EverydayLife.gd").panel(f,person+" · "+stage(f,person),"Friendship %d / 100 · Romantic affection %d / 100" % [int(f.friendship.get(person,0)),state(f,person).affection])
+ var content=load("res://EverydayLife.gd").panel(f,person+" · "+stage(f,person),"")
+ f.dialogue_panel.get_child(0).offset_top=-205
+ return content
+
+static func show_profile(f,c,person:String):
+ f.limit_modal_width(600)
+ var portrait=preload("res://CharacterArt.gd").portrait(person)
+ if portrait==null:return
+ var frame=PanelContainer.new()
+ var paper=StyleBoxFlat.new()
+ paper.bg_color=Color("dde2c8")
+ paper.border_color=Color("b1b38c")
+ paper.set_border_width_all(2)
+ paper.set_corner_radius_all(12)
+ frame.add_theme_stylebox_override("panel",paper)
+ frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var picture=TextureRect.new()
+ picture.texture=portrait
+ picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var w=clampf(c.get_viewport_rect().size.x*.13,84,140)
+ picture.custom_minimum_size=Vector2(w,w)
+ frame.add_child(picture)
+ var row=c.get_parent()
+ row.add_child(frame)
+ row.move_child(frame,0)
+
+static func meter(c,label:String,points:int,tint:Color):
+ var row=HBoxContainer.new()
+ c.add_child(row)
+ var icon=TextureRect.new()
+ icon.texture=preload("res://PlayerComfort.gd").menu_icon(9 if label=="Affection" else 8)
+ icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ icon.custom_minimum_size=Vector2(32,32)
+ icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ row.add_child(icon)
+ var caption=Label.new()
+ caption.add_theme_font_size_override("font_size",21)
+ caption.text=label
+ caption.custom_minimum_size.x=105
+ caption.add_theme_color_override("font_color",Color("493b2d"))
+ row.add_child(caption)
+ var bar=ProgressBar.new()
+ bar.show_percentage=false
+ bar.value=points
+ bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ bar.custom_minimum_size.y=16
+ for style_name in ["background","fill"]:
+  var style=StyleBoxFlat.new()
+  style.bg_color=tint if style_name=="fill" else Color("d6c49d")
+  style.set_corner_radius_all(6)
+  bar.add_theme_stylebox_override(style_name,style)
+ row.add_child(bar)
+ var score=Label.new()
+ score.add_theme_font_size_override("font_size",20)
+ score.text="%d / 100"%points
+ score.add_theme_color_override("font_color",Color("493b2d"))
+ row.add_child(score)
 
 static func menu(f,person:String):
-
  if not f.Cast.is_love_interest(person,f.character_choice):return
-
- var s=state(f,person);var c=panel(f,person)
-
- f.dialogue_text.text+="\n"+hint(f,person)
-
+ var s=state(f,person)
+ var c=panel(f,person)
+ show_profile(f,c,person)
+ var title:Label=c.get_child(0)
+ title.text=person
+ title.add_theme_font_size_override("font_size",30)
+ var status=Label.new()
+ status.text=stage(f,person)
+ status.add_theme_font_size_override("font_size",21)
+ status.add_theme_color_override("font_color",Color("40614c"))
+ c.add_child(status)
+ c.move_child(status,1)
+ f.dialogue_text.text=hint(f,person)
+ meter(c,"Friendship",int(f.friendship.get(person,0)),Color("66805a"))
+ if s.status!="friends":meter(c,"Affection",s.affection,Color("b75e70"))
+ c.move_child(f.dialogue_text,-1)
  if s.chapter<3 and int(f.friendship.get(person,0))>=10+s.chapter*20:c.add_child(f.make_button("Spend a moment together",scene.bind(f,person)))
 
  if s.status=="friends" and int(f.friendship.get(person,0))>=20 and available(f,person):c.add_child(f.make_button("Express romantic interest",confirm.bind(f,person,"interested")))
@@ -88,15 +159,28 @@ static func menu(f,person:String):
 
  if int(f.friendship.get(person,0))>=20:
 
-  for outing in ["Tea","Beach walk","Shrine garden"]:c.add_child(f.make_button(outing,date.bind(f,person,outing)))
+  c.add_child(f.make_button("Choose an outing",outings.bind(f,person)))
 
- c.add_child(f.make_button("Back",f.close_dialogue))
+ var back=f.make_button("Back",f.close_dialogue)
+ back.custom_minimum_size.x=112
+ back.size_flags_horizontal=Control.SIZE_SHRINK_END
+ c.add_child(back)
+
+static func outings(f,person:String):
+ var c=panel(f,person)
+ f.dialogue_text.text="Where would you like to go together?"
+ for outing in ["Tea","Beach walk","Shrine garden"]:
+  c.add_child(f.make_button(outing,date.bind(f,person,outing)))
+ c.add_child(f.make_button("Back",menu.bind(f,person)))
 
 static func hint(f,person:String)->String:
 
  var s=state(f,person)
 
- if s.chapter<3:return "Another personal conversation opens at %d friendship. Talk when you have a quiet moment." % (10+s.chapter*20)
+ if s.chapter<3:
+  var threshold=10+s.chapter*20
+  if int(f.friendship.get(person,0))>=threshold:return "A personal conversation is ready."
+  return "Next personal conversation at %d friendship." % threshold
 
  return "You've shared their personal story. Outings deepen romance only after you express interest."
 

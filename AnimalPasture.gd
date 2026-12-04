@@ -1,7 +1,7 @@
 extends Node2D
 const BOUNDS:=Rect2(1940,470,220,290)
 const GATE:=Vector2(1940,555)
-const FENCES:=[Rect2(1940,470,220,8),Rect2(1940,470,8,30),Rect2(1940,630,8,130),Rect2(2152,470,8,290),Rect2(1940,752,220,8)]
+const FENCES:=[Rect2(1940,470,220,8),Rect2(1940,470,8,30),Rect2(1940,630,8,130),Rect2(2152,470,8,290),Rect2(1940,752,50,8),Rect2(2110,752,50,8)]
 var farm
 var elapsed:=0.0
 var redraw_clock:=0.0

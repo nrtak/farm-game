@@ -35,7 +35,7 @@ func setup_turnaround(person: String, texture: Texture2D, character_row: int, gr
 	sprite = Sprite2D.new()
 	sprite.texture = texture
 	sprite.region_enabled = true
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(sprite)
 	# Explicit row cuts keep neighbouring figures and labels out of sprites.
 	var cuts: Array = {2: [45, 248, 470, 692, 922, 1134, 1360], 3: [50, 280, 512, 780, 1018, 1248, 1448], 4: [45, 268, 532, 747, 1010, 1235, 1448]}[group]
@@ -57,7 +57,7 @@ func setup_turnaround(person: String, texture: Texture2D, character_row: int, gr
 		var foot := Sprite2D.new()
 		foot.texture = texture
 		foot.region_enabled = true
-		foot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		foot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		foot.scale = Vector2.ONE * height_scale
 		add_child(foot)
 		footsteps.append(foot)
@@ -80,7 +80,7 @@ func setup(person: String, texture: Texture2D) -> void:
 	sprite = Sprite2D.new()
 	sprite.texture = texture
 	sprite.region_enabled = true
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(sprite)
 	prepare_walk_geometry(person, texture)
 	sprite.scale = Vector2.ONE * height_scale

@@ -11,6 +11,7 @@ try:
     checks.append("outdoor_finish")
     checks.append("deep_scan_regressions")
     checks.append("dialogue_resize")
+    checks.append("thumb_play")
     checks.append("seasonal_crops")
     checks.append("october_feedback")
     checks.append("joined_land")
@@ -26,8 +27,9 @@ try:
         checks = checks[checks.index(start):]
     for name in checks:
         override.write_text('[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="CoastalFarmCI/' + name + '-' + uuid.uuid4().hex + '"\n', encoding="utf-8")
+        touch_args = ["--", "--thumb-controls", "--test-session=thumb-play"] if name == "thumb_play" else []
         result = subprocess.run([os.environ.get("GODOT_BIN", "godot"), "--headless", "--path", str(root),
-                                 "--script", "res://tests/" + name + ".gd", "--quit-after", (str(2400) if name in ["door_motion","overhead_playtest"] else str(600))],
+                                 "--script", "res://tests/" + name + ".gd", "--quit-after", (str(2400) if name in ["door_motion","overhead_playtest"] else str(600))] + touch_args,
                                 capture_output=True, text=True, timeout=90)
         output = result.stdout + result.stderr
         if result.returncode or "PASS:" not in output or "SCRIPT ERROR" in output or "ERROR:" in output:

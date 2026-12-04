@@ -146,14 +146,21 @@ static func menu(f) -> void:
 	for entry in [["music_volume","Music",.45],["effects_volume","All effects",.65],["ambience_volume","Nature ambience",1.0],["footstep_volume","Footsteps",1.0]]:
 		var switch:=CheckButton.new();switch.text=entry[1]+" on";switch.add_theme_color_override("font_color",Color("493b2d"));switch.button_pressed=volume(f,entry[0],entry[2])>0;list.add_child(switch)
 		for color_key in ["font_pressed_color","font_hover_color","font_hover_pressed_color"]: switch.add_theme_color_override(color_key,Color("493b2d"))
-		var switch_key:String=entry[0];var default_volume:float=entry[2]
-		switch.toggled.connect(func(on): preferences(f)[switch_key]=default_volume if on else 0.0;f.sound.apply_volumes();f.save_game(false);menu(f))
 		var key:String=entry[0];var label:=Label.new();label.add_theme_color_override("font_color",Color("493b2d"));list.add_child(label)
 		var slider:=HSlider.new();slider.name=key;slider.min_value=0;slider.max_value=100;slider.step=5;slider.value=volume(f,key,entry[2])*100;slider.custom_minimum_size=Vector2(250,44);list.add_child(slider)
 		label.text="%s · %d%%" % [entry[1],slider.value]
 		var title:String=entry[1]
 		slider.value_changed.connect(func(value):
-			preferences(f)[key]=value/100.0;label.text="%s · %d%%" % [title,value];f.sound.apply_volumes())
+			var prefs=preferences(f)
+			var previous=volume(f,key,entry[2])
+			if value==0 and previous>0:prefs[key+"_before_mute"]=previous
+			prefs[key]=value/100.0
+			switch.set_pressed_no_signal(value>0)
+			label.text="%s · %d%%" % [title,value]
+			f.sound.apply_volumes())
+		switch.toggled.connect(func(on):
+			slider.value=100.0*volume(f,key+"_before_mute",entry[2]) if on else 0.0
+			f.save_game(false))
 		slider.drag_ended.connect(func(_changed): f.save_game(false))
 	c.add_child(f.make_button("Back to Settings",func(): f.save_game(false);preload("res://PlayerComfort.gd").open_settings(f)))
 func _exit_tree() -> void:

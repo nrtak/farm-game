@@ -22,10 +22,13 @@ func run():
 	f.player.position=npc.global_position+Vector2(0,40)
 	f.camera.force_update_scroll();await process_frame;await process_frame
 	assert(phone_ui.speech.visible,"Nearby resident has a talk indicator")
-	var face_bounds:Rect2=npc.sprite.get_global_transform_with_canvas()*npc.sprite.get_rect()
-	assert(phone_ui.speech.get_global_rect().end.y<=face_bounds.position.y,"Talk indicator clears the portrait sprite at indoor zoom")
+	var talk_rect=phone_ui.speech.get_global_rect()
+	assert(talk_rect.get_center().x>f.get_viewport_rect().size.x*.75,"Talk stays within right-hand reach")
+	npc.position.x+=18
+	phone_ui._process(0)
+	assert(phone_ui.speech.get_global_rect()==talk_rect,"Talk stays docked as the resident moves")
 	f.produce.Turnip=2;f.held_gift="Turnip"
-	f.start_conversation(npc);await process_frame
+	phone_ui.speech.pressed.emit();await process_frame
 	assert(f.produce.Turnip==1 and f.held_gift.is_empty(),"Talking gives exactly one held item")
 	f.close_dialogue();f.held_gift="Turnip";f.start_conversation(npc);await process_frame
 	assert(f.produce.Turnip==1,"Daily gift guard preserves the second item")

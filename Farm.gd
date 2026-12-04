@@ -168,6 +168,7 @@ var walk_clock := 0.0
 var walk_frame := -2
 var facing_direction := 0
 var joystick: Control
+var phone_ui
 var hud: Control
 var weather_icon: TextureRect
 var pocket_label: Label
@@ -319,7 +320,7 @@ func _ready() -> void:
 	var places=preload("res://VillagePlaces.gd").new();add_child(places);places.setup(self)
 	var equipment=preload("res://FarmEquipmentVisual.gd").new();add_child(equipment);equipment.setup(self)
 	var school=preload("res://SchoolLife.gd").new();school.name="SchoolLife";add_child(school);school.setup(self)
-	var phone_ui=preload("res://PhonePresentation.gd").new();add_child(phone_ui);phone_ui.setup(self)
+	phone_ui=preload("res://PhonePresentation.gd").new();add_child(phone_ui);phone_ui.setup(self)
 	if "--preview-painted-highlands" in OS.get_cmdline_user_args():preload("res://world/overhead/HighlandsPreview.gd").open(self)
 
 func finish_launch() -> void:
@@ -943,6 +944,8 @@ func refresh_hud() -> void:
 		quest_label.text=pinned;quest_label.visible=not dialogue_open
 	if preload("res://ShrineFalls.gd").nearby(self) and not dialogue_open:
 		action_button.text="Listen";action_button.visible=true;action_button.disabled=false
+	if is_instance_valid(phone_ui) and phone_ui.thumb_layout:
+		phone_ui.layout_thumb_controls(self,hud.get_node("CharacterButton"))
 
 func set_location(indoors: bool, destination: Vector2) -> void:
 	if is_instance_valid(perspective): perspective.cancel_outdoor_pan()
@@ -1515,6 +1518,7 @@ func show_character_picker() -> void:
 		var button := make_button("Girl" if choice == "girl" else "Boy", choose_character.bind(choice))
 		button.custom_minimum_size = Vector2(150, 58)
 		option.add_child(button)
+	if preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,character_picker,panel)
 
 func _draw() -> void:
 	if location=="farm" and not inside_house and not has_meta("angled_world"): preload("res://WideRoads.gd").draw(self,"farm")
@@ -1762,9 +1766,7 @@ func accept_story_request() -> void:
 
 func make_modal(title: String, portrait: bool = false, narrative: bool = false) -> VBoxContainer:
 	# Replace only the panel, preserving an active conversation and its request.
-	if is_instance_valid(dialogue_panel):
-		dialogue_panel.hide()
-		dialogue_panel.queue_free()
+	discard_dialogue_panel()
 	dialogue_open = true
 	if is_instance_valid(polish): polish.path.clear()
 	player.velocity = Vector2.ZERO
@@ -1790,15 +1792,13 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	column.add_theme_constant_override("separation", 8)
 	row.add_child(column)
 	var name_label := Label.new()
-	name_label.text = title + ("  ♥" if portrait and Cast.is_love_interest(title,character_choice) else "")
+	name_label.text = title
 	name_label.add_theme_font_size_override("font_size", 27)
 	name_label.add_theme_color_override("font_color", Color("493b2d"))
 	column.add_child(name_label)
 	if portrait and Cast.is_love_interest(title,character_choice):
 		name_label.text=title+"\n"+preload("res://Relationships.gd").stage(self,title)
 		name_label.add_theme_color_override("font_color",Color("a34261"))
-		var heart=preload("res://RomanceHeart.gd").new();heart.color=preload("res://Relationships.gd").color(self,title);name_label.add_child(heart)
-		name_label.resized.connect(func(): heart.position=Vector2(name_label.get_theme_font("font").get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+22,16))
 	dialogue_text = Label.new()
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1811,8 +1811,21 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 		panel.add_child(compact)
 		compact.setup(panel,column,preload("res://CharacterArt.gd").portrait(title) if portrait else null,close_dialogue)
 	if not portrait and not narrative: preload("res://MenuTiles.gd").arrange.call_deferred(self,column)
+	if preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,dialogue_panel,panel)
 	refresh_hud()
 	return column
+
+func limit_modal_width(max_width:float) -> void:
+	var overlay:Control=dialogue_panel
+	var panel:Control=overlay.get_child(0)
+	var fit=func():
+		var insets=hud_insets(overlay.size)
+		var width=minf(max_width,maxf(1,overlay.size.x-insets.x-insets.z))
+		var left=insets.x+(overlay.size.x-insets.x-insets.z-width)*0.5
+		panel.offset_left=roundf(left)
+		panel.offset_right=roundf(left+width-overlay.size.x)
+	overlay.resized.connect(fit)
+	fit.call()
 
 func advance_dialogue() -> void:
 	if not dialogue_open: return
@@ -1824,6 +1837,13 @@ func advance_dialogue() -> void:
 		return
 	# Ordinary conversations already display every line in one panel.
 	close_dialogue()
+
+func discard_dialogue_panel() -> void:
+	if is_instance_valid(dialogue_panel):
+		dialogue_panel.hide()
+		dialogue_panel.queue_free()
+	dialogue_panel = null
+	dialogue_text = null
 
 func close_dialogue() -> void:
 	if is_instance_valid(relationship_moment): relationship_moment.finish()
@@ -1846,7 +1866,7 @@ func close_dialogue() -> void:
 	talking_npc = null
 	active_scene = ""
 	dialogue_open = false
-	if is_instance_valid(dialogue_panel): dialogue_panel.queue_free()
+	discard_dialogue_panel()
 	joystick.reset_stick()
 	refresh_hud()
 
@@ -2090,7 +2110,6 @@ func advance_scene() -> void:
 		close_dialogue()
 		save_game(false)
 		return
-	if is_instance_valid(dialogue_panel): dialogue_panel.queue_free()
 	show_scene_step()
 
 func begin_festival(spec: Dictionary = {}) -> void:
@@ -2280,14 +2299,12 @@ func open_map() -> void:
 
 func open_guide() -> void:
 	if choosing_character or confirming_sleep or sleep_in_progress or dialogue_open: return
-	var revision: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/build_info.json"))
-	var column := make_modal("Tea Blossom Hills · Build "+str(revision.build)+" · "+str(revision.content))
-	dialogue_panel.get_child(0).offset_top = -380
-	dialogue_text.text = "Move with arrows/WASD or the joystick. Hold Shift, or push the joystick farther, to run.\n\nChoose seeds → Plant → Water daily → Sleep → Harvest → Shipping box. Sleep in the house to recover Health.\n\nWalk onto the Town walkway on the farm to enter town directly. All marked region exits work by walking through them; Routes shows directions. Visit the store for seeds, the forge for an upgrade, and the café for meals.\n\nTown exits: Highlands north (mountains, tea country, mine and onsen), harbor west, shrine northwest, farm south. The Events board is at Festival Green in the southwest corner of town."
+	var column := make_modal("Field guide")
+	dialogue_panel.get_child(0).offset_top = -370
+	dialogue_text.text = "Walking\nUse the joystick or tap a clear spot. Approach a resident and press Talk.\n\nFarming\nPlant in season, water daily, pick ripe crops and ship them. The shipping box pays the next morning.\n\nAround town\nHead north for the Highlands, west for the harbor, northwest for the shrine or south for the farm."
 	dialogue_text.add_theme_font_size_override("font_size", 18)
 	preload("res://PlayerComfort.gd").scroll_text(self,column)
-	column.add_child(make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(self)))
-	column.add_child(make_button("Controls & readability",preload("res://PlayerComfort.gd").open_settings.bind(self)))
+	column.add_child(make_button("Back to menu",preload("res://PlayerComfort.gd").open_settings.bind(self)))
 	column.add_child(make_button("Village life & keepsakes",preload("res://VillageDepth.gd").collection.bind(self)))
 	column.add_child(make_button("Let's explore", close_dialogue))
 

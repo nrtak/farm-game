@@ -46,7 +46,14 @@ func run():
 	var sliders:Array=[];collect(f.dialogue_panel,sliders)
 	assert(sliders.size()==4)
 	for slider in sliders:
-		if slider.name=="music_volume": slider.value=0
+		if slider.name=="music_volume":
+			var toggle=f.dialogue_panel.find_children("*","CheckButton",true,false)[0]
+			slider.value=30
+			slider.value=0
+			assert(not toggle.button_pressed,"The music switch follows the volume slider to zero")
+			toggle.button_pressed=true
+			assert(slider.value==30 and toggle.is_visible_in_tree(),"Unmuting restores the previous volume in the same menu")
+			toggle.button_pressed=false
 	assert(Audio.volume(f,"music_volume",.45)==0 and Audio.volume(f,"effects_volume",.65)==.65)
 	assert(AudioServer.is_bus_mute(AudioServer.get_bus_index(Audio.MUSIC_BUS)))
 	f.sound.poll=0;f.sound._process(.3);assert(f.sound.current=="")

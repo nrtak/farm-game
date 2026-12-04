@@ -96,29 +96,120 @@ static func scroll_text(f,c) -> void:
 	var label=f.dialogue_text;c.remove_child(label)
 	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=90;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	c.add_child(scroll);c.move_child(scroll,1);scroll.add_child(label);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL;label.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+static func settings_list(f,c)->VBoxContainer:
+	f.dialogue_panel.get_child(0).offset_top=-minf(436,f.get_viewport_rect().size.y-118)
+	f.dialogue_text.hide()
+	var scroll=ScrollContainer.new()
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	c.add_child(scroll)
+	var list=VBoxContainer.new()
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	return list
+
+static func menu_icon(index:int)->AtlasTexture:
+	var texture=AtlasTexture.new()
+	texture.atlas=preload("res://assets/menu-symbols.svg")
+	texture.region=Rect2(index*40,0,40,40)
+	texture.filter_clip=true
+	return texture
+
+static func illustrate_button(entry:Button,index:int):
+	entry.icon=menu_icon(index)
+	entry.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	entry.add_theme_constant_override("h_separation",12)
+	entry.add_theme_font_size_override("font_size",22)
+	entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	entry.custom_minimum_size.y=51
+	for state in ["normal","hover","pressed"]:
+		var box=entry.get_theme_stylebox(state).duplicate()
+		box.bg_color=Color("fff3d5") if state=="normal" else Color("ecd4a3")
+		box.border_color=Color("b7a079")
+		box.set_border_width_all(1)
+		box.content_margin_top=3
+		box.content_margin_bottom=3
+		entry.add_theme_stylebox_override(state,box)
+
+static func menu_group(list:VBoxContainer,title:String)->GridContainer:
+	var label=Label.new()
+	label.text=title
+	label.add_theme_color_override("font_color",Color("375447"))
+	label.add_theme_font_size_override("font_size",20)
+	list.add_child(label)
+	var grid=GridContainer.new()
+	grid.columns=2
+	list.add_child(grid)
+	return grid
+
 static func open_settings(f) -> void:
-	f.close_dialogue();var c=f.make_modal("Settings")
-	f.dialogue_panel.get_child(0).offset_top=-minf(445,f.get_viewport_rect().size.y-32)
-	f.dialogue_text.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	var release:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/build_info.json"))
-	f.dialogue_text.text="%s · v%s · Build %s\nThese preferences are saved with your farm. Tap the ground or use the joystick to move." % [release.get("edition","Tea Blossom Hills"),release.get("version","0.2.0"),release.get("build","100")]
-	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=120;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;c.add_child(scroll)
-	var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+	f.close_dialogue()
+	var c=f.make_modal("Settings & menu")
+	f.limit_modal_width(770)
+	c.add_theme_constant_override("separation",6)
+	var list=settings_list(f,c)
+	list.add_theme_constant_override("separation",2)
+	var row=c.get_parent()
+	var picture=TextureRect.new()
+	picture.texture=preload("res://assets/tea-blossom-hills-icon.png")
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var resize_picture=func():
+		var width=f.get_viewport_rect().size.x
+		picture.visible=width>=840
+		picture.custom_minimum_size.x=170.0 if picture.visible else 0.0
+	row.add_child(picture)
+	row.move_child(picture,0)
+	f.get_viewport().size_changed.connect(resize_picture)
+	picture.tree_exiting.connect(func(): f.get_viewport().size_changed.disconnect(resize_picture))
+	resize_picture.call()
+	var prefs=menu_group(list,"Preferences")
+	prefs.add_child(f.make_button("Controls & readability",open_controls.bind(f)))
+	prefs.add_child(f.make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(f)))
+	var play=menu_group(list,"Farm")
+	play.add_child(f.make_button("Farm journal",preload("res://EverydayLife.gd").journal.bind(f)))
+	play.add_child(f.make_button("Routes",func(): f.close_dialogue();f.open_map()))
+	play.add_child(f.make_button("Field guide",func(): f.close_dialogue();f.open_guide()))
 	if f == f.get_tree().current_scene:
-		list.add_child(f.make_button("Try River Valley",func():
+		play.add_child(f.make_button("Try River Valley",func():
 			f.save_game(false)
 			f.get_tree().change_scene_to_file("res://world/river_valley/RiverValley.tscn")))
-	var s:=settings(f)
-	for option in ["large_stick","right_stick","gentle_stick","large_text"]:
-		var names={"large_stick":"Larger joystick","right_stick":"Joystick on right","gentle_stick":"Gentler joystick sensitivity","large_text":"Larger dialogue text"}
-		list.add_child(f.make_button(names[option]+(" · On" if s.get(option,false) else " · Off"),toggle.bind(f,option)))
-	list.add_child(f.make_button("Farm journal",preload("res://EverydayLife.gd").journal.bind(f)))
+	play.add_child(f.make_button("Pause",func(): f.close_dialogue();f.toggle_pause()))
+	play.add_child(f.make_button("Save farm",func(): f.close_dialogue();f.save_game()))
+	var symbols={"Controls & readability":0,"Music & sound":1,"Farm journal":2,"Routes":3,"Field guide":4,"Try River Valley":5,"Pause":6,"Save farm":7}
+	for grid in [prefs,play]:
+		for entry in grid.get_children():
+			illustrate_button(entry,symbols[entry.text])
+	var resume=f.make_button("Return to game",f.close_dialogue)
+	illustrate_button(resume,10)
+	resume.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var resume_style=resume.get_theme_stylebox("normal").duplicate()
+	resume_style.bg_color=Color("dce6cc")
+	resume_style.border_color=Color("a1b48b")
+	resume.add_theme_stylebox_override("normal",resume_style)
+	c.add_child(resume)
+
+static func open_controls(f):
+	f.close_dialogue()
+	var c=f.make_modal("Controls & readability")
+	var list=settings_list(f,c)
+	var s=settings(f)
+	var names={"large_stick":"Larger joystick","right_stick":"Right-hand joystick","gentle_stick":"Gentler joystick","large_text":"Larger dialogue text"}
+	for key in names:
+		var option=CheckButton.new()
+		option.text=names[key]
+		option.custom_minimum_size.y=54
+		option.button_pressed=s.get(key,false)
+		for state in ["font_color","font_pressed_color","font_hover_color","font_hover_pressed_color"]:
+			option.add_theme_color_override(state,Color("493b2d"))
+		option.toggled.connect(func(value): s[key]=value;f.layout_ui();f.save_game(false))
+		list.add_child(option)
 	list.add_child(f.make_button("Move me to clear ground",preload("res://EverydayLife.gd").unstuck.bind(f)))
-	list.add_child(f.make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(f)))
-	c.add_child(f.make_button("Guide",func(): f.close_dialogue();f.open_guide()))
-	c.add_child(f.make_button("Back",f.close_dialogue))
-static func toggle(f,key:String) -> void:
-	var s:=settings(f);s[key]=not s.get(key,false);f.layout_ui();f.save_game(false);open_settings(f)
+	c.add_child(f.make_button("Back to menu",open_settings.bind(f)))
+
 static func layout(f,margin:Vector2,right:float,bottom:float) -> void:
 	var s:=settings(f)
 	f.joystick.stick_radius=70.0 if s.get("large_stick",false) else 58.0

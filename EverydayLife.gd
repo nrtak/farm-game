@@ -53,7 +53,7 @@ static func details(f,item:String) -> void:
  if f.ORE.has(item): uses="Keep some for tool and building upgrades, or ship for money."
  if item in ["Milk","Egg","Potato"]: uses="Useful in cooking; also suitable for gifts and shipping."
  var c=panel(f,item,"In bag: %d · Sale price: ¥%d each.\n%s" % [f.carried_count(item),price(f,item),uses])
- c.add_child(f.make_button("Hold as gift",func(): f.held_gift=item;f.close_dialogue();f.say("Holding "+item+". Tap a nearby resident to give it.")))
+ c.add_child(f.make_button("Hold as gift",func(): f.held_gift=item;f.close_dialogue();f.say("Holding "+item+". Stand beside a resident and press Give.")))
  c.add_child(f.make_button("Allow shipping" if state(f).protected.get(item,false) else "Protect from shipping",protect.bind(f,item)))
  if f.inside_house:
   var amount:=SpinBox.new();amount.min_value=1;amount.max_value=maxi(1,f.carried_count(item));amount.custom_minimum_size.y=48;c.add_child(amount)
@@ -154,9 +154,11 @@ static func seed_calendar(f) -> void:
 static func birthday(f,person:String) -> int:
  return 1+posmod(f.friendship.keys().find(person)*17+6,112)
 static func neighbors(f) -> void:
- var c=panel(f,"Neighbors","Hearts mark eligible romance partners. Learn favorite gifts by talking to people.")
+ var c=panel(f,"Neighbors","Choose a neighbor to see your friendship and progress.")
  var grid=preload("res://MenuTiles.gd").grid(f,c)
- for person in f.friendship:
+ var names=f.friendship.keys()
+ names.sort()
+ for person in names:
   grid.add_child(f.make_button(person,relationship.bind(f,person)))
  c.add_child(f.make_button("Back",journal.bind(f)))
 static func relationship(f,person:String) -> void:
@@ -164,7 +166,9 @@ static func relationship(f,person:String) -> void:
   preload("res://Relationships.gd").menu(f,person);return
  var favorite:String=state(f).learned_gifts.get(person,"Not learned yet")
  var points:int=f.friendship.get(person,0)
- var c=panel(f,person,"Friendship: %d / 100\nFavorite gift: %s\nBirthday: %s\n%s" % [points,favorite,birthday_label(f,person),"Romance eligible · %d outings together" % int(state(f).outings.get(person,0)) if f.Cast.is_love_interest(person,f.character_choice) else "Friendship"])
+ var c=panel(f,person,"Favorite gift: %s\nBirthday: %s" % [favorite,birthday_label(f,person)])
+ preload("res://Relationships.gd").show_profile(f,c,person)
+ preload("res://Relationships.gd").meter(c,"Friendship",points,Color("66805a"))
  c.add_child(f.make_button("Back",neighbors.bind(f)))
 static func album(f) -> void:
  var c=panel(f,"Farm memories","Tap a memory to open its photograph and story.")
