@@ -83,17 +83,23 @@ static func open_animal(farm, index: int) -> void:
 	column.add_child(farm.make_button("Pet",care.bind(farm,index,"pet")))
 	column.add_child(farm.make_button("Collect %s" % SPECIES[animal.species].product,care.bind(farm,index,"collect")))
 	column.add_child(farm.make_button("Close",farm.close_dialogue))
+static func care_message(farm,message:String) -> void:
+	if farm.dialogue_open and is_instance_valid(farm.dialogue_text):
+		farm.dialogue_text.text=message
+	else:
+		farm.say(message)
+
 static func care(farm,index: int,kind: String) -> void:
 	var data := state(farm)
 	if index<0 or index>=data.animals.size(): return
 	var animal: Dictionary = data.animals[index]
 	if kind == "feed":
-		if animal.fed == farm.day: farm.dialogue_text.text = "Already fed today."; return
-		if data.feed <= 0: farm.dialogue_text.text = "Buy more feed at the town ranch."; return
+		if animal.fed == farm.day: care_message(farm,"Already fed today."); return
+		if data.feed <= 0: care_message(farm,"Buy more feed at the town ranch."); return
 		data.feed -= 1
 		animal.fed = farm.day
 	elif kind == "pet":
-		if animal.petted == farm.day: farm.dialogue_text.text = "Already petted today. Your animal is content."; return
+		if animal.petted == farm.day: care_message(farm,"Already petted today. Your animal is content."); return
 		animal.petted = farm.day
 		animal.affection = mini(100,int(animal.affection)+1)
 		farm.close_dialogue()
@@ -102,8 +108,8 @@ static func care(farm,index: int,kind: String) -> void:
 		farm.save_game(false)
 		return
 	elif kind == "collect":
-		if animal.ready <= 0: farm.dialogue_text.text = "No product ready. Feed your animal and return after sleeping."; return
-		if not farm.backpack_has_room(): farm.dialogue_text.text = "Your backpack is full. Ship some items first."; return
+		if animal.ready <= 0: care_message(farm,"No product ready. Feed your animal and return after sleeping."); return
+		if not farm.backpack_has_room(): care_message(farm,"Your backpack is full. Ship some items first."); return
 		var product: String = SPECIES[animal.species].product
 		animal.ready -= 1
 		data.products[product] += 1
