@@ -9,10 +9,10 @@ func run():
 	assert(f.Cast.is_love_interest("Ken","girl") and not f.Cast.is_love_interest("Ken","boy"))
 	assert(not f.Cast.is_love_interest("Akira","girl"))
 	var column=f.make_modal("Mika",true)
-	assert(column.get_child(0).get_child_count()==1,"Eligible resident has a heart")
+	assert(column.get_child(0).text=="Mika\nGetting acquainted","Eligible resident shows the relationship stage")
 	f.character_choice="girl";column=f.make_modal("Mika",true)
-	assert(column.get_child(0).get_child_count()==0,"Ineligible resident has no heart")
-	column=f.make_modal("Ken",true);assert(column.get_child(0).get_child_count()==1,"Eligible resident has a heart")
+	assert(column.get_child(0).text=="Mika","Other residents show their name alone")
+	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken\nGetting acquainted","Relationship stage respects the chosen farmer")
 	for text in ["Turnip seeds","Buy Cow","Buy 10 feed","Enjoy a meal","12-item backpack","Copper pick"]:
 		var button=f.make_button(text,func(): pass)
 		assert(button.has_meta("item_art"),text)
@@ -35,5 +35,5 @@ func run():
 	f.travel_to("town",f.town.G.project(Vector2(480,910)),false)
 	await physics_frame
 	for x in range(300,481,10): assert(f.polish.clear_position(f.TOWN_ORIGIN+f.town.G.project(Vector2(x,910))),"Harbor approach clear")
-	print("PASS: item artwork, farmer-specific hearts, interrupted-sleep checkpoints and harbor approach")
+	print("PASS: item artwork, farmer-specific relationship labels, interrupted-sleep checkpoints and harbor approach")
 	quit()
