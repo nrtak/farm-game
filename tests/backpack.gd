@@ -16,7 +16,7 @@ func run() -> void:
 	farm.packed_tea = 0
 	assert(farm.backpack_count() == 12 and not farm.backpack_has_room())
 	farm.travel_to("tea", farm.TEA_SPOTS[0], false)
-	farm.tea_picked_days = [0, 0, 0]
+	farm.tea_picked_days.fill(0)
 	farm.health = 100
 	farm.harvest_tea()
 	assert(farm.tea_leaves == 0 and farm.tea_picked_days[0] == 0 and farm.health == 100)

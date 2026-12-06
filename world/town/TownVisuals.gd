@@ -16,6 +16,7 @@ const ART={
  "Vet":["garden",Rect2(0,0,682,666),Vector2(475,607),false]}
 var art_cache={}
 var building_sprites:Array[Sprite2D]=[]
+var station_board:Sprite2D
 var town_layer:Node2D
 var festival_flags:Line2D
 func _ready():
@@ -31,6 +32,7 @@ func _ready():
   place_building(b,buildings)
   plant_frontage(b)
  decorate_square(layout)
+ decorate_station_yard(layout)
  place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(510,380),140)
  for e in G.EXITS:
   if e[0]!="Farm":
@@ -40,6 +42,10 @@ func _ready():
  for p in preload("res://world/town/VillageGardens.gd").sites(layout):
   if G.on_road(p,layout):continue
   place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
+ # A broken windbreak follows the outer lawn down to the farm.
+ for y in [821,916,1080,1180,1300,1430,1540]:
+  var x=lerpf(2588,2220,clampf((y-712.0)/608.0,0.0,1.0))
+  place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),Vector2(x+36,y),83+9*sin(y))
  place_sign("Festival Green",Vector2(layout.noticeboard[0],layout.noticeboard[1]))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
@@ -74,6 +80,21 @@ func decorate_square(layout:Dictionary):
    flag.polygon=PackedVector2Array([top-Vector2(5,0),top+Vector2(5,0),top+Vector2(1,10)])
    flag.color=colors[(i/2)%colors.size()];cable.add_child(flag)
 
+func decorate_station_yard(layout:Dictionary):
+ var garden=preload("res://world/overhead/PaintedGarden.gd")
+ var board=preload("res://world/river_valley/ValleyScenery.gd").cell(preload("res://world/river_valley/village-yards.webp"),1,3,2)
+ station_board=yard_sprite(board,get_parent().station_calendar,104)
+ preload("res://world/town/NoticeboardHeader.gd").attach(station_board)
+ for raw in layout.station_benches:
+  var bounds=G.rect(raw)
+  var seat=garden.create(1,G.project(bounds.get_center()),Transform2D.IDENTITY,Vector2.ZERO,64)
+  seat.z_as_relative=true;seat.z_index=int(G.project(bounds.get_center()).y/10);add_child(seat)
+ for point in [Vector2(1984,1083),Vector2(2154,1155)]:
+  var flowers=garden.create(2,G.project(point),Transform2D.IDENTITY,Vector2.ZERO,30)
+  flowers.z_as_relative=true;flowers.z_index=int(G.project(point).y/10);add_child(flowers)
+ var inset=preload("res://world/town/CompassPaving.gd").new()
+ inset.position=G.project(Vector2(2055,1178));inset.scale=Vector2.ONE*.36;inset.z_as_relative=false;inset.z_index=-849;add_child(inset)
+
 func follow_player(_point:Vector2):
  # Shared character visibility now handles NPCs and the farmer after depth sorting.
  pass
@@ -92,6 +113,10 @@ func place_building(b:Array,buildings:Array):
   var north_door=G.project(G.door(neighbor))
   if north_door.y<foot.y and absf(north_door.x-foot.x)<width*.65:
    available_height=minf(available_height,foot.y-north_door.y-76.0)
+ for raw in get_parent().data.roads:
+  var street=G.rect(raw)
+  if street.size.x<=street.size.y or street.end.y>b[2] or street.end.x<b[1] or street.position.x>b[1]+b[3]:continue
+  available_height=minf(available_height,(G.door(b).y-street.end.y)*G.AXIS_Y.length()-12.0)
  var factor=clampf(available_height/(sprite.texture.get_height()*sprite.scale.y),.65,1.0)
  sprite.scale*=factor
  sprite.position=sprite.position*factor+foot

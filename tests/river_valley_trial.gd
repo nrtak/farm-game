@@ -73,7 +73,16 @@ func run():
 		valley.refresh()
 		valley.enter_place()
 		check(valley.visitor_layer.visible and valley.activity==station,"Activity unavailable: "+station)
-		valley.leave_place()
+		if station=="Town Notices":
+			var info=valley.game.dialogue_panel.find_children("*","Button",true,false)
+			var calendar=info.filter(func(b):return b.text.begins_with("Calendar"))
+			check(not calendar.is_empty(),"Station Square opens the notices menu")
+			if not calendar.is_empty():calendar[0].pressed.emit()
+			check(valley.game.dialogue_panel.find_child("CalendarDays",true,false)!=null,"Town Notices links to the live calendar")
+			valley.game.close_dialogue()
+			valley._physics_process(0)
+			check(not valley.visitor_layer.visible,"Closing the calendar returns to the square")
+		else:valley.leave_place()
 		check(valley.actor.position==valley.stations[station],"Activity return moved player: "+station)
 	# Walk an actual tap route from Market Street back over the middle bridge.
 	valley.actor.position=valley.from_plan(Vector2(578,507))

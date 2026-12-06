@@ -9,6 +9,8 @@ const SpriteLibrary = preload("res://SpriteLibrary.gd")
 const G=preload("res://world/town/TownGeometry.gd")
 var BUILDINGS:Array=[]
 var data:Dictionary={}
+var design_outline:=PackedVector2Array()
+var station_calendar:Vector2
 var garden_sites:Array=[]
 var resident_buildings:Array[Rect2]=[]
 var visuals:Node2D
@@ -36,6 +38,11 @@ const TREE_CLUSTERS := []
 
 func _ready() -> void:
  data=G.layout();garden_sites=preload("res://world/town/VillageGardens.gd").sites(data)
+ for vertex in data.land_outline:
+  var point=Vector2(vertex[0],vertex[1]);design_outline.append(point);land_outline.append(G.project(point))
+ station_calendar=Vector2(data.station_calendar[0],data.station_calendar[1])
+ register_walk_obstacle(Rect2(station_calendar-Vector2(28,9),Vector2(56,12)))
+ for bench in data.station_benches:register_walk_obstacle(G.rect(bench))
  for offset in [Vector2.ZERO,Vector2(13,0),Vector2(-13,0),Vector2(0,13),Vector2(0,-13)]:
   foot_samples.append(G.unproject(offset))
  for b in data.buildings:register_walk_obstacle(G.rect(b.slice(1,5)))
@@ -226,7 +233,7 @@ func is_walkable(point:Vector2, joined_edge:bool=false)->bool:
  var world=G.WORLD.grow(95) if joined_edge else G.WORLD
  for offset in foot_samples:
   var sample=center+offset
-  if not world.has_point(sample):return false
+  if not world.has_point(sample) and not Geometry2D.is_point_in_polygon(sample,design_outline):return false
   var key=Vector2i((sample/WALK_BUCKET).floor())
   if walk_obstacles.has(key):
    for obstacle:Rect2 in walk_obstacles[key]:

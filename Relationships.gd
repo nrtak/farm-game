@@ -66,7 +66,7 @@ static func available(f,person:String)->bool:
 
 static func panel(f,person:String):
 
- var content=load("res://EverydayLife.gd").panel(f,person+" · "+stage(f,person),"")
+ var content=load("res://EverydayLife.gd").panel(f,person,"")
  f.dialogue_panel.get_child(0).offset_top=-205
  return content
 
@@ -138,6 +138,7 @@ static func menu(f,person:String):
  title.text=person
  title.add_theme_font_size_override("font_size",30)
  var status=Label.new()
+ status.visible=s.status in ["dating","engaged","married"]
  status.text=stage(f,person)
  status.add_theme_font_size_override("font_size",21)
  status.add_theme_color_override("font_color",Color("40614c"))
@@ -180,7 +181,7 @@ static func hint(f,person:String)->String:
  if s.chapter<3:
   var threshold=10+s.chapter*20
   if int(f.friendship.get(person,0))>=threshold:return "A personal conversation is ready."
-  return "Next personal conversation at %d friendship." % threshold
+  return "Say hello when you see %s. There is more to discover." % person
 
  return "You've shared their personal story. Outings deepen romance only after you express interest."
 

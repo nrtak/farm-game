@@ -12,7 +12,7 @@ func run():
  await capture("dog-puppy")
  Dog.menu(f);await capture("dog-care")
  f.close_dialogue();f.day=35;Dog.state(f).arrival=7;Dog.state(f).fed_days=14
- f.set_location(true,f.ROOM_ORIGIN+Vector2(670,595));await capture("dog-home")
+ f.clock_minutes=1200;f.set_location(true,f.ROOM_ORIGIN+Vector2(670,595));await capture("dog-home")
  f.queue_free();await create_timer(.3).timeout
  print("PASS: puppy, care menu and adult dog at home rendered")
  quit()

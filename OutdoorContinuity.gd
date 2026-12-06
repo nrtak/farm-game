@@ -92,8 +92,8 @@ static func footprint(f,area:String)->PackedVector2Array:
  var origin=origin_for(f,area)
  var poly:PackedVector2Array
  if area=="town":
-  poly=f.town.G.polygon(f.town.G.WORLD)
- elif area=="historic":
+  poly=f.town.land_outline.duplicate()
+ elif area in ["historic","tea"]:
   poly=node_for(f,area).walk_outline.duplicate()
  else:
   var land:Rect2=f.FARM_BOUNDS if area=="farm" else Rect2(Vector2.ZERO,node_for(f,area).land_size())

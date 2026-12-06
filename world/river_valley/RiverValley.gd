@@ -8,10 +8,13 @@ const ALIASES = {"General Store":"Store","Café":"Cafe","Police Box":"Police","F
 const SERVICES = {"Carpenter":"Carpentry","Library":"Archive"}
 const FARM_SAVE="user://river_valley_trial.json"
 const DOG=preload("res://FarmDog.gd")
+const DOG_CARE="Dog care"
+const MENU_ACTIVITIES=["Ship goods","Town Notices",DOG_CARE]
 var field=preload("res://world/river_valley/ValleyField.gd").new()
 var companion=preload("res://AmbientPet.gd").new()
 var pending_door=""
 var pending_crop=-1
+const ENTRY_RADIUS=10.5
 var door_rearmed=true
 var current_station=""
 var ripe_nearby=-1
@@ -44,7 +47,8 @@ var activity = ""
 const SHIPPING_CRATE=preload("res://world/river_valley/ValleyScenery.gd").SHIPPING_CRATE
 var shipping_landing:Vector2
 var pending_shipping=false
-var stations = {"Tend field":Vector2(135,622),"Fish from pier":Vector2(620,821),"Pick tea":Vector2(833,220),"Visit falls":Vector2(301,167)}
+var station_board:Sprite2D
+var stations = {"Town Notices":Vector2(906,600),"Tend field":Vector2(135,622),"Fish from pier":Vector2(620,821),"Pick tea":Vector2(833,220),"Visit falls":Vector2(301,167)}
 var stick=preload("res://Joystick.gd").new()
 var thumb_layout=preload("res://ThumbMenu.gd").enabled()
 var stick_on_right=false
@@ -86,7 +90,7 @@ func _ready():
 	barriers = Image.new()
 	barriers.load_png_from_buffer(FileAccess.get_file_as_bytes(ROOT+"barriers.png"))
 	world_extent=Vector2(barriers.get_size())
-	start_point=from_plan(Vector2(114,604))
+	start_point=from_plan(Vector2(114,593))+Vector2.DOWN*(ENTRY_RADIUS+7)
 	pier=Rect2(from_plan(Vector2(613,774)),Vector2(14,59))
 	for key in stations:stations[key]=from_plan(stations[key])
 	shipping_landing=from_plan(SHIPPING_CRATE)+Vector2(0,4)
@@ -114,7 +118,7 @@ func _ready():
 	field.z_index=6
 	companion.kind="shiba"
 	companion.artwork=DOG.ART
-	companion.position=facades.Home+Vector2(12,7)
+	companion.position=facades.Home+Vector2(18,10)
 	companion.z_index=1000+roundi(companion.position.y)
 	terrain.add_child(companion)
 	var source=preload("res://Farm.gd")
@@ -163,6 +167,11 @@ func add_label_at(at:Vector2,caption:String):
 	terrain.add_child(label)
 	map_labels.append(label)
 
+func planted_or_rocky_north(p:Vector2)->bool:
+	var mountain_limit=from_plan(Vector2(758,131))
+	var field_edge=from_plan(Vector2(760,219))
+	return (p.x>=from_plan(Vector2(240,0)).x and p.x<mountain_limit.x and p.y<mountain_limit.y) or (p.x>=field_edge.x and p.y<field_edge.y)
+
 func build_world():
 	for route in layout.main+layout.minor:
 		for i in range(route.size()-1):
@@ -175,10 +184,22 @@ func build_world():
 		sprite.z_index=1000+roundi(foot.y)
 		terrain.add_child(sprite)
 		facades[name_]=foot
-		facade_rects[name_]=sprite.transform*sprite.get_rect()
-		footprints.append(Rect2(foot-Vector2(width*.45,sprite.texture.get_height()*sprite.scale.y*.83),Vector2(width*.9,sprite.texture.get_height()*sprite.scale.y*.83)))
+		facade_rects[name_]=preload("res://world/overhead/DoorwayMarker.gd").attach(sprite,name_,actor,foot,ENTRY_RADIUS)
+		footprints.append(facade_rects[name_].grow_individual(-.5,0,-.5,-.3))
 	for p in layout.places:
-		add_label_at(from_plan(Vector2(p[1],p[2]))+Vector2(0,13),p[0])
+		var caption="Station Square · Town Notices" if p[0]=="Station Square" else str(p[0])
+		add_label_at(from_plan(Vector2(p[1],p[2]))+Vector2(0,13),caption)
+		if p[0]=="Station Square":
+			var pin=TextureRect.new()
+			pin.texture=preload("res://assets/ui-town-info.svg")
+			pin.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			pin.size=Vector2(11,11)
+			pin.position=stations["Town Notices"]-pin.size*.5
+			pin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			pin.z_index=3000
+			pin.hide()
+			terrain.add_child(pin)
+			map_labels.append(pin)
 	art("res://world/town/festival-bandstand.png",from_plan(Vector2(480,674)),43)
 	footprints.append(Rect2(from_plan(Vector2(480,674))-Vector2(16,18),Vector2(32,17)))
 	art("res://world/angled/wide-waterfall-v1.png",from_plan(Vector2(282,153)),52,.91)
@@ -189,12 +210,14 @@ func build_world():
 	add_deck(pier,true)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=2450
+	var crests=[[from_plan(Vector2(354,112)),164.0,true],[from_plan(Vector2(518,115)),148.0,false],[from_plan(Vector2(653,118)),155.0,true]]
+	preload("res://world/overhead/MountainRange.gd").plant(terrain,crests,4)
 	for g in layout.groves:
 		for i in range(g[4]):
 			var angle=rng.randf()*TAU
 			var offset=Vector2(cos(angle)*g[2],sin(angle)*g[3])*sqrt(rng.randf())
 			var foot=from_plan(Vector2(g[0],g[1])+offset)
-			if not dry(foot) or near_road(foot,18):continue
+			if planted_or_rocky_north(foot) or not dry(foot) or near_road(foot,18):continue
 			var width=rng.randf_range(18,28)
 			if tree_covers_building(foot,width):continue
 			var tree=GARDEN.create(0,foot,Transform2D.IDENTITY,Vector2.ZERO,width)
@@ -208,11 +231,16 @@ func build_world():
 		var planter=GARDEN.create(2,foot+Vector2(b[3]*.51,0),Transform2D.IDENTITY,Vector2.ZERO,6.3)
 		planter.z_index=1000+roundi(foot.y)
 		terrain.add_child(planter)
-	for j in range(4):
-		for i in range(6):
-			var shrub=GARDEN.create(4,from_plan(Vector2(778+i*13,181+j*10+2*sin(i*.45))),Transform2D.IDENTITY,Vector2.ZERO,11)
-			shrub.z_index=8+j
+	for bed in [[785,168,4],[863,155,5],[946,148,4],[785,186,4],[863,173,5],[946,166,4],[785,205,4]]:
+		for i in range(bed[2]):
+			var foot=from_plan(Vector2(bed[0]+i*13,bed[1]-2*sin(i*.7)))
+			if not dry(foot) or near_road(foot,4):continue
+			var shrub=GARDEN.create(3,foot,Transform2D.IDENTITY,Vector2.ZERO,12)
+			shrub.z_index=1000+roundi(foot.y)
 			terrain.add_child(shrub)
+			footprints.append(Rect2(foot-Vector2(5,2),Vector2(10,2)))
+	var square=preload("res://world/town/CompassPaving.gd").new()
+	square.position=from_plan(Vector2(924,584));square.scale=Vector2.ONE*.09;square.z_index=2;terrain.add_child(square)
 	for raw in [Vector2(460,686),Vector2(494,689),Vector2(551,568),Vector2(657,485)]:
 		var foot=from_plan(raw)
 		var bench=GARDEN.create(1,foot,Transform2D.IDENTITY,Vector2.ZERO,13)
@@ -244,7 +272,7 @@ func ground_character(person:Node2D):
 
 func sync_farm(progress:Dictionary,plots:Array,day:int,minute:float):
 	var dog=progress.get("dog",{})
-	companion.visible=dog is Dictionary and dog.get("adopted",false) and not DOG.shelters(day,minute)
+	companion.visible=dog is Dictionary and dog.get("adopted",false) and DOG.home_area(day,minute)=="farm"
 	if companion.visible:
 		companion.scale=Vector2.ONE*(.17 if DOG.grown(dog,day) else .13)
 		companion.update_shiba()
@@ -429,6 +457,7 @@ func build_hud():
 	title.add_theme_color_override("font_color",Color("493d30"))
 	title.add_theme_font_size_override("font_size",20)
 	map_button.text="Map"
+	preload("res://ActionArt.gd").decorate(map_button,map_button.text)
 	bar.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	map_button.pressed.connect(toggle_map)
 	if not thumb_layout:bar.add_child(map_button)
@@ -457,6 +486,7 @@ func build_hud():
 	controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(visitor_layer)
 	visitor_layer.add_child(activity_return)
+	preload("res://ActionArt.gd").decorate(activity_return,"Return")
 	activity_return.hide()
 	visitor_layer.layer=4
 	visitor_layer.hide()
@@ -520,12 +550,18 @@ func refresh():
 			dist=delta.length();nearest=name_
 	current_door=nearest
 	current_station=""
+	var dog_distance=actor.position.distance_to(companion.position)
+	if companion.visible and dog_distance<10 and dog_distance<dist:
+		current_door=""
+		current_station=DOG_CARE
+		nearest=DOG_CARE
+		dist=dog_distance
 	var box_distance=actor.position.distance_to(shipping_landing)
 	if box_distance<8 and box_distance<dist:
 		current_door=""
 		nearest="Ship goods"
 		current_station=nearest
-	if nearest.is_empty() or dist>9:door_rearmed=true
+	if nearest.is_empty() or dist>ENTRY_RADIUS+3:door_rearmed=true
 	ripe_nearby=field.closest(actor.position,8.0,true) if field.bounds.grow(9).has_point(actor.position) else -1
 	if nearest.is_empty():
 		for key in stations:
@@ -550,7 +586,8 @@ func refresh():
 	elif ripe_nearby>=0 and current_door.is_empty() and current_station!="Ship goods" and not viewing:
 		action.visible=true
 		action.text="Harvest "+str(field.beds[ripe_nearby].crop)
-	elif action.visible:action.text=nearest if stations.has(nearest) else "Enter "+nearest
+	elif action.visible:action.text=nearest if stations.has(nearest) or nearest==DOG_CARE else "Enter "+nearest
+	if action.visible:preload("res://ActionArt.gd").decorate(action,action.text)
 	actor.z_index=1000+roundi(actor.position.y)
 	if viewing:actor.z_index=3500
 	controls.visible=viewing or chatter_time>0 or walked<35
@@ -564,6 +601,7 @@ func toggle_map():
 func update_map_view():
 	for label in map_labels:label.visible=viewing
 	map_button.text="Back" if viewing else "Map"
+	preload("res://ActionArt.gd").decorate(map_button,map_button.text)
 	if thumb_layout:stick.visible=not viewing
 	chatter_time=0
 	controls.text="Choose a destination" if viewing else walk_hint()
@@ -588,8 +626,22 @@ func pointer_target(target:Vector2):
 	clear_intent()
 	var front_door=""
 	for name_ in facade_rects:
-		if facade_rects[name_].has_point(target) and (front_door.is_empty() or facades[name_].y>facades[front_door].y):
+		var on_landing=preload("res://DoorEntry.gd").within_entry(target-facades[name_],Vector2.DOWN,ENTRY_RADIUS)
+		if (on_landing or facade_rects[name_].has_point(target)) and (front_door.is_empty() or facades[name_].y>facades[front_door].y):
 			front_door=name_
+	var dog_hit=companion.visible and companion.shiba_sprite.get_rect().has_point(companion.shiba_sprite.to_local(terrain.to_global(target)))
+	if dog_hit:
+		if not viewing and current_station==DOG_CARE:
+			enter_place()
+			return
+		front_door=""
+		target=companion.position
+	elif station_board.get_rect().has_point(station_board.to_local(terrain.to_global(target))):
+		if not viewing and current_station=="Town Notices":
+			enter_place()
+			return
+		front_door=""
+		target=stations["Town Notices"]
 	var box_hit=Rect2(shipping_landing-Vector2(6,13),Vector2(12,12)).has_point(target)
 	if box_hit:
 		front_door=""
@@ -626,8 +678,8 @@ func _unhandled_input(event):
 func _physics_process(dt):
 	if not playing:return
 	if visitor_layer.visible:
-		activity_return.visible=not activity.is_empty() and activity!="Ship goods" and not game.dialogue_open
-		if (ready_to_return and game.location!="shop" and not game.inside_house) or (activity=="Ship goods" and not game.dialogue_open):leave_place()
+		activity_return.visible=not activity.is_empty() and activity not in MENU_ACTIVITIES and not game.dialogue_open
+		if (ready_to_return and game.location!="shop" and not game.inside_house) or (activity in MENU_ACTIVITIES and not game.dialogue_open):leave_place()
 		return
 	if chatter_time>0:
 		chatter_time-=dt
@@ -659,7 +711,7 @@ func _physics_process(dt):
 		path.clear()
 		pick_bed(picked)
 		return
-	elif not pending_door.is_empty() and actor.position.distance_to(facades[pending_door]+Vector2(0,5))<2:
+	elif not pending_door.is_empty() and preload("res://DoorEntry.gd").within_entry(actor.position-facades[pending_door],Vector2.DOWN,ENTRY_RADIUS):
 		current_door=pending_door
 		current_resident=""
 		enter_place()
@@ -668,11 +720,11 @@ func _physics_process(dt):
 		while not path.is_empty() and actor.position.distance_to(path[0])<.05:path.remove_at(0)
 		if not path.is_empty():
 			direction=actor.position.direction_to(path[0]);stride=minf(stride,actor.position.distance_to(path[0]))
-	if manual and door_rearmed and direction.y<-.70:
+	if manual and door_rearmed:
 		refresh()
 		if not current_door.is_empty():
 			var offset:Vector2=actor.position-facades[current_door]
-			if offset.y<6 and absf(offset.x)<8:
+			if preload("res://DoorEntry.gd").within_entry(offset,Vector2.DOWN,ENTRY_RADIUS) and preload("res://DoorEntry.gd").approaching(offset,direction,Vector2.DOWN):
 				current_resident=""
 				enter_place()
 				return
@@ -754,6 +806,14 @@ func enter_place():
 	game.set_location(false,game.farmhouse.DOOR_POSITION+Vector2(0,100))
 	if not activity.is_empty():
 		match activity:
+			DOG_CARE:
+				var dog=game.get_node("FarmDog")
+				dog.sync_location()
+				if dog.visible:game.set_location(false,dog.safe_point(dog.pet.position+Vector2.DOWN*28))
+				game.toast_time=0
+				DOG.menu(game)
+			"Town Notices":
+				game.open_station_notices()
 			"Ship goods":
 				game.set_location(false,game.SHIPPING_BOX+Vector2(0,35))
 				game.open_shipping()
@@ -763,7 +823,7 @@ func enter_place():
 			"Fish from pier":game.travel_to("harbor",Vector2(600,865),false)
 			"Pick tea":game.travel_to("tea",game.TEA_SPOTS[0],false)
 			"Visit falls":game.travel_to("historic",preload("res://ShrineFalls.gd").APPROACH,false)
-		activity_return.visible=activity!="Ship goods"
+		activity_return.visible=activity not in MENU_ACTIVITIES
 		ready_to_return=false
 		return
 	if last_door=="Home":game.enter_house()
@@ -784,6 +844,7 @@ func leave_place():
 	chatter_time=0
 	controls.text=walk_hint()
 	if activity.is_empty():actor.position=facades[last_door]+Vector2(0,5)
+	elif activity==DOG_CARE and game.toast_time>0:feedback(game.toast,3)
 	activity=""
 	activity_return.hide()
 	get_window().title="Tea Blossom Hills · River Valley playtest"

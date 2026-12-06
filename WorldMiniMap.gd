@@ -18,8 +18,14 @@ func _draw():
  for area in COLORS:
   var origin=Vector2.ZERO if area=="farm" else farm.TOWN_ORIGIN if area=="town" else farm.REGION_ORIGINS[area]
   var polygon=PackedVector2Array()
-  for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
-  draw_colored_polygon(polygon,Color(COLORS[area],.66))
+  if area=="harbor":
+   for vertex in farm.regions.harbor.land_outline:polygon.append(point(origin+vertex))
+   var beach=PackedVector2Array()
+   for vertex in preload("res://world/angled/TidepoolCove.gd").land():beach.append(point(origin+vertex))
+   draw_colored_polygon(beach,Color("94996d"))
+  else:
+   for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
+  draw_colored_polygon(polygon,Color("94996d"))
   var center=Vector2.ZERO
   for p in polygon:center+=p
   center/=polygon.size()
@@ -42,7 +48,11 @@ func _draw():
   var routes=farm.town.street_routes() if area=="town" else preload("res://WideRoads.gd").ROUTES.get(area,[])
   for route in routes:
    draw_line(point(origin+route[0]),point(origin+route[1]),Color(.95,.88,.65,.6),1 if not expanded else 2,true)
+ var court=point(farm.TOWN_ORIGIN+farm.town.G.project(farm.town.station_calendar))
+ var icon_size=19 if expanded else 11
+ draw_texture_rect(preload("res://assets/ui-town-info.svg"),Rect2(court-Vector2.ONE*icon_size*.5,Vector2.ONE*icon_size),false)
  if expanded:
+  draw_string(ThemeDB.fallback_font,court+Vector2(-95,-9),"Town Notices",HORIZONTAL_ALIGNMENT_RIGHT,88,13,Color("fff2cd"))
   var green=point(farm.TOWN_ORIGIN+farm.town.G.project(farm.town.G.rect(farm.town.data.plaza).get_center()))
   draw_circle(green,4,Color("b9d894"))
   draw_string(ThemeDB.fallback_font,green+Vector2(-39,16),"Festival Green",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("fff2cd"))

@@ -42,6 +42,8 @@ func outline(area:String,points:PackedVector2Array):
   for n in range(count):
    var start=a.lerp(b,float(n)/count);var finish=a.lerp(b,float(n+1)/count);var middle=(start+finish)*.5
    if obvious_water(area,middle):continue
+   # The foot of the northern ridge marks this edge all the way past the mine.
+   if area=="mountain" and middle.y<35 and is_equal_approx(a.y,b.y):continue
    if under_tree(origin+start.lerp(finish,.25)) and under_tree(origin+start.lerp(finish,.75)):continue
    var left=clear(origin+middle+normal);var right=clear(origin+middle-normal)
    # A neighbouring area can make BOTH sides walkable: never fence that seam.
@@ -62,9 +64,9 @@ func build():
  for area in ["mountain","tea","harbor"]:
   var region=farm.regions[area]
   if not region.walk_outline.is_empty():outline(area,region.walk_outline)
-  rect_outline(area,Rect2(Vector2.ZERO,region.land_size()).grow(-24))
+  else:rect_outline(area,Rect2(Vector2.ZERO,region.land_size()).grow(-24))
  rect_outline("farm",farm.FARM_BOUNDS.grow(-farm.PLAYER_RADIUS))
- outline("town",farm.town.G.polygon(farm.town.G.WORLD))
+ outline("town",farm.town.land_outline)
  tree_cover.clear()
  for entry in segments:
   var piece=FencePiece.new();piece.a=entry.a;piece.b=entry.b

@@ -10,8 +10,11 @@ func _ready():
  z_as_relative=false;z_index=-850
  data=G.layout();grass=load("res://world/town/grass.png");texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED;queue_redraw()
  data.aprons.append_array([[1240,165,120,310],[310,165,100,310],[55,900,250,145],[1240,1475,120,240]])
- for a in data.roads+data.aprons:
-  var shape=G.polygon(G.rect(a))
+ var court=PackedVector2Array()
+ for vertex in data.station_paving:court.append(G.project(vertex))
+ var shapes=[court]
+ for a in data.roads+data.aprons:shapes.append(G.polygon(G.rect(a)))
+ for shape in shapes:
   var changed=true
   while changed:
    changed=false

@@ -22,6 +22,9 @@ var water_polygons: Array[PackedVector2Array] = []
 var water_bounds: Array[Rect2] = []
 const PARK_BENCHES := preload("res://world/overhead/TeaPark.gd").BENCHES
 const TEA_LAND := Vector2(1600,1650)
+const TEA_SLOPE_START := 800.0
+static func tea_east_edge(y:float)->float:
+	return lerpf(TEA_LAND.x,1180.0,clampf((y-TEA_SLOPE_START)/(TEA_LAND.y-TEA_SLOPE_START),0.0,1.0))
 
 func land_size() -> Vector2:
 	return TEA_LAND if kind=="tea" else SIZE
@@ -37,6 +40,7 @@ func setup(area: String, people: Array) -> void:
 	background = load("res://assets/"+art[kind])
 	var spec: Dictionary=preload("res://ApprovedMapLayout.gd").spec(kind)
 	for point in spec.get("walk_outline",[]): walk_outline.append(Vector2(point[0],point[1]))
+	if area=="tea":walk_outline=PackedVector2Array([Vector2.ZERO,Vector2(TEA_LAND.x,0),Vector2(TEA_LAND.x,TEA_SLOPE_START),Vector2(tea_east_edge(TEA_LAND.y),TEA_LAND.y),Vector2(0,TEA_LAND.y)])
 	for outline in spec.get("water_polygons",[]):
 		var polygon := PackedVector2Array()
 		for point in outline: polygon.append(Vector2(point[0],point[1]))

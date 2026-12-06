@@ -73,7 +73,12 @@ func _process(_delta):
 		var view=f.get_viewport_rect().size
 		var insets=f.hud_insets(view)
 		var above_stick=160 if preload("res://PlayerComfort.gd").settings(f).get("right_stick",false) else 0
-		speech.text=("Talk to " if f.held_gift.is_empty() else "Give to ")+npc.first_name
+		var verb="Talk to " if f.held_gift.is_empty() else "Give to "
+		speech.text=npc.first_name
+		speech.tooltip_text=verb+npc.first_name
+		speech.accessibility_name=speech.tooltip_text
+		speech.icon=preload("res://ActionArt.gd").symbol(0 if f.held_gift.is_empty() else 2)
+		speech.add_theme_constant_override("icon_max_width",40)
 		speech.size=speech.get_combined_minimum_size()
 		speech.position=Vector2(view.x-insets.z-speech.size.x,view.y-insets.w-128-above_stick)
 	if action in ["talk","talk_region","talk_shop"] or f.action_button.disabled:f.action_button.hide()

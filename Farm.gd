@@ -43,8 +43,9 @@ var tea_lesson_seen := false
 var tea_leaves := 0
 var packed_tea := 0
 var tea_shipping := 0
-var tea_picked_days := [0, 0, 0]
-const TEA_SPOTS := [Vector2(500,550),Vector2(710,550),Vector2(920,550)]
+const NORTH_TEA_START := 3
+const TEA_SPOTS := [Vector2(500,550),Vector2(710,550),Vector2(920,550),Vector2(237,115),Vector2(245,230),Vector2(253,345)]
+var tea_picked_days: Array = TEA_SPOTS.map(func(_spot):return 0)
 const FISH := {"Sardine": 12, "Mackerel": 25, "Sea Bream": 40}
 const FISHING_SPOTS := [Vector2(600,865),Vector2(600,965)]
 var fish_basket := {"Sardine": 0, "Mackerel": 0, "Sea Bream": 0}
@@ -343,10 +344,10 @@ func river_surface() -> PackedVector2Array:
 	var north := world_outline(RIVER_NORTH_BANK)
 	var south := world_outline(RIVER_SOUTH_BANK)
 	var downstream := Vector2(2400,-60)
-	north.insert(0,north[0]-Vector2(2400,0))
+	north[0]=Vector2(62,north[0].y)
 	north.append(north[-1]+downstream)
 	south.insert(0,south[0]+downstream)
-	south.append(south[-1]-Vector2(2400,0))
+	south[-1]=Vector2(62,south[-1].y)
 	return north+south
 
 func world_outline(outline: Array) -> PackedVector2Array:
@@ -408,7 +409,11 @@ func make_button(text: String, callback: Callable) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y=44
-	button.add_theme_stylebox_override("normal", parchment())
+	var face=parchment()
+	face.bg_color=Color("fae9c6")
+	face.border_color=Color("9c7852")
+	face.border_width_bottom=4
+	button.add_theme_stylebox_override("normal",face)
 	var active := parchment()
 	active.bg_color = Color("e7c786")
 	button.add_theme_stylebox_override("pressed", active)
@@ -419,6 +424,7 @@ func make_button(text: String, callback: Callable) -> Button:
 	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(callback)
 	preload("res://ItemArtwork.gd").attach(button,preload("res://ItemArtwork.gd").identify(text))
+	preload("res://ActionArt.gd").decorate(button,text)
 	return button
 
 func make_ui() -> void:
@@ -766,9 +772,7 @@ func interaction_action(entrance:String="@lookup") -> String:
 	if location == "mountain" and (player.position-REGION_ORIGINS.mountain).distance_to(Vector2(520,550)) < 90: return "onsen_bath"
 	if FarmBuildings.near_onsen_bath(self): return "onsen_bath"
 	if inside_house and int(interior_progress.get("home",0)) >= 2 and (player.position-ROOM_ORIGIN).distance_to(Vector2(1230,450)) < 85: return "cook"
-	if location == "tea":
-		for spot in TEA_SPOTS:
-			if (player.position - REGION_ORIGINS.tea).distance_to(spot) < 70: return "pick_tea"
+	if location == "tea" and nearby_tea_row() >= 0:return "pick_tea"
 	if location == "harbor":
 		for spot in FISHING_SPOTS:
 			if (player.position - REGION_ORIGINS.harbor).distance_to(spot) < 70: return "fish"
@@ -792,6 +796,7 @@ func interaction_action(entrance:String="@lookup") -> String:
 	if location == "town":
 		var point := player.position - TOWN_ORIGIN
 		if point.distance_to(town.design(Vector2(1350, 730))) < 110: return "noticeboard"
+		if point.distance_to(town.G.project(town.station_calendar+Vector2.DOWN*22)) < 100: return "station_notices"
 
 		if town.nearest_npc(point) != null: return "talk"
 
@@ -883,6 +888,7 @@ func refresh_hud() -> void:
 		"collect_wallet": action_button.text = "Pick up"
 		"talk_shop": action_button.text = "Talk"
 		"counter": action_button.text = "Treat" if shop_name == "Clinic" else ("Rest" if shop_name == "Inn" else ("Info" if shop_name in ["Town Hall", "Police Box", "Fire Station"] else "Shop"))
+		"station_notices": action_button.text = "Read notices"
 		"noticeboard": action_button.text = "Events"
 		"talk_region": action_button.text = "Talk"
 		"return_town": action_button.text = "Town"
@@ -899,6 +905,7 @@ func refresh_hud() -> void:
 		_:
 			action_button.text = ["Plant", "Water", "Harvest"][selected_tool] if location == "farm" else "Explore"
 			action_button.disabled = location != "farm"
+	preload("res://ActionArt.gd").decorate(action_button,action_button.text)
 	fit_action_button()
 	var hint := crop_hint()
 	match action:
@@ -915,6 +922,7 @@ func refresh_hud() -> void:
 		"cook": hint = "Kitchen · Browse recipes, ingredients and health benefits."
 		"room_activity": hint = "Explore " + InteriorLife.ACTIVITIES[shop_name][0] + "."
 		"counter": hint = "Shop at the counter."
+		"station_notices": hint = "Town Notices · Calendar, shop hours and requests."
 		"noticeboard": hint = "Festival Green Noticeboard · Festivals, requests, and shop hours."
 		"talk_region": hint = "Talk to %s." % regions[location].nearest_npc(player.position - REGION_ORIGINS[location]).first_name
 		"return_town": hint = "Return to Main Town."
@@ -1151,6 +1159,9 @@ func interact() -> void:
 		"counter":
 			open_service(shop_name)
 			return
+		"station_notices":
+			open_station_notices()
+			return
 		"noticeboard":
 			open_noticeboard()
 			return
@@ -1361,10 +1372,10 @@ func load_game() -> void:
 	tea_leaves = clampi(int(parsed.get("tea_leaves", 0)), 0, 999)
 	packed_tea = clampi(int(parsed.get("packed_tea", 0)), 0, 999)
 	tea_shipping = clampi(int(parsed.get("tea_shipping", 0)), 0, 999)
-	tea_picked_days = [0, 0, 0]
+	tea_picked_days = TEA_SPOTS.map(func(_spot):return 0)
 	var picked = parsed.get("tea_picked_days", [])
 	if picked is Array:
-		for i in range(mini(3, picked.size())): tea_picked_days[i] = maxi(0, int(picked[i]))
+		for i in range(mini(TEA_SPOTS.size(), picked.size())): tea_picked_days[i] = maxi(0, int(picked[i]))
 	fish_catches = maxi(0, int(parsed.get("fish_catches", 0)))
 	fishing_quest_stage = clampi(int(parsed.get("fishing_quest_stage", 0)), 0, 3)
 	var destination := Vector2(775, 590)
@@ -1710,7 +1721,7 @@ func start_conversation(npc: Node2D) -> void:
 		dialogue_lines = ["The old mine entrance is north of the lodge road. Walk through the dark opening to enter; there's a spare pick inside.", "Each rock takes four Health to work. Copper and iron go in your basket, then into the farm shipping box.", "Take breaks at Emi's lodge. Fresh ore can be gathered the next day. This first chamber is enough to get started."]
 	if person == "Sachiko" and not tea_lesson_seen:
 		tea_lesson_seen = true
-		dialogue_lines = ["Mika and I have set aside three small tea rows for you. Look for the leaf signs in our fields.", "Pick the tender leaves once each day. Two handfuls make one packet at the processing shed counter.", "Put the packets in your farm shipping box. Each sells for ¥45 the next morning. Leave the bushes to rest until tomorrow."]
+		dialogue_lines = ["Mika and I set aside six rows for picking. Three are by the main path. The other three are on the hillside west of the farmhouse.", "Pick the tender leaves once each day. Two handfuls make one packet at the processing shed counter.", "Put the packets in your farm shipping box. Each sells for ¥45 the next morning. Leave the bushes to rest until tomorrow."]
 	if person == "Mika":
 		if tea_delivery_stage == 0:
 			pending_request = "tea"
@@ -1796,7 +1807,7 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	name_label.add_theme_font_size_override("font_size", 27)
 	name_label.add_theme_color_override("font_color", Color("493b2d"))
 	column.add_child(name_label)
-	if portrait and Cast.is_love_interest(title,character_choice):
+	if portrait and Cast.is_love_interest(title,character_choice) and preload("res://Relationships.gd").state(self,title).status in ["dating","engaged","married"]:
 		name_label.text=title+"\n"+preload("res://Relationships.gd").stage(self,title)
 		name_label.add_theme_color_override("font_color",Color("a34261"))
 	dialogue_text = Label.new()
@@ -2034,7 +2045,15 @@ func service_door(service: String) -> Vector2:
 func shop_opening_hours() -> Dictionary:
 	return {"School":Vector2(480,1080),"Restaurant":Vector2(660,1260),"Ranch":Vector2(480,1080),"Veterinarian":Vector2(480,1080),"General Store": Vector2(480, 1080), "Blacksmith": Vector2(420, 1020), "Café": Vector2(720, 1140), "Inn": Vector2(360, 1320), "Clinic": Vector2(540, 1020), "Town Hall": Vector2(540, 1020), "Police Box": Vector2(360, 1320), "Fire Station": Vector2(360, 1320), "Archive": Vector2(540, 1080), "Shrine Residence": Vector2(360, 1200), "Mountain Lodge": Vector2(360, 1200), "Tea Farmhouse": Vector2(360, 1200), "Tea Processing Shed": Vector2(360, 1080), "Harbor Homes": Vector2(360, 1200), "Fishing Shop": Vector2(360, 1080), "Hiro Cabin": Vector2(360, 1200), "Mine": Vector2(0, 1440), "Carpentry":Vector2(720,1080), "Mountain Carpentry":Vector2(480,720), "Onsen Resort":Vector2(480,1260), "Barn":Vector2(0,1440),"Greenhouse":Vector2(0,1440),"Upper Floor":Vector2(0,1440)}
 
-func open_shop_hours() -> void:
+func open_station_notices() -> void:
+	var column := make_modal("Town Notices")
+	dialogue_text.text = "Station Square · Beside the fire station"
+	column.add_child(make_button("Calendar · festivals and birthdays",open_calendar))
+	column.add_child(make_button("Shop opening hours",open_shop_hours.bind(true)))
+	column.add_child(make_button("Community requests",VolunteerRequests.journal.bind(self)))
+	column.add_child(make_button("Close",close_dialogue))
+
+func open_shop_hours(from_square:bool=false) -> void:
 	var column := make_modal("Shop opening hours")
 	dialogue_panel.get_child(0).offset_top = -380
 	dialogue_text.text = "Plan your visit. Kenta works in the mountains in the morning and town after noon."
@@ -2048,7 +2067,7 @@ func open_shop_hours() -> void:
 		var hours: Vector2 = shop_opening_hours()[service]
 		label.text += "%s: %02d:%02d – %02d:%02d\n" % [service, int(hours.x) / 60, int(hours.x) % 60, int(hours.y) / 60, int(hours.y) % 60]
 	scroll.add_child(label)
-	column.add_child(make_button("Back to noticeboard", open_noticeboard))
+	column.add_child(make_button("Back to noticeboard", open_station_notices if from_square else open_noticeboard))
 	column.add_child(make_button("Close", close_dialogue))
 
 func open_noticeboard() -> void:
@@ -2512,10 +2531,25 @@ func catch_fish() -> void:
 	say("Caught %s! Shipping value ¥%d." % [fish_name, FISH[fish_name]])
 	save_game(false)
 	refresh_hud()
+func nearby_tea_row() -> int:
+	var foot:Vector2 = player.position - REGION_ORIGINS.tea
+	var nearest := -1
+	var reach := 70.0
+	for i in range(TEA_SPOTS.size()):
+		var target:Vector2 = TEA_SPOTS[i]
+		if i >= NORTH_TEA_START:
+			target.y -= 35
+			target.x = clampf(foot.x,target.x-145,target.x+145)
+		var distance := foot.distance_to(target)
+		if distance < reach:
+			reach = distance
+			nearest = i
+	return nearest
+
 func harvest_tea() -> void:
 	if location != "tea": return
-	for i in range(TEA_SPOTS.size()):
-		if (player.position - REGION_ORIGINS.tea).distance_to(TEA_SPOTS[i]) >= 70: continue
+	var i := nearby_tea_row()
+	if i >= 0:
 		if tea_picked_days[i] >= day:
 			say("This row needs to rest. Come back tomorrow.")
 			return

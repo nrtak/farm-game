@@ -1,12 +1,13 @@
 extends RefCounted
 # Taps and the named entrance prompt share the live doorway positions.
-const HALF_WIDTH=54.0
+const HALF_WIDTH=64.0
+const ENTRY_RADIUS=68.0
 static func doors(f)->Array:
  var result=[{"name":"Home","point":f.farmhouse.DOOR_POSITION,"out":Vector2.DOWN},{"name":"Barn","point":f.BARN_DOOR,"out":Vector2.DOWN}]
  if f.interior_progress.get("greenhouse",false):result.append({"name":"Greenhouse","point":f.FarmBuildings.GREENHOUSE_DOOR,"out":Vector2.DOWN})
  for b in f.town.BUILDINGS:
   var direction={"N":Vector2.UP,"E":Vector2.RIGHT,"S":Vector2.DOWN,"W":Vector2.LEFT}[b.facing]
-  result.append({"name":b.name,"point":f.TOWN_ORIGIN+b.door,"out":f.town.G.project(direction).normalized()})
+  result.append({"name":b.name,"point":f.TOWN_ORIGIN+b.door,"out":(f.town.G.project(direction)-f.town.G.project(Vector2.ZERO)).normalized()})
  for name in f.REGIONAL_ROOMS:
   var entry=f.REGIONAL_ROOMS[name]
   result.append({"name":name,"point":f.REGION_ORIGINS[entry[0]]+entry[1],"out":Vector2.DOWN})
@@ -24,10 +25,15 @@ static func offered(f)->String:
   if f.polish.segment_clear(f.player.position,door.point):return door.name
  return ""
 static func walking_in(f,door:Dictionary,motion:Vector2)->bool:
- return motion.normalized().dot(-door.out)>.72 and on_landing(f,door,42) and absf((f.player.position-door.point).dot(door.out.orthogonal()))<36 and f.polish.segment_clear(f.player.position,door.point)
+ var offset:Vector2=f.player.position-door.point
+ return within_entry(offset,door.out,ENTRY_RADIUS) and approaching(offset,motion,door.out) and f.polish.segment_clear(f.player.position,door.point)
+static func within_entry(offset:Vector2,out:Vector2,radius:float)->bool:
+ return offset.dot(out)>=-1.0 and offset.length_squared()<=radius*radius
+static func approaching(offset:Vector2,motion:Vector2,out:Vector2)->bool:
+ return motion.dot(out)<=0.05 and motion.normalized().dot(-offset.normalized() if offset.length_squared()>1 else -out)>0.1
 static func wants(f,door:Dictionary)->bool:
- # Tapping the door is explicit intent. Manual walking uses the named button.
- return not f.polish.path.is_empty() and f.polish.path[-1].distance_to(door.point)<1 and on_landing(f,door,56)
+ # A route past a shop only enters when its destination is on the doorstep.
+ return not f.polish.path.is_empty() and within_entry(f.polish.path[-1]-door.point,door.out,ENTRY_RADIUS) and within_entry(f.player.position-door.point,door.out,ENTRY_RADIUS) and f.polish.segment_clear(f.player.position,door.point)
 static func tap_target(f,world:Vector2)->Vector2:
  var basis=preload("res://world/angled/WorldPerspective.gd").BASIS
  var best=world;var distance=INF

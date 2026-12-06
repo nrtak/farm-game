@@ -20,7 +20,7 @@ static func door(b:Array)->Vector2:
  var direction=outward(b)
  return center+direction*(Vector2(b[3],b[4])/2.0+Vector2.ONE*(48 if b[5] in ["N","E"] else 32))
 static func back(b:Array)->Vector2:return door(b)+outward(b)*55
-static func layout()->Dictionary:return JSON.parse_string(FileAccess.get_file_as_string("res://world/town/layout.json"))
+static func layout()->Dictionary:return preload("res://world/town/TownDisplayGeometry.gd").layout()
 static func river_distance(p:Vector2,data:Dictionary)->float:
  var distance=99999.0
  for i in range(data.river.size()-1):
@@ -28,6 +28,4 @@ static func river_distance(p:Vector2,data:Dictionary)->float:
   distance=minf(distance,p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b)))
  return distance
 static func on_road(p:Vector2,data:Dictionary)->bool:
- for a in data.roads+data.aprons:
-  if rect(a).has_point(p):return true
- return false
+ return preload("res://world/town/TownDisplayGeometry.gd").on_road(p,data)

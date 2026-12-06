@@ -1,5 +1,6 @@
 extends Node2D
 var farm
+var greenhouse_wall:=Rect2()
 var path: Array[Vector2] = []
 var harvest_target:=-1
 var greenhouse_target:=false
@@ -59,7 +60,15 @@ func area_origin() -> Vector2:
 func tap(screen: Vector2) -> void:
 	var world: Vector2 = farm.get_canvas_transform().affine_inverse() * screen
 	if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS:
-		world=preload("res://DoorEntry.gd").tap_target(farm,world)
+		var board:Sprite2D=farm.town.visuals.station_board
+		if board.get_rect().has_point(board.to_local(world)):
+			if farm.interaction_action()=="station_notices":
+				path.clear()
+				farm.open_station_notices()
+				get_viewport().set_input_as_handled()
+				return
+			world=farm.TOWN_ORIGIN+farm.town.G.project(farm.town.station_calendar+Vector2.DOWN*30)
+		else:world=preload("res://DoorEntry.gd").tap_target(farm,world)
 	var crop=preload("res://CropTarget.gd").tapped_ripe(farm,world)
 	var greenhouse=farm.location=="shop" and farm.shop_name=="Greenhouse"
 	if crop>=0:
@@ -176,6 +185,7 @@ func segment_clear(start:Vector2,finish:Vector2)->bool:
 		if not clear_position(start.lerp(finish,float(i)/count)):return false
 	return true
 func blocked(point: Vector2) -> bool:
+	if farm.interior_progress.get("greenhouse",false) and greenhouse_wall.has_point(point):return true
 	movement_query.transform=Transform2D(0,point)
 	movement_query.collision_mask=21 if not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS else farm.player.collision_mask
 	return not farm.get_world_2d().direct_space_state.intersect_shape(movement_query,1).is_empty()

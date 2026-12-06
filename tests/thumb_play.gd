@@ -50,10 +50,11 @@ func run():
 	for x in [910,925,940]:
 		assert(f.regions.harbor.is_walkable(Vector2(x,170)),"Harbor fence opening is walkable")
 	f.enter_shop("Inn",true)
+	f.notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_IN)
 	var npc=f.shops.Inn.residents[0]
 	f.player.position=npc.global_position+Vector2(0,40)
 	await frames()
-	assert(phone.speech.visible)
+	assert(phone.speech.visible and phone.speech.icon==preload("res://ActionArt.gd").symbol(0),"A talk bubble identifies the thumb action")
 	var menu_button=f.hud.get_node("GuideButton")
 	for mirrored in [true,false]:
 		preload("res://PlayerComfort.gd").settings(f).right_stick=mirrored

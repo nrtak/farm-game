@@ -51,10 +51,14 @@ func build():
    var world=polygon.duplicate()
    for i in range(world.size()):world[i]+=farm.REGION_ORIGINS[area]
    waters.append(world)
- waters.append(farm.river_surface())
  for i in range(surfaces.size()):surfaces[i]=FINISH.rounded(surfaces[i])
  queue_redraw()
 func _draw():
  for surface in surfaces:FINISH.dirt(self,surface)
  preload("res://world/overhead/TeaPark.gd").draw_walk(self,farm.REGION_ORIGINS.tea)
  for water in waters:FINISH.shore_water(self,water)
+ var river:PackedVector2Array=farm.river_surface()
+ FINISH.water(self,river)
+ var south_start=farm.RIVER_NORTH_BANK.size()+1
+ FINISH.shoreline(self,river.slice(0,south_start),Vector2.ZERO,false,true)
+ FINISH.shoreline(self,river.slice(south_start),Vector2.ZERO,false,true)

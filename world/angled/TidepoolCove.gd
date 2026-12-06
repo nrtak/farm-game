@@ -71,8 +71,6 @@ static func garden_clear(point:Vector2)->bool:
   if point.distance_to(Geometry2D.get_closest_point_to_segment(point,water[i],water[(i+1)%water.size()]))<90:return false
  return true
 func _draw():
- var sea=PackedVector2Array([Vector2(-10000,-10000),Vector2(250,-10000),Vector2(250,-750),Vector2(350,-500),Vector2(450,-300),Vector2(480,-150),Vector2(380,0),Vector2(0,0),Vector2(0,1600),Vector2(-10000,1600)])
- FINISH.shore_water(self,sea,origin)
  FINISH.natural(self,land(),origin,"sand",land())
  FINISH.shoreline(self,PackedVector2Array(COAST),origin,true)
  FINISH.timber(self,ACCESS_START,ACCESS_END,ACCESS_WIDTH,origin)

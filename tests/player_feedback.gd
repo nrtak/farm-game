@@ -9,10 +9,11 @@ func run():
 	assert(f.Cast.is_love_interest("Ken","girl") and not f.Cast.is_love_interest("Ken","boy"))
 	assert(not f.Cast.is_love_interest("Akira","girl"))
 	var column=f.make_modal("Mika",true)
-	assert(column.get_child(0).text=="Mika\nGetting acquainted","Eligible resident shows the relationship stage")
+	assert(column.get_child(0).text=="Mika","Early conversations let the relationship unfold")
 	f.character_choice="girl";column=f.make_modal("Mika",true)
 	assert(column.get_child(0).text=="Mika","Other residents show their name alone")
-	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken\nGetting acquainted","Relationship stage respects the chosen farmer")
+	preload("res://Relationships.gd").state(f,"Ken").status="dating"
+	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken\nDating","An established relationship remains clear")
 	for text in ["Turnip seeds","Buy Cow","Buy 10 feed","Enjoy a meal","12-item backpack","Copper pick"]:
 		var button=f.make_button(text,func(): pass)
 		assert(button.has_meta("item_art"),text)

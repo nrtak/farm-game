@@ -18,10 +18,10 @@ static func shore_water(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2
    var p=Vector2(x+sin(y)*20,y)
    if Geometry2D.is_point_in_polygon(p,poly):canvas.draw_line(p,p+Vector2(27,0),Color(.8,.95,.94,.20),2,true)
 static var shore_cache:Dictionary={}
-static func shoreline(canvas:CanvasItem,outline:PackedVector2Array,origin:Vector2=Vector2.ZERO,beach:bool=false):
+static func shoreline(canvas:CanvasItem,outline:PackedVector2Array,origin:Vector2=Vector2.ZERO,beach:bool=false,open_bank:bool=false):
  if outline.size()<2:return
- var key=str(hash(outline))+str(origin)+str(beach)
- if not shore_cache.has(key):shore_cache[key]=shore_samples(outline,origin,beach)
+ var key=str(hash(outline))+str(origin)+str(beach)+str(open_bank)
+ if not shore_cache.has(key):shore_cache[key]=shore_samples(outline,origin,beach,open_bank)
  var samples=shore_cache[key]
  # Vertex colors interpolate smoothly across the whole shallow bank.
  canvas.draw_mesh(samples.mesh,null)
@@ -60,20 +60,21 @@ static func shoreline(canvas:CanvasItem,outline:PackedVector2Array,origin:Vector
     var tuft=p-normal*17
     canvas.draw_line(tuft,tuft+Vector2(-3,-6),Color("6a8b47"),1.3,true)
     canvas.draw_line(tuft+Vector2(2,0),tuft+Vector2(3,-7),Color("a4b768"),1.3,true)
-static func shore_samples(outline:PackedVector2Array,origin:Vector2,beach:bool)->Dictionary:
+static func shore_samples(outline:PackedVector2Array,origin:Vector2,beach:bool,open_bank:bool=false)->Dictionary:
+ var open=beach or open_bank
  var area=0.0
  for i in range(outline.size()):area+=outline[i].cross(outline[(i+1)%outline.size()])
- var inward=-1.0 if beach or area>0 else 1.0
+ var inward=-1.0 if open or area>0 else 1.0
  var normals=PackedVector2Array()
  for i in range(outline.size()):
-  var before=outline[maxi(0,i-1)] if beach else outline[posmod(i-1,outline.size())]
-  var after=outline[mini(outline.size()-1,i+1)] if beach else outline[(i+1)%outline.size()]
+  var before=outline[maxi(0,i-1)] if open else outline[posmod(i-1,outline.size())]
+  var after=outline[mini(outline.size()-1,i+1)] if open else outline[(i+1)%outline.size()]
   var incoming=(outline[i]-before).normalized().orthogonal()*inward
   var outgoing=(after-outline[i]).normalized().orthogonal()*inward
   normals.append((incoming+outgoing).normalized())
  var points=PackedVector2Array();var directions=PackedVector2Array()
  var noise=noise_at(971,.009) if beach else noise_at(970,.037)
- var segments=outline.size()-1 if beach else outline.size()
+ var segments=outline.size()-1 if open else outline.size()
  for i in range(segments):
   var next=(i+1)%outline.size()
   var length=outline[i].distance_to(outline[next]);var count=maxi(1,int(ceil(length/(6.0 if beach else 12.0))))
@@ -83,7 +84,7 @@ static func shore_samples(outline:PackedVector2Array,origin:Vector2,beach:bool)-
    var normal=normals[i].lerp(normals[next],t).normalized()
    var wave=(noise.get_noise_2dv(p+origin)*7+sin((p.x+origin.x)*.02+(p.y+origin.y)*.015)*1.7) if beach else noise.get_noise_2dv(p+origin)*12+sin((p.x+origin.x)*.21+(p.y+origin.y)*.17)*1.7
    points.append(p+normal*wave);directions.append(normal)
- if beach:
+ if open:
   points.append(outline[-1]);directions.append(normals[-1])
  else:
   points.append(points[0]);directions.append(directions[0])

@@ -68,12 +68,29 @@ func setup(f):
 	add_layer(f.road,"road",f.ROAD_ORIGIN)
 	for area in f.regions: add_layer(f.regions[area],area,f.REGION_ORIGINS[area])
 	for room in f.shops: add_layer(f.shops[room],"room",f.shops[room].position)
+	register_entrances()
 	share_border_buildings()
 	actor_roots=[f,f.town]+f.regions.values()+f.shops.values()
 	for area in f.regions.values():
 		for child in area.get_children():
 			if child is Label: child.hide()
 	_process(0)
+func register_entrances():
+	var sprites=farm.town.visuals.building_sprites.duplicate()
+	for layer in layers:
+		if layer.kind not in preload("res://OutdoorContinuity.gd").AREAS:continue
+		for sprite in layer.props:
+			if sprite.has_meta("entrance"):sprites.append(sprite)
+	for sprite in sprites:
+		var foot:Vector2=sprite.get_parent().to_global(sprite.get_meta("entrance"))
+		var art_name:String=sprite.get_meta("overhead_building","Greenhouse")
+		var title:String=farm.town.G.ALIASES.get(art_name,art_name)
+		var bounds:Rect2=preload("res://world/overhead/DoorwayMarker.gd").attach(sprite,title,farm.player,foot,preload("res://DoorEntry.gd").ENTRY_RADIUS)
+		# Leave the sill clear for the player's circular collision shape.
+		var wall=bounds.grow_individual(-5,-4,-5,-(farm.PLAYER_RADIUS+3))
+		if art_name=="Greenhouse":farm.polish.greenhouse_wall=wall.grow(farm.PLAYER_RADIUS)
+		else:farm.obstacle(wall)
+
 # A roof near a seam can reach pavement in the neighbouring map. Register
 # those bounds once, using each map's own coordinates for its route checks.
 func share_border_buildings():

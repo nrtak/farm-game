@@ -19,6 +19,23 @@ func run():
      if region.is_walkable(Vector2(x,y)):opened+=1
   for trunk in region.scenery_circles:assert(not region.is_walkable(trunk[0]),"Visible trunk remains solid")
  assert(opened>20,"Grass inside former artwork-sized forest blocks is now open")
+ var town=f.town
+ var entry=town.G.project(Vector2(1850,1250))
+ var board=town.G.project(town.station_calendar+Vector2.DOWN*27)
+ f.travel_to("town",entry,false);f.close_dialogue()
+ for raw in [Vector2(1925,1250),Vector2(2055,1178),town.station_calendar+Vector2.DOWN*27]:
+  assert(f.polish.clear_position(f.TOWN_ORIGIN+town.G.project(raw)),"Station Square is open on both sides of the former fence")
+ f.polish.plan(f.TOWN_ORIGIN+board)
+ assert(not f.polish.path.is_empty(),"The street connects to the station calendar")
+ f.player.position=f.TOWN_ORIGIN+board
+ assert(f.interaction_action()=="station_notices","The station board offers town information")
+ f.interact()
+ var buttons=f.dialogue_panel.find_children("*","Button",true,false)
+ var calendars=buttons.filter(func(b):return b.text.begins_with("Calendar"))
+ assert(calendars.size()==1,"Station Square opens Town Notices")
+ calendars[0].pressed.emit()
+ assert(f.dialogue_panel.find_child("CalendarDays",true,false)!=null,"Town Notices opens the live calendar")
+ f.close_dialogue()
  var reached=0
  for door in preload("res://DoorEntry.gd").doors(f):
   var area="town"

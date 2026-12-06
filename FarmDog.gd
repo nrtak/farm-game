@@ -4,7 +4,7 @@ const ART="res://assets/shiba-walk-rest-v1.png"
 var farm
 var pet
 var home:=Vector2.ZERO
-var view:=""
+var pet_area:=""
 var target:=Vector2.ZERO
 var follow:=false
 var poll:=0.0
@@ -21,6 +21,9 @@ static func grown(s:Dictionary,day:int)->bool:
  return s.get("adopted",false) and day-int(s.get("arrival",day))>=28 and int(s.get("fed_days",0))>=14
 static func shelters(day:int,minute:float)->bool:
  return minute>=1140 or preload("res://WeatherLife.gd").forecast(day) in ["Rain","Hurricane","Heatwave"]
+static func home_area(day:int,minute:float)->String:
+ return "house" if shelters(day,minute) else "farm"
+
 func setup(f) -> void:
  farm=f;name="FarmDog";z_index=8
  pet=preload("res://AmbientPet.gd").new();pet.kind="shiba";pet.artwork=ART;add_child(pet)
@@ -37,17 +40,24 @@ func segment_clear(start:Vector2,finish:Vector2) -> bool:
  for i in range(count+1):
   if not farm.polish.clear_position(start.lerp(finish,float(i)/count)): return false
  return true
+func sync_location() -> void:
+ if not owned(farm):
+  visible=false;pet_area="";return
+ var area=home_area(farm.day,farm.clock_minutes)
+ visible=not farm.choosing_character and farm.location==area
+ if not visible:
+  if area!=pet_area:pet_area=""
+  follow=false;target=pet.position;return
+ # Crossing a doorway leaves the dog where it was. Only a change in its own
+ # weather or evening routine places it at the other resting spot.
+ if pet_area!=area:
+  pet_area=area;follow=false
+  home=safe_point(farm.ROOM_ORIGIN+Vector2(610,595) if area=="house" else farm.farmhouse.DOOR_POSITION+Vector2(85,120))
+  pet.position=home;target=home
 func _process(delta:float) -> void:
  if farm==null: return
- visible=owned(farm) and farm.location in ["farm","house"] and not farm.choosing_character
- if not visible: view="";return
- var sheltered:bool=shelters(farm.day,farm.clock_minutes)
- if sheltered and not farm.inside_house: visible=false;view="";return
- var key:String=str(farm.inside_house)
- if view!=key:
-  view=key;follow=false
-  home=safe_point(farm.ROOM_ORIGIN+Vector2(610,595) if farm.inside_house else farm.farmhouse.DOOR_POSITION+Vector2(85,120))
-  pet.position=home;target=home
+ sync_location()
+ if not visible:return
  pet.affection_time=maxf(0,pet.affection_time-delta)
  if not farm.window_focused or farm.paused_by_player or farm.dialogue_open or farm.sleep_in_progress:
   pet.wait=1;pet.resting=farm.sleep_in_progress;pet.update_shiba();return
@@ -77,7 +87,7 @@ func _draw() -> void:
   draw_string(ThemeDB.fallback_font,pet.position+Vector2(-28,-85 if adult(farm) else -62),str(state(farm).get("name","Mochi")),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("493b2d"))
 static func nearby(f) -> bool:
  var node=f.get_node_or_null("FarmDog")
- return owned(f) and node!=null and node.visible and node.pet.position.distance_to(f.player.position)<105
+ return owned(f) and node!=null and node.visible and f.location==home_area(f.day,f.clock_minutes) and node.pet.position.distance_to(f.player.position)<105
 static func panel(f,title:String,text:String): return preload("res://EverydayLife.gd").panel(f,title,text)
 static func menu(f) -> void:
  if not owned(f): offer(f);return
@@ -86,7 +96,9 @@ static func menu(f) -> void:
  if nearby(f):
   for entry in [["Feed one dog meal","fed"],["Pet","petted"],["Play together","played"]]:
    var b=f.make_button(entry[0],care.bind(f,entry[1]));b.disabled=int(s.get(entry[1],-1))==f.day;c.add_child(b)
- elif f.location in ["farm","house"]: c.add_child(f.make_button("Whistle",whistle.bind(f)))
+ elif f.location==home_area(f.day,f.clock_minutes): c.add_child(f.make_button("Whistle",whistle.bind(f)))
+ elif f.location in ["farm","house"]:
+  f.dialogue_text.text+="\n"+("%s is in the farmhouse." if home_area(f.day,f.clock_minutes)=="house" else "%s is out in the farmyard.") % s.name
  if f.location=="shop" and f.shop_name=="Ranch": c.add_child(f.make_button("10 dog meals · ¥20",buy_food.bind(f)))
  c.add_child(f.make_button("Back",f.close_dialogue))
 static func offer(f) -> void:
@@ -128,7 +140,9 @@ static func care(f,kind:String) -> void:
 static func whistle(f) -> void:
  var node=f.get_node_or_null("FarmDog")
  f.close_dialogue()
- if node==null or not node.visible: f.say("Your dog is resting at home. Try the farmhouse.");return
+ if node==null or not node.visible:
+  f.say("Your dog is resting in the farmhouse." if home_area(f.day,f.clock_minutes)=="house" else "Your dog is out in the farmyard.")
+  return
  var goal:Vector2=f.player.position+Vector2(80,45)
  if node.segment_clear(node.pet.position,goal): node.follow=true;node.target=goal;f.say("Your dog comes when you call.")
  else: f.say("Your dog hears you. Move onto the same open path to call it over.")

@@ -21,7 +21,7 @@ const YARDS = [
 	["notice",537,530,13],["flowers",622,525,8],["bench",609,545,13],
 	# Workshop Lane and Station Green
 	["tools",862,377,20],
-	["forge",933,378,16],["bench",826,553,13],["notice",906,551,13],["flowers",810,548,9],
+	["forge",933,378,16],["bench",826,553,13],["station_board",906,581,23],["bench",947,590,14],["flowers",944,602,7],["flowers",810,548,9],
 	# Festival Green and its approach
 	["lantern",454,677,10],["lantern",513,677,10],["florist",549,670,22],
 	["bench",535,686,16],["flowers",494,667,8],["notice",508,701,10],
@@ -89,7 +89,7 @@ static func add_prop(v,texture:Texture2D,p:Vector2,width:float,solid:bool=true):
 	return sprite
 
 static func tree(v,p:Vector2,w:float):
-	if not v.walkable(p) or v.near_road(p,18):return
+	if v.planted_or_rocky_north(p) or not v.walkable(p) or v.near_road(p,18):return
 	if v.tree_covers_building(p,w):return
 	for key in v.stations:
 		if p.distance_to(v.stations[key])<14:return
@@ -131,6 +131,9 @@ static func dress(v):
 			var s=GARDEN.create(2 if item[0]=="flowers" else 1,p,Transform2D.IDENTITY,Vector2.ZERO,item[3])
 			s.z_index=1000+roundi(p.y);v.terrain.add_child(s)
 			if item[0]=="bench":v.footprints.append(Rect2(p-Vector2(item[3]*.38,2),Vector2(item[3]*.76,2)))
+		elif item[0]=="station_board":
+			v.station_board=add_prop(v,props.notice,p,item[3])
+			preload("res://world/town/NoticeboardHeader.gd").attach(v.station_board)
 		else:add_prop(v,props[item[0]],p,item[3],item[0] not in ["boat","reeds"])
 	# Keep the opened path through the orchard; no boundary fence is needed.
 	for x in [70,88,106,124]:

@@ -97,6 +97,8 @@ func tree_clear(foot:Vector2)->bool:
 	if kind=="mountain" and foot.distance_to(Vector2(1600,900))<260:return false
 	if kind=="tea" and foot.distance_to(Vector2(0,675))<240:return false
 	var world=foot+position
+	if Rect2(-1850,-800,3560,950).has_point(world-farm.REGION_ORIGINS.mountain):return false
+	if Rect2(-70,-660,1880,1020).has_point(world-farm.REGION_ORIGINS.tea):return false
 	var g=preload("res://world/town/TownDisplayGeometry.gd")
 	if kind=="farm" and g.WORLD.grow(90).has_point(g.unproject(world-farm.TOWN_ORIGIN)):return false
 	for region in ["mountain","tea","historic"]:
@@ -168,7 +170,7 @@ func build_props():
 	elif kind in ["tea","harbor","mountain","historic"]:
 		var indices={"Tea Farmhouse":3,"Tea Processing Shed":2,"Fishing Shop":4,"Harbor Homes":5,"Onsen Resort":6,"Mountain Lodge":7,"Mountain Carpentry":7,"Mine":9,"Shrine Residence":8}
 		for title in Layout.doors(kind):
-			var width=(200.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
+			var width=(155.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
 			var building=overhead_building(title,Layout.doors(kind)[title],width,width*.74)
 			host.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(building,host))
 
@@ -218,7 +220,8 @@ func build_props():
 			for bench in host.PARK_BENCHES:painted_prop(1,Vector2(bench.get_center().x,bench.end.y),96)
 			for point in [Vector2(510,1240),Vector2(1180,1285),Vector2(330,1510)]:painted_prop(0,point,112)
 			for point in [Vector2(600,1310),Vector2(1090,1400),Vector2(370,1545)]:painted_prop(2,point,40)
-			for i in range(farm.TEA_SPOTS.size()):farm_prop(3,farm.TEA_SPOTS[i],78).set_meta("tea_index",i)
+			for i in range(farm.NORTH_TEA_START):farm_prop(3,farm.TEA_SPOTS[i],78).set_meta("tea_index",i)
+			build_north_tea_field()
 	elif kind=="waterfall":
 		wide_waterfall(Vector2(800,455),470)
 		for y in range(200,1300,140):
@@ -298,6 +301,65 @@ func build_props():
 				var east=rect.get_center().x>750
 				var sheet="interior-east" if east and item[0]=="interior-north" else str(item[0])
 				fresh_prop(sheet,item[1],Vector2(rect.get_center().x,rect.end.y),rect.size.x*.81,east)
+func build_north_tea_field():
+	# Shaped rows follow the hillside, interrupted by two cross-aisles to the work yard.
+	for tier in range(3):
+		for plot in range(3):
+			tea_soil(Vector2(264+plot*530+tier*12,-262+tier*95-plot*9),225)
+			for bush in range(3):
+				var foot=Vector2(125+plot*530+bush*139+tier*12,-265+tier*95-plot*9+absf(bush-1)*6)
+				farm_prop(3,foot,75+2*sin(plot+bush))
+	for row in range(farm.NORTH_TEA_START,farm.TEA_SPOTS.size()):
+		var landing:Vector2=farm.TEA_SPOTS[row]
+		var foot=landing-Vector2(0,44)
+		tea_soil(foot,173)
+		for dx in [-77,77]:
+			farm_prop(3,foot+Vector2(dx,0),84).set_meta("tea_index",row)
+		var bed=Rect2(foot-Vector2(147,25),Vector2(294,29))
+		host.solids.append(bed)
+		host.obstacle(bed)
+	var table_foot=Vector2(448,155)
+	var table=Sprite2D.new()
+	table.texture=preload("res://world/river_valley/ValleyScenery.gd").cell(preload("res://world/angled/tea-production-v1.png"),1,2,2)
+	var width=77.0
+	var ratio=width/table.texture.get_width()
+	table.centered=false
+	table.scale=Vector2.ONE*ratio
+	table.position=table_foot-Vector2(width*.5,table.texture.get_height()*ratio*.97)
+	table.z_as_relative=false
+	table.z_index=1000+int((B*(table_foot+position)).y*.1)
+	add_child(table)
+	var legs=Rect2(table_foot-Vector2(28,19),Vector2(56,19))
+	host.solids.append(legs)
+	host.obstacle(legs)
+
+func tea_soil(center:Vector2,half_width:float):
+	# A softly feathered bed of worked earth extends just beyond the trimmed leaves.
+	var bed=Polygon2D.new()
+	var vertices=PackedVector2Array([Vector2(0,-9)])
+	var shades=PackedColorArray([Color(.65,.42,.25,.85)])
+	var faces:Array[PackedInt32Array]=[]
+	for ring in [0.78,1.0]:
+		for i in range(16):
+			var angle=TAU*i/16.0
+			var x=cos(angle)
+			var y=sin(angle)
+			var tip=Vector2(signf(x)*pow(absf(x),.55)*half_width,y*(33+3*sin(i*2.0))) * ring
+			vertices.append(tip-Vector2(0,8))
+			shades.append(Color(.70,.49,.31,.70 if ring<1.0 else 0.0))
+	for i in range(16):
+		var a=1+i
+		var b=1+(i+1)%16
+		faces.append(PackedInt32Array([0,a,b]))
+		faces.append(PackedInt32Array([a,a+16,b+16,b]))
+	bed.polygon=vertices
+	bed.polygons=faces
+	bed.vertex_colors=shades
+	bed.position=center
+	bed.z_as_relative=false
+	bed.z_index=-805
+	add_child(bed)
+
 func tea_machine(index:int,foot:Vector2,width:float):
 	return fresh_prop("interior-special",15,foot,width)
 func wide_waterfall(foot:Vector2,width:float):
@@ -336,7 +398,7 @@ func build_horizon():
 		hills.z_as_relative=false;hills.z_index=-950;add_child(hills)
 	if kind=="tea":
 		for y in range(130,int(host.land_size().y)+1,160):
-			var foot=Vector2(host.land_size().x+40+18*sin(y*.02),y)
+			var foot=Vector2(host.tea_east_edge(y)+48+15*sin(y*.02),y)
 			if horizon_clear(foot):prop(landmarks,11,3,foot,120+10*cos(y*.03))
 	elif kind=="mountain":
 		for y in range(140,1180,170):
@@ -429,8 +491,6 @@ func _draw():
 		preload("res://world/angled/TerrainFinish.gd").grass_variation(self,vertices,position)
 	preload("res://world/angled/TerrainFinish.gd").meadow(self,ground_rect,position)
 	if kind=="harbor":
-		for sea in Geometry2D.clip_polygons(vertices,host.land_outline):
-			preload("res://world/angled/TerrainFinish.gd").water(self,sea,position)
 		var coast:PackedVector2Array=host.land_outline.duplicate()
 		coast.remove_at(coast.size()-1)
 		coast.insert(0,Vector2(80,0))
