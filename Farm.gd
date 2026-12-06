@@ -1654,6 +1654,9 @@ func travel_to(area: String, point: Vector2, persist: bool = true) -> void:
 		player.position = origin + arrival
 		player.z_index=clampi(int(arrival.y/10),1,215) if area=="town" else 5
 		player.collision_mask = 16 if regions.has(area) else (4 if area == "town" else 8)
+		# Painted building fronts can extend beyond the logical lot checked by safe_point.
+		if area in preload("res://OutdoorContinuity.gd").AREAS and is_instance_valid(polish):
+			polish.recover_player()
 		camera.limit_left = int(origin.x)
 		camera.limit_top = 0
 		camera.limit_right = int(origin.x + dimensions.x)
