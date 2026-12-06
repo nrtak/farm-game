@@ -171,6 +171,9 @@ func build_props():
 		var indices={"Tea Farmhouse":3,"Tea Processing Shed":2,"Fishing Shop":4,"Harbor Homes":5,"Onsen Resort":6,"Mountain Lodge":7,"Mountain Carpentry":7,"Mine":9,"Shrine Residence":8}
 		for title in Layout.doors(kind):
 			var width=(155.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
+			# The harbor courtyard has a public gate between two 240-unit lots.
+			# Leave room for the player's body on both sides of that gate.
+			if kind=="harbor":width=150.0
 			var building=overhead_building(title,Layout.doors(kind)[title],width,width*.74)
 			host.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(building,host))
 
