@@ -9,7 +9,7 @@ const SERVICES = {"Carpenter":"Carpentry","Library":"Archive"}
 const FARM_SAVE="user://river_valley_trial.json"
 const DOG=preload("res://FarmDog.gd")
 const DOG_CARE="Dog care"
-const MENU_ACTIVITIES=["Ship goods","Town Notices",DOG_CARE]
+const MENU_ACTIVITIES=["Ship goods","Town Notices","Conversation",DOG_CARE]
 var field=preload("res://world/river_valley/ValleyField.gd").new()
 var companion=preload("res://AmbientPet.gd").new()
 var pending_door=""
@@ -789,8 +789,17 @@ func enter_place():
 		return
 	if not current_resident.is_empty():
 		var greeting=preload("res://world/river_valley/ValleyScenery.gd").GREETINGS[current_resident]
-		feedback(current_resident+"  ·  "+greeting,5)
+		activity="Conversation"
 		path.clear()
+		if not is_instance_valid(visitor):create_visitor()
+		visitor.process_mode=Node.PROCESS_MODE_DISABLED
+		visitor.hide()
+		visitor_layer.show()
+		hud.hide()
+		game.make_modal(current_resident,true)
+		game.dialogue_text.text=greeting
+		game.dialogue_panel.reparent(visitor_layer,false)
+		ready_to_return=false
 		return
 	activity=""
 	if current_door.is_empty():
@@ -801,6 +810,7 @@ func enter_place():
 	visitor_layer.show()
 	hud.hide()
 	if not is_instance_valid(visitor):create_visitor()
+	visitor.show()
 	visitor.process_mode=Node.PROCESS_MODE_INHERIT
 	game.close_dialogue()
 	game.set_location(false,game.farmhouse.DOOR_POSITION+Vector2(0,100))

@@ -1,6 +1,6 @@
 extends RefCounted
 const ACTIVITIES := {
-	"Mountain Carpentry":["Forest workshop plans","Kenta prepares timber here from 8 AM to noon, then works at his town workshop until 6 PM."],
+	"Mountain Carpentry":["Forest workshop plans","Kenta keeps his tools and expansion plans at the village workshop."],
 	"Onsen Resort":["Bath etiquette","Rinse before entering the hot spring. Enjoy a quiet soak and leave the bath area tidy."],
 	"Carpentry": ["Expansion plans", "Kenta can restore farmland and expand your home. Review the plans at the counter."],
 	"General Store": ["Seed guide", "Turnips grow quickly; potatoes need more patience. Water each planted crop every day. Visit Keiko's counter for seeds and larger backpacks."],

@@ -66,6 +66,14 @@ func run():
 			valley.game.check_walk_exits()
 		valley._physics_process(0)
 		check(not valley.visitor_layer.visible and valley.actor.position.distance_to(target)<1,"Wrong return for "+str(name_))
+	valley.current_resident="Seira"
+	valley.enter_place()
+	await process_frame
+	check(valley.activity=="Conversation" and valley.game.dialogue_panel.find_child("SpeakerPortrait",true,false)!=null,"Valley greetings use the illustrated conversation panel")
+	valley.game.close_dialogue()
+	valley._physics_process(0)
+	check(not valley.visitor_layer.visible,"Closing a greeting returns to the valley")
+	valley.current_resident=""
 	for station in valley.stations:
 		valley.actor.position=valley.start_point
 		check(not valley.plan(valley.stations[station]).is_empty(),"No route to activity "+station)

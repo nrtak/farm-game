@@ -41,7 +41,7 @@ func run():
 	var conversation
 	for child in panel.get_children():
 		if child.get_script()==preload("res://CompactConversation.gd"):conversation=child
-	assert(conversation.picture.get_global_rect().end.y<=panel.get_global_rect().position.y+5,"Portrait rises above the text panel")
+	assert(panel.get_global_rect().encloses(conversation.picture.get_global_rect()) and conversation.picture.get_global_rect().end.x<=f.dialogue_text.global_position.x,"Large speaker portrait sits to the left of the text")
 	var close=panel.find_child("DialogueClose",true,false)
 	assert(close.size.x>=44 and close.size.y>=44 and panel.get_global_rect().encloses(close.get_global_rect()),"Close control remains a visible touch target")
 	f.close_dialogue();f.enter_shop("Tea Farmhouse",true);f.tea_delivery_stage=0

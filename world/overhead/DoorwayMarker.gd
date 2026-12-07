@@ -24,7 +24,7 @@ static var lettering:FontVariation
 static func attach(sprite:Sprite2D,title:String,player:Node2D,foot:Vector2,reach:float):
 	var marker=new()
 	var bounds:Rect2=sprite.global_transform*sprite.get_rect()
-	marker.caption=title
+	marker.caption="Library" if title=="Archive" else title
 	marker.facade=sprite.get_meta("overhead_building",title)
 	marker.radius=reach
 	marker.walker=player
@@ -53,36 +53,28 @@ func _draw():
 		draw_polyline(rim,Color("ffe2a1"),radius*.045,true)
 	var mount:Array=MOUNTS.get(facade,[.60,.56])
 	var center=face.position+face.size*Vector2(.5,mount[0])
-	var width:float=face.size.x*mount[1]
+	var width:float=face.size.x*clampf(mount[1]+.12,.55,.80)
 	var advance=lettering.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x
-	var scale_factor=minf(width/(advance+9),face.size.x*.102/32)
+	var scale_factor=minf(width/(advance+39),face.size.x*.092/32)
 	draw_set_transform(center,0,Vector2.ONE*scale_factor)
 	var half=width/(2*scale_factor)
-	if CLOTH.has(facade):
-		# The folded ends and stitched hem follow the storefront's own fabric.
-		var cloth=Color(CLOTH[facade])
-		var hem=PackedVector2Array([Vector2(-half,-16),Vector2(half,-16),Vector2(half-2,15),Vector2(half*.52,17),Vector2(0,16),Vector2(-half*.52,17),Vector2(-half+2,15)])
-		draw_colored_polygon(hem,cloth)
-		draw_polyline(hem.slice(2),cloth.lightened(.48),2,true)
-		for side in [-1,1]:
-			draw_line(Vector2(side*(half-5),-13),Vector2(side*(half-6),13),cloth.darkened(.29),2,true)
+	var frame=Rect2(-half,-22,width/scale_factor,44)
+	var timber=Color("714329")
+	var enamel=facade in ["Police","Fire","Town Hall","School","Hospital","Vet"]
+	var face_color=Color(CLOTH.get(facade,{"Police":"284968","Fire":"913829","Hospital":"386959","Town Hall":"345a53","School":"425a70","Vet":"386959"}.get(facade,"87572f")))
+	# Two short iron straps fasten the nameboard directly to the lintel.
+	for x in [-half*.69,half*.69]:
+		draw_rect(Rect2(x-3,-30,6,14),Color("493c31"))
+		draw_circle(Vector2(x,-27),1.6,Color("eed49b"))
+	draw_rect(Rect2(frame.position+Vector2(1,4),frame.size),Color("513a2a"))
+	draw_rect(frame,timber)
+	draw_texture_rect(preload("res://world/painted/material-timber-wall-v2.png"),frame,false,Color("e1b280"))
+	var inset=frame.grow(-4)
+	draw_rect(inset,face_color if enamel or CLOTH.has(facade) else Color(.39,.21,.09,.78))
+	draw_rect(inset.grow(-1),Color("e1bb79"),false,1.6)
+	for x in [frame.position.x+8,frame.end.x-8]:
+		draw_circle(Vector2(x,0),2.8,Color("352c26"))
+		draw_circle(Vector2(x-.4,-.7),1.8,Color("e7bc75"))
 	var baseline=Vector2(-advance*.5,(lettering.get_ascent(32)-lettering.get_descent(32))*.5)
-	if facade=="Fire":
-		# Set the letters into the keystones along the crown of the arch.
-		var x=-advance*.5
-		for i in caption.length():
-			var glyph=caption.substr(i,1)
-			var next_x=-advance*.5+lettering.get_string_size(caption.left(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,32).x
-			var t=(x+next_x)/advance
-			var rise=t*t*13
-			var origin=center+Vector2(x,baseline.y+rise)*scale_factor
-			draw_set_transform(origin,atan(52*t/advance),Vector2.ONE*scale_factor)
-			draw_string_outline(lettering,Vector2.ZERO,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,32,3,Color("ffdfaa"))
-			draw_string(lettering,Vector2.ZERO,glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,32,Color("502b1a"))
-			x=next_x
-		return
-	var stone=facade in ["Town Hall","School","Hospital","Barn"]
-	var ink=Color("462c20") if stone or facade=="Mine" else Color("fff0c6")
-	var edge=Color("fff0d3") if ink.r<.5 else Color("4c2d1a")
-	draw_string_outline(lettering,baseline,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32,3,edge)
-	draw_string(lettering,baseline,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32,ink)
+	draw_string_outline(lettering,baseline,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32,3,Color("503722"))
+	draw_string(lettering,baseline,caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32,Color("fff0ca"))

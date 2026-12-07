@@ -32,6 +32,10 @@ func run():
   var click=InputEventMouseButton.new();click.button_index=MOUSE_BUTTON_LEFT;click.pressed=pressed;click.position=hit
   root.push_input(click,true);await process_frame
  assert(not f.dialogue_open,"Close button receives pointer clicks above the scroll area")
- f.start_conversation(f.town.npcs[0]);f.advance_dialogue();assert(not f.dialogue_open,"Interaction dismisses complete ordinary dialogue")
+ f.start_conversation(f.town.npcs[0]);await process_frame;await process_frame
+ for i in range(40):
+  if not f.dialogue_open:break
+  f.advance_dialogue()
+ assert(not f.dialogue_open,"Interaction advances all pages and dismisses a completed conversation")
  print("PASS: waterfall guards, festival camera, reload selection cleanup, scene restoration, large text, pointer dismissal and complete-dialogue close")
  f.queue_free();await process_frame;quit()

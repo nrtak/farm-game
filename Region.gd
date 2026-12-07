@@ -29,6 +29,9 @@ static func tea_east_edge(y:float)->float:
 func land_size() -> Vector2:
 	return TEA_LAND if kind=="tea" else SIZE
 
+# Open headland behind the harbor shops, from the cove to the town verge.
+const HARBOR_HEADLAND = [Vector2(185,75),Vector2(147.92,0),Vector2(330,-175),Vector2(420,-410),Vector2(750,-408),Vector2(1260,-398),Vector2(1660,-382),Vector2(1675,730),Vector2(1575,840),Vector2(1540,26)]
+
 const MINE_DOOR := Vector2(1380,205)
 
 func setup(area: String, people: Array) -> void:
@@ -138,6 +141,12 @@ func nearest_npc(point: Vector2) -> Node2D:
 func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
 	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,preload("res://world/angled/TidepoolCove.gd").land()):
 		if not preload("res://world/angled/TidepoolCove.gd").walkable(point,land_outline):return false
+		for rect in solids:
+			if rect.grow(16).has_point(point):return false
+		return true
+	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,HARBOR_HEADLAND):
+		for trunk in scenery_circles:
+			if point.distance_to(trunk[0])<float(trunk[1])+16:return false
 		for rect in solids:
 			if rect.grow(16).has_point(point):return false
 		return true

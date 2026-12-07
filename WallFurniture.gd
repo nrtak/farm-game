@@ -2,6 +2,8 @@ extends RefCounted
 # One perimeter layout drives both visible furniture and physics footprints.
 static func arrange(kind:String,source:Array)->Array[Rect2]:
  var result:Array[Rect2]=[];result.assign(source)
+ if kind=="Fire Station":
+  return [Rect2(380,185,340,100),Rect2(125,180,215,83),Rect2(825,185,150,145),Rect2(825,575,150,145),Rect2(125,340,235,330)]
  if kind in ["Mine","Greenhouse","Barn","Onsen Resort"]:return result
  var left=[];var right=[];var counter=-1
  for i in range(source.size()):

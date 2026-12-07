@@ -28,6 +28,14 @@ func run():
 	f.travel_to("mountain",Vector2(1490,760),false);f.check_walk_exits();assert(f.location=="mountain","Old mountain gate removed")
 	f.travel_to("waterfall",Vector2.ZERO,false)
 	var depth=preload("res://VillageDepth.gd");depth.state(f).falls=2;f.packed_tea=1
-	depth.waterfall(f);depth.finish_falls(f);assert(depth.state(f).falls==3 and f.packed_tea==0,"Quest still completes at relocated falls")
+	depth.waterfall(f)
+	for i in range(4):await process_frame
+	var pages=f.dialogue_panel.get_child(0).get_node("ConversationPages")
+	while not pages.actions.visible:pages.turn(1)
+	pages.buttons[0].pressed.emit()
+	assert(depth.state(f).falls==3 and f.packed_tea==0,"Quest still completes at relocated falls")
+	for i in range(4):await process_frame
+	pages=f.dialogue_panel.get_child(0).get_node("ConversationPages")
+	assert(pages.page==0 and f.dialogue_text.is_visible_in_tree() and f.dialogue_text.text.contains("charm") and pages.buttons.is_empty(),"The reward opens on its first page with no repeat-offer button")
 	print("PASS: shared shrine/falls walking, dry pool, legacy migration, save reload and relocated quest")
 	f.queue_free();await process_frame;quit()

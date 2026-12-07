@@ -61,7 +61,7 @@ func build():
   if not farm.is_ancestor_of(tree):continue
   var bounds:Rect2=tree.global_transform*tree.get_rect()
   tree_cover.append(Rect2(bounds.position+bounds.size*Vector2(-.06,.10),bounds.size*Vector2(1.12,1.26)))
- for area in ["mountain","tea","harbor"]:
+ for area in ["mountain","tea"]:
   var region=farm.regions[area]
   if not region.walk_outline.is_empty():outline(area,region.walk_outline)
   else:rect_outline(area,Rect2(Vector2.ZERO,region.land_size()).grow(-24))

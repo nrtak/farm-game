@@ -171,8 +171,7 @@ func build_props():
 		var indices={"Tea Farmhouse":3,"Tea Processing Shed":2,"Fishing Shop":4,"Harbor Homes":5,"Onsen Resort":6,"Mountain Lodge":7,"Mountain Carpentry":7,"Mine":9,"Shrine Residence":8}
 		for title in Layout.doors(kind):
 			var width=(155.0 if title=="Mountain Lodge" else 180.0) if kind=="mountain" else 205.0
-			# The harbor courtyard has a public gate between two 240-unit lots.
-			# Leave room for the player's body on both sides of that gate.
+			# Keep the courtyard between the two harbor storefronts open to the headland.
 			if kind=="harbor":width=150.0
 			var building=overhead_building(title,Layout.doors(kind)[title],width,width*.74)
 			host.resident_buildings.append(preload("res://world/overhead/BuildingArt.gd").resident_bounds(building,host))
@@ -274,11 +273,21 @@ func build_props():
 				for other in solid_list:
 					if other.get_center().x<360:west_count+=1
 				width=minf(width,140.0 if west_count<3 else 78.0)
+			if kind=="room":
+				var feature=-1
+				if host.kind=="Ranch" and (foot.x<360 or foot.x>750):feature=1 if foot.x<360 else 3
+				if host.kind=="Fire Station" and foot.x<360 and r.size.y>=300:feature=0
+				if host.kind=="Archive" and foot.x>360 and foot.x<750:feature=2
+				if feature>=0:
+					fresh_prop("interior-landmarks",feature,foot,width,foot.x>750)
+					continue
+				if preload("res://ShopInterior.gd").SALES.has(host.kind) and foot.x>360 and foot.x<750 and r.position.y<300:
+					var till:Array=host.counter_art()
+					fresh_prop(till[0],till[1],foot,width)
+					continue
 			if kind=="room" and host.kind=="Onsen Resort" and r==preload("res://FarmBuildings.gd").onsen_slot(host):continue
 			if kind=="room" and foot.x>360 and foot.x<750 and r.position.y<300:
-				if host.kind in ["Clinic","Veterinarian"]:fresh_prop("interior-special",7,foot,width);continue
-				if host.kind=="Restaurant":fresh_prop("interior-north",2,foot,width);continue
-				if host.kind=="Fire Station":fresh_prop("interior-special",12,foot,width);continue
+				if host.kind=="Fire Station":fresh_prop("interior-special",9,foot,width);continue
 			if kind=="room" and foot.x>750 and not (host.kind=="School" and i>=2):
 				if host.kind=="Police Box" and r.position.y>500:
 					fresh_prop("interior-special",5,foot,width,true);continue
@@ -390,7 +399,7 @@ func build_horizon():
 	for y in [-380,-230,-80,1280,1430]:
 		for x in range(-260,1900,150):
 			if not horizon_clear(Vector2(x,y)):continue
-			if kind=="harbor" and (y>0 or x<250):continue
+			if kind=="harbor" and (y!=-380 or x<250):continue
 			if y>1200:continue
 			if kind=="historic" and (x<220 or (y>1200 and x>1300)):continue
 			prop(landmarks,11,3,Vector2(x,y),120+posmod(x,31))
@@ -572,10 +581,8 @@ func _draw():
 				draw_line(Vector2(x,y+7),Vector2(minf(x+22,right-4),y+9),Color(.34,.23,.12,.25),1,true)
 			for x in [left+7,right-7]:draw_circle(Vector2(x,y+8),1.4,Color("625842"))
 	for fence in preload("res://RegionBorders.gd").rects(kind):
-		var horizontal=fence.size.x>fence.size.y
-		var start=fence.position;var end=fence.end
 		var rise=B.affine_inverse()*Vector2(0,-26)
-		preload("res://world/angled/YardFence.gd").paint(self,start,end,rise*1.25)
+		preload("res://world/angled/YardFence.gd").paint(self,fence.position,fence.end,rise*1.25)
 	if kind=="harbor":
 		marina_deck()
 		draw_beach_details()
@@ -627,7 +634,7 @@ func draw_room():
 	var art=preload("res://world/painted/PaintedArt.gd")
 	var a=floor_rect.position;var b=Vector2(floor_rect.end.x,a.y)
 	var rise=Vector2(0,-70)
-	var timber=name in ["Home","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]
+	var timber=name in ["Home","Ranch","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]
 	if name=="Mine":art.fill(self,PackedVector2Array([a,b,b+rise,a+rise]),"material-stone-floor",320.0,Color(.45,.48,.42))
 	else:art.draw_wall(self,a,b,rise,timber,Color("eee4cf"))
 	draw_line(a+rise,b+rise,Color("8c7354"),6,true)
@@ -641,6 +648,8 @@ func draw_room():
 		var mark=a.lerp(b,.5)+Vector2(0,-35)
 		draw_line(mark-Vector2(15,0),mark+Vector2(15,0),Color("a85f52"),8,true)
 		draw_line(mark-Vector2(0,15),mark+Vector2(0,15),Color("a85f52"),8,true)
+	if kind=="room" and host.SALES.has(name):
+		preload("res://world/angled/RoomMaterials.gd").sales_counter(self,host)
 	var exit_point:Vector2=host.EXIT if kind=="home" else Vector2(550,780)
 	draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),Rect2(exit_point-Vector2(65,40),Vector2(130,40)),false)
 	if name=="Greenhouse":

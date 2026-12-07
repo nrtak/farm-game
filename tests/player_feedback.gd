@@ -13,7 +13,7 @@ func run():
 	f.character_choice="girl";column=f.make_modal("Mika",true)
 	assert(column.get_child(0).text=="Mika","Other residents show their name alone")
 	preload("res://Relationships.gd").state(f,"Ken").status="dating"
-	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken\nDating","An established relationship remains clear")
+	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken" and column.get_child(0).has_node("StatusHeart"),"An established relationship has a heart beside the name")
 	for text in ["Turnip seeds","Buy Cow","Buy 10 feed","Enjoy a meal","12-item backpack","Copper pick"]:
 		var button=f.make_button(text,func(): pass)
 		assert(button.has_meta("item_art"),text)

@@ -10,7 +10,7 @@ Use the bag for seeds, produce and supplies. Buy seasonal seeds at the general s
 
 ## Current release
 
-Version 0.4.0, build 309 uses the iOS 27 SDK and supports iOS 16 and later. Tester notes are in `docs/testflight-309.txt`.
+Version 0.4.0, build 310 uses the iOS 27 SDK and supports iOS 16 and later. Tester notes are in `docs/testflight-310.txt`.
 
 ## Checks and iOS delivery
 

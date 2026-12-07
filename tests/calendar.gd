@@ -42,6 +42,7 @@ func run() -> void:
 	farm.check_scheduled_gathering()
 	assert(farm.festival_active and farm.scheduled_gathering and farm.town.festival_decorated)
 	assert(farm.festival_people.size() == 27)
+	assert(farm.dialogue_text.text.contains("Finish Gathering") and farm.dialogue_text.text.contains("welcome gift"),"The greeting includes the instructions for finishing the gathering")
 	while farm.dialogue_open: farm.advance_dialogue()
 	var money: int = farm.coins
 	farm.end_festival()

@@ -4,6 +4,7 @@ static func enabled()->bool:
 	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or "--thumb-controls" in OS.get_cmdline_user_args()
 
 var panel:Control
+var conversation
 var selected:Control
 var outline:ReferenceRect
 var adjusting=false
@@ -33,6 +34,8 @@ func install(f,overlay:Control,box:Control):
 	if box.get_parent()==overlay:
 		box.resized.connect(fit_panel.bind(overlay,insets.y),CONNECT_DEFERRED)
 		call_deferred("fit_panel",overlay,insets.y)
+	conversation=panel.get_node_or_null("ConversationPages")
+	if conversation:conversation.primary_changed.connect(select_control)
 	call_deferred("step",0)
 
 func fit_panel(overlay:Control,top:float):
@@ -61,7 +64,10 @@ func step(amount:int):
 	var index=choices.find(selected) if is_instance_valid(selected) else -1
 	if index<0:index=0 if amount>=0 else choices.size()-1
 	else:index=posmod(index+amount,choices.size())
-	selected=choices[index]
+	select_control(choices[index])
+
+func select_control(control:Control):
+	selected=control
 	if not is_instance_valid(outline):
 		outline=ReferenceRect.new()
 		outline.editor_only=false
@@ -77,6 +83,11 @@ func step(amount:int):
 		if parent is ScrollContainer:parent.ensure_control_visible(selected)
 		parent=parent.get_parent()
 	choose.text="Adjust" if selected is Range else "Choose"
+	if conversation:
+		if selected==conversation.next:choose.text="Next"
+		elif selected==conversation.previous:choose.text="Previous"
+		elif selected==conversation.close:choose.text="Done"
+		elif selected is Button and selected.text.begins_with("Continue"):choose.text="Continue"
 
 func activate():
 	if not is_instance_valid(selected) or not selected.is_visible_in_tree():step(0);return

@@ -3,6 +3,14 @@ extends Node2D
 const SIZE := Vector2(1100, 850)
 const ENTRY := Vector2(550, 730)
 const COUNTER := Vector2(550, 360)
+# Text on the counter's in-world sign matches what its service menu actually offers.
+const SALES = {
+	"General Store":"Seeds & supplies", "Ranch":"Animals & feed", "Veterinarian":"Animal care",
+	"Blacksmith":"Tool upgrades", "Carpentry":"Farm upgrades", "Mountain Carpentry":"Farm upgrades",
+	"Café":"Café menu", "Restaurant":"Order a meal", "Inn":"Guest services",
+	"Clinic":"Treatment", "Onsen Resort":"Bath tickets", "Mountain Lodge":"Rest at the lodge"
+}
+const SALES_MAT = Rect2(465,321,170,80)
 const WALLET := Vector2(360,450)
 var kind := ""
 var depleted := [false, false, false, false]
@@ -35,6 +43,12 @@ func setup(service: String) -> void:
 	if kind=="Restaurant": solids.assign(preload("res://world/town/RestaurantLayout.gd").SOLIDS)
 	if kind=="School": solids=[Rect2(150,185,160,90),Rect2(790,185,160,90),Rect2(330,330,120,70),Rect2(650,330,120,70),Rect2(330,480,120,70),Rect2(650,480,120,70)]
 	solids=preload("res://WallFurniture.gd").arrange(kind,solids)
+	# Some residential and converted shop layouts have only side furniture.
+	if SALES.has(kind):
+		var has_till=false
+		for piece in solids:
+			if piece.get_center().x>360 and piece.get_center().x<750 and piece.position.y<300:has_till=true
+		if not has_till:solids.append(Rect2(380,185,340,100))
 	for rect in [Rect2(90, 150, 920, 20), Rect2(90, 790, 920, 20), Rect2(90, 170, 20, 620), Rect2(990, 170, 20, 620)]: obstacle(rect)
 	for rect in solids: obstacle(rect)
 	furnishings=preload("res://RoomFurnishings.gd").plan(kind,solids)
@@ -59,6 +73,13 @@ func setup(service: String) -> void:
 		keeper.z_index = 4
 		residents.append(keeper)
 	queue_redraw()
+
+func counter_art()->Array:
+	match kind:
+		"Clinic","Veterinarian":return ["interior-special",7]
+		"Blacksmith","Carpentry","Mountain Carpentry":return ["interior-north",6]
+		"Restaurant","Café":return ["interior-special",2]
+		_:return ["interior-north",2]
 
 func obstacle(rect: Rect2) -> void:
 	var body := StaticBody2D.new()

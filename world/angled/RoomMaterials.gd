@@ -33,7 +33,7 @@ static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
  elif room in ["Police Box","Town Hall","Archive","School","General Store","Upper Floor"]:
   var tint=Color("90abc5") if room in ["Police Box","Town Hall"] else (Color("8ca27a") if room=="Archive" else Color("d6bc97"))
   canvas.draw_texture_rect(ART.texture("interior-special",6),Rect2(307,505,190,175),false,tint)
- elif room=="Barn":
+ elif room in ["Barn","Ranch"]:
   for i in range(650):
    var p=Vector2(rng.randf_range(r.position.x+12,r.end.x-12),rng.randf_range(r.position.y+12,r.end.y-12))
    if absf(p.x-550)<100:continue
@@ -43,7 +43,26 @@ static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
    var p=Vector2(rng.randf_range(160,330),rng.randf_range(400,660))
    canvas.draw_arc(p,3,0,PI,6,Color("d7b77e"),1,true)
  if room=="Fire Station":
-  for x in [390,705]:canvas.draw_line(Vector2(x,370),Vector2(x,730),Color("d8c55a"),5,true)
+  for x in [117,374]:canvas.draw_line(Vector2(x,332),Vector2(x,716),Color("d8c55a"),5,true)
+
+static func sales_counter(canvas:CanvasItem,room):
+ var mat:Rect2=room.SALES_MAT
+ var teal=Color("37615a")
+ canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color("b1c7ab"))
+ canvas.draw_rect(mat.grow(-5),Color(teal,.92))
+ canvas.draw_rect(mat.grow(-8),Color("d6b77d"),false,2,true)
+ for x in [mat.get_center().x-12,mat.get_center().x+12]:
+  var p=Vector2(x,mat.end.y-14)
+  canvas.draw_polyline(PackedVector2Array([p+Vector2(-7,5),p+Vector2(0,-3),p+Vector2(7,5)]),Color("f2dec1"),3,true)
+ # Keep the counter label at the customer edge; the tall painted till covers the wall behind it.
+ var title:String=room.SALES[room.kind]
+ var font=ThemeDB.fallback_font
+ var width=mat.size.x-24
+ var font_size=22
+ while font_size>12 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width:font_size-=1
+ canvas.draw_set_transform(mat.position+Vector2(12,44),0,Vector2(1,1.45))
+ canvas.draw_string(font,Vector2.ZERO,title,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,Color("fff1d3"))
+ canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func wall_detail(canvas:CanvasItem,room:String,a:Vector2,b:Vector2,d:Vector2,rise:Vector2):
  var timber=room in ["Home","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]

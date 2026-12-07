@@ -52,9 +52,42 @@ static func stage(f,person:String)->String:
 
 static func color(f,person:String)->Color:
 
- var s=state(f,person)
+ return Color(COLORS[heart_level(f,person)])
 
- return Color(COLORS[0 if s.status=="friends" else mini(6,1+int(s.affection/17))])
+static func heart_level(f,person:String)->int:
+ var s=state(f,person)
+ match s.status:
+  "married":return 6
+  "engaged":return 5
+  "dating":return 4 if s.affection>=70 else 3
+  "interested":return 3 if s.affection>=25 else 2
+ return 1 if int(f.friendship.get(person,0))>=10 else 0
+
+# Mouth centers in each full, uncropped character portrait.
+const MOUTHS={"Seira":Vector2(.48,.244),"Aya":Vector2(.50,.346),"Hana":Vector2(.51,.346),"Mika":Vector2(.49,.325),
+ "Shohei":Vector2(.45,.262),"Yuta":Vector2(.43,.326),"Ken":Vector2(.60,.255),"Hiro":Vector2(.46,.322)}
+static func style_portrait(f,person:String,picture:TextureRect):
+ var level=heart_level(f,person)
+ if level==0 or not MOUTHS.has(person):return
+ var expression=ShaderMaterial.new()
+ expression.shader=preload("res://PortraitExpression.gdshader")
+ expression.set_shader_parameter("mouth",MOUTHS[person])
+ expression.set_shader_parameter("warmth",float(level)/6.0)
+ picture.material=expression
+
+static func name_heart(f,person:String,title:Label):
+ var heart=Label.new()
+ heart.name="StatusHeart"
+ heart.text="♥"
+ heart.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ heart.add_theme_font_size_override("font_size",25)
+ heart.add_theme_color_override("font_color",color(f,person))
+ heart.add_theme_constant_override("outline_size",3)
+ heart.add_theme_color_override("font_outline_color",Color("63483b"))
+ heart.tooltip_text=stage(f,person)
+ title.add_child(heart)
+ heart.position.x=title.get_theme_font("font").get_string_size(person,HORIZONTAL_ALIGNMENT_LEFT,-1,title.get_theme_font_size("font_size")).x+8
+ heart.position.y=-1
 
 static func available(f,person:String)->bool:
 
@@ -85,6 +118,7 @@ static func show_profile(f,c,person:String):
  frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var picture=TextureRect.new()
  picture.texture=portrait
+ style_portrait(f,person,picture)
  picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -148,6 +182,15 @@ static func menu(f,person:String):
  meter(c,"Friendship",int(f.friendship.get(person,0)),Color("66805a"))
  if s.status!="friends":meter(c,"Affection",s.affection,Color("b75e70"))
  c.move_child(f.dialogue_text,-1)
+ conversation_actions(f,person,c)
+ var back=f.make_button("Back",f.close_dialogue)
+ back.custom_minimum_size.x=112
+ back.size_flags_horizontal=Control.SIZE_SHRINK_END
+ c.add_child(back)
+
+static func conversation_actions(f,person:String,c):
+ if not f.Cast.is_love_interest(person,f.character_choice):return
+ var s=state(f,person)
  if s.chapter<3 and int(f.friendship.get(person,0))>=10+s.chapter*20:c.add_child(f.make_button("Spend a moment together",scene.bind(f,person)))
 
  if s.status=="friends" and int(f.friendship.get(person,0))>=20 and available(f,person):c.add_child(f.make_button("Express romantic interest",confirm.bind(f,person,"interested")))
@@ -161,11 +204,6 @@ static func menu(f,person:String):
  if int(f.friendship.get(person,0))>=20:
 
   c.add_child(f.make_button("Choose an outing",outings.bind(f,person)))
-
- var back=f.make_button("Back",f.close_dialogue)
- back.custom_minimum_size.x=112
- back.size_flags_horizontal=Control.SIZE_SHRINK_END
- c.add_child(back)
 
 static func outings(f,person:String):
  var c=panel(f,person)

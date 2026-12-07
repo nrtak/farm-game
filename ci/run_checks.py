@@ -11,6 +11,7 @@ try:
     checks.append("outdoor_finish")
     checks.append("deep_scan_regressions")
     checks.append("dialogue_resize")
+    checks.append("counter_and_conversation")
     checks.append("thumb_play")
     checks.append("seasonal_crops")
     checks.append("october_feedback")

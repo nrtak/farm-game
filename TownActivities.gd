@@ -47,7 +47,7 @@ static func deliver_to(farm, person: String) -> String:
 static func inn(farm) -> void:
 	var column = menu(farm,"Inn · Yumi")
 	farm.dialogue_text.text = "Rest restores 30 Health for ¥30. A traveler is staying in the guest room today."
-	column.add_child(farm.make_button("Rest · ¥30",farm.purchase_meal))
+	column.add_child(farm.make_button("Rest · ¥30",farm.purchase_meal.bind(true)))
 	column.add_child(farm.make_button("Visit the traveler",traveler.bind(farm)))
 	column.add_child(farm.make_button("Close",farm.close_dialogue))
 static func traveler(farm) -> void:

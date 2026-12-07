@@ -67,12 +67,12 @@ static func waterfall(f) -> void:
 	elif stage==1:
 		var c=f.make_modal("A voice in the mist",false,true)
 		f.dialogue_text.text="I am the keeper of this spring. Will you share one packet of local tea with the waters? Return whenever you wish; there is no deadline."
-		c.add_child(f.make_button("Accept · bring one Tea packets",accept_falls.bind(f)))
+		c.add_child(f.make_button("Accept · bring one tea packet",accept_falls.bind(f)))
 		c.add_child(f.make_button("Not today",f.close_dialogue))
 	elif stage==2:
 		var c=f.make_modal("The spring's request",false,true)
 		f.dialogue_text.text="The keeper waits quietly. Offer one packet of tea from your bag to complete the request."
-		c.add_child(f.make_button("Offer Tea packets",finish_falls.bind(f)));c.add_child(f.make_button("Leave quietly",f.close_dialogue))
+		c.add_child(f.make_button("Offer one tea packet",finish_falls.bind(f)));c.add_child(f.make_button("Leave quietly",f.close_dialogue))
 	else:
 		var c=f.make_modal("The spring keeper",false,true)
 		f.dialogue_text.text="The spring remembers your kindness. Its glow is a little warmer when you visit."
@@ -82,9 +82,14 @@ static func accept_falls(f) -> void:
 	state(f).falls=2;f.save_game(false);f.close_dialogue();f.say("Request accepted: bring one packet of tea to Moonveil Falls.")
 static func finish_falls(f) -> void:
 	if not preload("res://ShrineFalls.gd").nearby(f) or int(state(f).get("falls",0))!=2: return
-	if f.packed_tea<1: f.dialogue_text.text="Bring one packet of tea. You can pack two handfuls of leaves at the tea shed.";return
+	if f.packed_tea<1:
+		f.make_modal("The spring's request",false,true)
+		f.dialogue_text.text="Bring one packet of tea. You can pack two handfuls of leaves at the tea shed."
+		return
 	f.packed_tea-=1;state(f).falls=3;state(f).keepsakes["Spring keeper's charm"]=true
-	f.save_game(false);f.dialogue_text.text="The tea dissolves into a ring of light. 'May your home always welcome life.' A small spring charm rests on the dry shore. It has been added to your keepsakes."
+	f.save_game(false)
+	f.make_modal("The spring keeper",false,true)
+	f.dialogue_text.text="The tea dissolves into a ring of light. 'May your home always welcome life.' A small spring charm rests on the dry shore. It has been added to your keepsakes."
 static func collection(f) -> void:
 	f.close_dialogue();var c=f.make_modal("Village life & keepsakes")
 	var s:=state(f)

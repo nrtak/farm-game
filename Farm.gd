@@ -783,6 +783,7 @@ func interaction_action(entrance:String="@lookup") -> String:
 				if (player.position - SHOP_ORIGIN).distance_to(spot) < 60: return "mine_ore"
 			return ""
 		if shop_name == "Archive" and lost_item_stage == 1 and player.position.distance_to(SHOP_ORIGIN + ShopScript.WALLET) < 85: return "collect_wallet"
+		if ShopScript.SALES.has(shop_name) and ShopScript.SALES_MAT.has_point(player.position-SHOP_ORIGIN): return "counter"
 		if shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN) != null: return "talk_shop"
 		if player.position.distance_to(SHOP_ORIGIN + ShopScript.COUNTER) < 110: return "counter"
 		if InteriorLife.ACTIVITIES.has(shop_name) and (player.position-SHOP_ORIGIN).distance_to(Vector2(410,470)) < 80: return "room_activity"
@@ -887,7 +888,7 @@ func refresh_hud() -> void:
 		"shipping": action_button.text = "Ship"
 		"collect_wallet": action_button.text = "Pick up"
 		"talk_shop": action_button.text = "Talk"
-		"counter": action_button.text = "Treat" if shop_name == "Clinic" else ("Rest" if shop_name == "Inn" else ("Info" if shop_name in ["Town Hall", "Police Box", "Fire Station"] else "Shop"))
+		"counter": action_button.text = {"Clinic":"Treat","Inn":"Rest","Mountain Lodge":"Rest","Archive":"Read","Tea Processing Shed":"Pack tea"}.get(shop_name,"Shop" if ShopScript.SALES.has(shop_name) else "Info")
 		"station_notices": action_button.text = "Read notices"
 		"noticeboard": action_button.text = "Events"
 		"talk_region": action_button.text = "Talk"
@@ -921,7 +922,7 @@ func refresh_hud() -> void:
 		"talk_shop": hint = "Talk to %s." % shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN).first_name
 		"cook": hint = "Kitchen · Browse recipes, ingredients and health benefits."
 		"room_activity": hint = "Explore " + InteriorLife.ACTIVITIES[shop_name][0] + "."
-		"counter": hint = "Shop at the counter."
+		"counter": hint = str(ShopScript.SALES.get(shop_name,"Use the counter."))
 		"station_notices": hint = "Town Notices · Calendar, shop hours and requests."
 		"noticeboard": hint = "Festival Green Noticeboard · Festivals, requests, and shop hours."
 		"talk_region": hint = "Talk to %s." % regions[location].nearest_npc(player.position - REGION_ORIGINS[location]).first_name
@@ -1763,8 +1764,7 @@ func start_conversation(npc: Node2D) -> void:
 		dialogue_text.get_parent().add_child(make_button("Not now", close_dialogue))
 	else:
 		dialogue_text.get_parent().add_child(make_button("Close", close_dialogue))
-		if Cast.is_love_interest(person,character_choice) and int(friendship.get(person,0))>=20: dialogue_text.get_parent().add_child(make_button("Invite",preload("res://EverydayLife.gd").invite.bind(self,person)))
-		if Cast.is_love_interest(person,character_choice): dialogue_text.get_parent().add_child(make_button("Our relationship",preload("res://Relationships.gd").menu.bind(self,person)))
+		preload("res://Relationships.gd").conversation_actions(self,person,dialogue_text.get_parent())
 		preload("res://StoryArc.gd").conversation_button(self,person,dialogue_text.get_parent())
 	save_game(false)
 
@@ -1810,9 +1810,6 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	name_label.add_theme_font_size_override("font_size", 27)
 	name_label.add_theme_color_override("font_color", Color("493b2d"))
 	column.add_child(name_label)
-	if portrait and Cast.is_love_interest(title,character_choice) and preload("res://Relationships.gd").state(self,title).status in ["dating","engaged","married"]:
-		name_label.text=title+"\n"+preload("res://Relationships.gd").stage(self,title)
-		name_label.add_theme_color_override("font_color",Color("a34261"))
 	dialogue_text = Label.new()
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1824,6 +1821,9 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 		var compact=preload("res://CompactConversation.gd").new()
 		panel.add_child(compact)
 		compact.setup(panel,column,preload("res://CharacterArt.gd").portrait(title) if portrait else null,close_dialogue)
+		if portrait and Cast.is_love_interest(title,character_choice):
+			preload("res://Relationships.gd").name_heart(self,title,name_label)
+			preload("res://Relationships.gd").style_portrait(self,title,compact.picture)
 	if not portrait and not narrative: preload("res://MenuTiles.gd").arrange.call_deferred(self,column)
 	if preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,dialogue_panel,panel)
 	refresh_hud()
@@ -1843,13 +1843,13 @@ func limit_modal_width(max_width:float) -> void:
 
 func advance_dialogue() -> void:
 	if not dialogue_open: return
+	var pages=dialogue_panel.get_child(0).get_node_or_null("ConversationPages")
+	if pages and pages.next.is_visible_in_tree():
+		pages.turn(1)
+		return
 	if active_scene != "":
 		advance_scene()
 		return
-	if not is_instance_valid(talking_npc):
-		close_dialogue()
-		return
-	# Ordinary conversations already display every line in one panel.
 	close_dialogue()
 
 func discard_dialogue_panel() -> void:
@@ -1922,7 +1922,7 @@ func open_service(service: String) -> void:
 			column.add_child(make_button("Pack tea · 2 leaves", process_tea))
 			column.add_child(make_button("Brew tea with today's guest", preload("res://TeaTasting.gd").open.bind(self)))
 			column.add_child(make_button("Tasting notebook", preload("res://TeaTasting.gd").notebook.bind(self)))
-		if service == "Mountain Lodge": column.add_child(make_button("Rest · ¥30", purchase_meal))
+		if service == "Mountain Lodge": column.add_child(make_button("Rest · ¥30", purchase_meal.bind(true)))
 		column.add_child(make_button("Close", close_dialogue))
 		return
 	if service in ["Town Hall", "Police Box", "Fire Station"]:
@@ -1998,17 +1998,17 @@ func purchase_crop_seeds(crop_name: String, packs:int=1) -> void:
 	save_game(false)
 	refresh_hud()
 
-func purchase_meal() -> void:
+func purchase_meal(resting: bool = false) -> void:
 	if health >= MAX_HEALTH:
-		dialogue_text.text = "You're already well rested. Come back when you need a meal."
+		dialogue_text.text = "You already feel fully rested." if resting else "You already have full Health."
 		return
 	if coins < 30:
-		dialogue_text.text = "A meal costs ¥30. You're welcome to rest here a little."
+		dialogue_text.text = "A rest costs ¥30." if resting else "A meal costs ¥30."
 		return
 	coins -= 30
 	if is_instance_valid(sound): sound.play_effect("purchase")
 	health = minf(MAX_HEALTH, health + 30)
-	dialogue_text.text = "Enjoy! Health: %d / 100   ·   Money: ¥%d" % [int(health), coins]
+	dialogue_text.text = "%s · Health %d / 100 · Money ¥%d" % ["Rested" if resting else "Meal enjoyed", int(health), coins]
 	save_game(false)
 	refresh_hud()
 
@@ -2046,7 +2046,7 @@ func service_door(service: String) -> Vector2:
 	return Vector2(-1000, -1000)
 
 func shop_opening_hours() -> Dictionary:
-	return {"School":Vector2(480,1080),"Restaurant":Vector2(660,1260),"Ranch":Vector2(480,1080),"Veterinarian":Vector2(480,1080),"General Store": Vector2(480, 1080), "Blacksmith": Vector2(420, 1020), "Café": Vector2(720, 1140), "Inn": Vector2(360, 1320), "Clinic": Vector2(540, 1020), "Town Hall": Vector2(540, 1020), "Police Box": Vector2(360, 1320), "Fire Station": Vector2(360, 1320), "Archive": Vector2(540, 1080), "Shrine Residence": Vector2(360, 1200), "Mountain Lodge": Vector2(360, 1200), "Tea Farmhouse": Vector2(360, 1200), "Tea Processing Shed": Vector2(360, 1080), "Harbor Homes": Vector2(360, 1200), "Fishing Shop": Vector2(360, 1080), "Hiro Cabin": Vector2(360, 1200), "Mine": Vector2(0, 1440), "Carpentry":Vector2(720,1080), "Mountain Carpentry":Vector2(480,720), "Onsen Resort":Vector2(480,1260), "Barn":Vector2(0,1440),"Greenhouse":Vector2(0,1440),"Upper Floor":Vector2(0,1440)}
+	return {"School":Vector2(480,1080),"Restaurant":Vector2(660,1260),"Ranch":Vector2(480,1080),"Veterinarian":Vector2(480,1080),"General Store": Vector2(480, 1080), "Blacksmith": Vector2(420, 1020), "Café": Vector2(720, 1140), "Inn": Vector2(360, 1320), "Clinic": Vector2(540, 1020), "Town Hall": Vector2(540, 1020), "Police Box": Vector2(360, 1320), "Fire Station": Vector2(360, 1320), "Archive": Vector2(540, 1080), "Shrine Residence": Vector2(360, 1200), "Mountain Lodge": Vector2(360, 1200), "Tea Farmhouse": Vector2(360, 1200), "Tea Processing Shed": Vector2(360, 1080), "Harbor Homes": Vector2(360, 1200), "Fishing Shop": Vector2(360, 1080), "Hiro Cabin": Vector2(360, 1200), "Mine": Vector2(0, 1440), "Carpentry":Vector2(480,1080), "Onsen Resort":Vector2(480,1260), "Barn":Vector2(0,1440),"Greenhouse":Vector2(0,1440),"Upper Floor":Vector2(0,1440)}
 
 func open_station_notices() -> void:
 	var column := make_modal("Town Notices")
@@ -2059,15 +2059,16 @@ func open_station_notices() -> void:
 func open_shop_hours(from_square:bool=false) -> void:
 	var column := make_modal("Shop opening hours")
 	dialogue_panel.get_child(0).offset_top = -380
-	dialogue_text.text = "Plan your visit. Kenta works in the mountains in the morning and town after noon."
+	dialogue_text.text = "Kenta's workshop is in the village."
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 160)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	var label := Label.new()
 	label.text = ""
-	for service in shop_opening_hours():
-		var hours: Vector2 = shop_opening_hours()[service]
+	var schedule := shop_opening_hours()
+	for service in schedule:
+		var hours: Vector2 = schedule[service]
 		label.text += "%s: %02d:%02d – %02d:%02d\n" % [service, int(hours.x) / 60, int(hours.x) % 60, int(hours.y) / 60, int(hours.y) % 60]
 	scroll.add_child(label)
 	column.add_child(make_button("Back to noticeboard", open_station_notices if from_square else open_noticeboard))
@@ -2267,7 +2268,7 @@ func enter_shop(service: String, restoring: bool = false) -> void:
 	fit_region_camera(ShopScript.SIZE)
 	camera.offset = Vector2.ZERO
 	camera.reset_smoothing()
-	say("Approach a rock and press Mine. Walk out the south doorway to leave." if service == "Mine" else "Welcome to %s. Approach residents or the counter; walk out the south door to leave." % service)
+	say("Approach a rock and press Mine. Walk out the south doorway to leave." if service == "Mine" else ("%s · %s at the marked counter." % [service,ShopScript.SALES[service]] if ShopScript.SALES.has(service) else "Welcome to %s. Approach residents or the counter; walk out the south door to leave." % service))
 	update_walk(0,false,Vector2.UP)
 	refresh_hud()
 	save_game(false)
@@ -2315,7 +2316,7 @@ func open_map() -> void:
 	if choosing_character or confirming_sleep or sleep_in_progress or dialogue_open: return
 	var column := make_modal("World map")
 	dialogue_panel.get_child(0).offset_top=-minf(440,get_viewport_rect().size.y-30)
-	dialogue_text.text="You are here · "+("Home" if inside_house else shop_name if location=="shop" else location.capitalize())
+	dialogue_text.text="You are here · "+("Home" if inside_house else shop_name if location=="shop" else preload("res://WorldMiniMap.gd").AREA_NAMES.get(location,location.capitalize()))
 	var map=preload("res://WorldMiniMap.gd").new();map.farm=self;map.expanded=true;map.custom_minimum_size=Vector2(360,260);map.size_flags_horizontal=Control.SIZE_EXPAND_FILL;column.add_child(map)
 	column.add_child(make_button("Close",close_dialogue))
 
@@ -2777,9 +2778,8 @@ func start_scheduled_gathering() -> void:
 	say("Spring Gathering! Meet everyone, then choose Finish Gathering.")
 	dialogue_lines = ["Welcome to our Spring Gathering! Every year, we meet on Festival Green to celebrate the season.", "Seeing your family's farm come alive again gives us something extra to celebrate. Take a moment to meet everyone.", "When you're ready, choose Finish Gathering. We've set aside a small welcome gift for you."]
 	dialogue_index = 0
-	var column := make_modal("Akira", true)
-	dialogue_text.text = dialogue_lines[0]
-	column.add_child(make_button("Continue ▶", advance_dialogue))
+	make_modal("Akira", true)
+	dialogue_text.text = "\n\n".join(dialogue_lines)
 
 func open_calendar() -> void:
 	preload("res://VillageCalendar.gd").open(self)

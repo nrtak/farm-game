@@ -68,6 +68,23 @@ func run():
 	tap(phone.speech)
 	await frames()
 	assert(f.dialogue_open)
+	# A complete paragraph fits on each page; keep the thumb on the same button.
+	var column=f.make_modal("Seira",true)
+	f.dialogue_text.text="Take the path from the shop.\n\n"+"We should visit the tea fields along the eastern road. ".repeat(9)
+	for reply in ["Ask about the fields","Ask about the harvest","Say goodbye"]:
+		column.add_child(f.make_button(reply,func():pass))
+	await frames()
+	var pages=f.dialogue_panel.get_child(0).get_node("ConversationPages")
+	var reader=nav(f)
+	assert(reader.selected==pages.next and reader.choose.text=="Next")
+	assert(f.dialogue_text.max_lines_visible==1,"A new paragraph starts on a fresh page when it will not fit")
+	f.advance_dialogue()
+	assert(f.dialogue_open and pages.page==1,"The keyboard advance reads the next narrative page")
+	while not pages.actions.visible:
+		var before_page=pages.page
+		tap(reader.choose)
+		assert(pages.page==before_page+1,"One thumb press turns one page")
+	assert(reader.selected==pages.buttons[0],"The first visible reply is highlighted without another tap")
 	var closed_panel=f.dialogue_panel
 	f.close_dialogue()
 	assert(not closed_panel.visible and f.dialogue_panel==null,"Closing immediately releases the old menu")
