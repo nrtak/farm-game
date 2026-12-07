@@ -9,7 +9,14 @@ func run():
 		if f.regions.has(area):p=f.regions[area].safe_point(p)
 		f.travel_to(area,p,false);await process_frame;f.perspective._process(0)
 		var screen=f.get_canvas_transform()*f.player.position
-		assert(screen.distance_to(f.get_viewport_rect().size/2+Vector2(0,65))<.1,"Camera tracks logical position")
+		var anchor=f.get_viewport_rect().size/2+Vector2(0,65)
+		if area=="waterfall":
+			# The old waterfall destination now lands beside the shrine's western bank.
+			var scale_x=f.get_canvas_transform().x.length()
+			var shift=f.perspective.outdoor_frame_offset(f.get_viewport_rect().size.x/scale_x)
+			assert(shift>=0 and shift<=280,"West-bank framing stays within the outdoor camera limit")
+			anchor.x-=shift*scale_x
+		assert(screen.distance_to(anchor)<.1,"Camera tracks the player at "+area)
 		for d in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN,Vector2(1,1).normalized(),Vector2(-1,1).normalized()]:
 			assert((b*f.perspective.manual_direction(d)).normalized().dot(d)>.999,"Screen-aligned control")
 			var velocity:Vector2=f.perspective.movement_velocity(f.perspective.manual_direction(d),200)

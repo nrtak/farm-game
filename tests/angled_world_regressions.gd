@@ -42,7 +42,10 @@ func run():
 			f.perspective._process(0)
 			assert(not f.camera.enabled,"Only the shared renderer owns the canvas")
 			var foot:Vector2=f.get_canvas_transform()*f.player.position
-			assert(foot.distance_to(f.get_viewport_rect().size/2+Vector2(0,65))<.1,"No anchor jump across areas and viewport sizes")
+			var screen_scale=f.get_canvas_transform().x.length()
+			var shift=f.perspective.outdoor_frame_offset(f.get_viewport_rect().size.x/screen_scale)
+			var expected=f.get_viewport_rect().size/2+Vector2(-shift*screen_scale,65)
+			assert(foot.distance_to(expected)<.1,"No residual camera pan after travel or resizing: "+area)
 	f.queue_free();await process_frame
 	print("PASS: pickup anchoring across maps, small-screen HUD separation, wildlife road/crop exclusion and seasonal scenery")
 	quit()
