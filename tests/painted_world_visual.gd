@@ -18,7 +18,7 @@ func run():
   if node.get_script()==preload("res://Npc.gd") or node.get_script()==preload("res://AmbientPet.gd"):
    node.set_physics_process(false);node.set_process(false)
  f.interior_progress.greenhouse=true
- var outside=[["town",f.town.G.project(Vector2(1300,1000)),"town-market"],["town",f.town.G.project(Vector2(1300,690)),"civic-street"],["farm",Vector2(1280,680),"farmyard"],["farm",Vector2(650,1630),"greenhouse-exterior"],["mountain",Vector2(950,550),"highlands"],["tea",Vector2(1050,760),"tea-country"],["harbor",Vector2(1080,650),"beach"],["harbor",Vector2(-480,200),"tidepool-cove"],["historic",Vector2(1240,700),"shrine-garden"]]
+ var outside=[["town",f.town.G.project(Vector2(1300,1000)),"town-market"],["town",f.town.G.project(Vector2(1300,690)),"civic-street"],["farm",Vector2(1280,680),"farmyard"],["farm",Vector2(650,1630),"greenhouse-exterior"],["mountain",Vector2(950,550),"highlands"],["tea",Vector2(1050,760),"tea-country"],["harbor",Vector2(1080,650),"beach"],["harbor",Vector2(965,709),"tidepool-cove"],["historic",Vector2(1240,700),"shrine-garden"]]
  if "--interiors-only" in args:outside=[]
  for c in outside:
   f.travel_to(c[0],c[1],false);await capture(c[2])

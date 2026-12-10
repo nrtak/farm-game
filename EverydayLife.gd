@@ -49,7 +49,7 @@ static func bag(f,filter:String="All") -> void:
  actions.add_child(f.make_button("Back",f.close_dialogue))
 static func details(f,item:String) -> void:
  var uses:String="Gift, store or ship."
- if item=="Tea leaves": uses="Take two leaves to the tea processing shed to make a tea packet."
+ if item=="Tea leaves": uses="Take two leaves to the tea farmhouse to make a tea packet."
  if f.ORE.has(item): uses="Keep some for tool and building upgrades, or ship for money."
  if item in ["Milk","Egg","Potato"]: uses="Useful in cooking; also suitable for gifts and shipping."
  var c=panel(f,item,"In bag: %d · Sale price: ¥%d each.\n%s" % [f.carried_count(item),price(f,item),uses])

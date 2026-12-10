@@ -34,7 +34,7 @@ func run():
 			check(wet_cells>0,"Bridge spans running water")
 	for data in valley.layout.places:
 		var target=valley.from_plan(Vector2(data[1],data[2]))
-		if data[0]=="Tidepool Cove":target=valley.from_plan(Vector2(395,826))
+		if data[0]=="Tidepool Cove":target=valley.from_plan(Vector2(428,821))
 		if not valley.walkable(target):
 			# A district label may sit on its building. Check the public approach.
 			for y in range(1,20):
@@ -74,6 +74,14 @@ func run():
 	valley._physics_process(0)
 	check(not valley.visitor_layer.visible,"Closing a greeting returns to the valley")
 	valley.current_resident=""
+	var torii=valley.terrain.get_node("ShrineGate")
+	var torii_foot=torii.position+torii.texture.get_size()*torii.scale*Vector2(.5,.95)
+	check(torii_foot.distance_to(valley.facades["Shrine Residence"])<40,"Shrine gate stands beside its building")
+	for trunks in valley.tree_grid.values():
+		for foot in trunks:
+			check(minf(foot.x,valley.world_extent.x-foot.x)<=8,"Boundary trees keep the valley interior open")
+	var valley_score=valley.music.stream
+	check(valley_score!=null and valley_score.resource_path.contains("music-"),"The trial has a seasonal soundtrack")
 	for station in valley.stations:
 		valley.actor.position=valley.start_point
 		check(not valley.plan(valley.stations[station]).is_empty(),"No route to activity "+station)
@@ -81,6 +89,7 @@ func run():
 		valley.refresh()
 		valley.enter_place()
 		check(valley.visitor_layer.visible and valley.activity==station,"Activity unavailable: "+station)
+		check(valley.music.stream==valley_score and valley.game.has_meta("valley_score"),"Same performance through each visit")
 		if station=="Town Notices":
 			var info=valley.game.dialogue_panel.find_children("*","Button",true,false)
 			var calendar=info.filter(func(b):return b.text.begins_with("Calendar"))

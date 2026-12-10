@@ -30,7 +30,8 @@ func run() -> void:
 		farm.interact()
 		farm.interact()
 	assert(farm.tea_leaves == 6 and farm.health == 88)
-	farm.enter_shop("Tea Processing Shed")
+	farm.enter_shop("Tea Processing Shed") # Legacy room name redirects to the shared counter.
+	assert(farm.shop_name=="Tea Farmhouse" and not farm.shops.has("Tea Processing Shed"))
 	farm.open_service("Tea Processing Shed")
 	farm.process_tea()
 	farm.process_tea()

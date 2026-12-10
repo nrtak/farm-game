@@ -1,15 +1,15 @@
 extends Node2D
 
-# Vertical position measured on each cropped facade, from its roof ridge to its sill.
-# The name sits on the beam below the existing crest or along the hem of its awning.
+# Bottom of the mounted sign (including its shadow), measured from the roof
+# ridge as a fraction of the cropped artwork. The second value sets its width.
 const MOUNTS={
-	"Inn":[.69,.49], "Restaurant":[.66,.63], "Store":[.66,.65], "Cafe":[.66,.61],
-	"Town Hall":[.59,.50], "Library":[.62,.52], "School":[.60,.48], "Hospital":[.60,.47],
-	"Police":[.599,.46], "Fire":[.515,.47], "Carpenter":[.60,.53], "Blacksmith":[.56,.52],
-	"Ranch":[.58,.48], "Vet":[.60,.62], "Home":[.61,.56], "Barn":[.53,.54],
-	"Tea Farmhouse":[.74,.64], "Tea Processing Shed":[.57,.61], "Fishing Shop":[.74,.56],
-	"Harbor Homes":[.72,.57], "Onsen Resort":[.71,.63], "Mountain Lodge":[.66,.62],
-	"Mine":[.40,.54], "Shrine Residence":[.60,.62], "Greenhouse":[.64,.64]
+	"Inn":[.52,.49], "Restaurant":[.44,.63], "Store":[.44,.65], "Cafe":[.44,.61],
+	"Town Hall":[.34,.50], "Library":[.36,.52], "School":[.40,.48], "Hospital":[.39,.47],
+	"Police":[.38,.46], "Fire":[.38,.47], "Carpenter":[.39,.53], "Blacksmith":[.38,.52],
+	"Ranch":[.38,.48], "Vet":[.36,.62], "Home":[.62,.56], "Barn":[.36,.54],
+	"Tea Farmhouse":[.52,.64], "Tea Processing Shed":[.36,.61], "Fishing Shop":[.52,.56],
+	"Harbor Homes":[.49,.57], "Onsen Resort":[.49,.63], "Mountain Lodge":[.47,.62],
+	"Mine":[.35,.54], "Shrine Residence":[.43,.62], "Greenhouse":[.44,.64]
 }
 const CLOTH={"Inn":"254775","Restaurant":"882d32","Store":"375b35","Cafe":"a33f31",
 	"Tea Farmhouse":"416238","Fishing Shop":"315b80","Harbor Homes":"28496a","Onsen Resort":"8b3031"}
@@ -51,18 +51,18 @@ func _draw():
 		draw_colored_polygon(rim,Color(.98,.85,.48,.22))
 		draw_polyline(rim,Color(.25,.21,.14,.85),radius*.085,true)
 		draw_polyline(rim,Color("ffe2a1"),radius*.045,true)
-	var mount:Array=MOUNTS.get(facade,[.60,.56])
-	var center=face.position+face.size*Vector2(.5,mount[0])
+	var mount:Array=MOUNTS.get(facade,[.40,.56])
+	var bottom=face.position+face.size*Vector2(.5,mount[0])
 	var width:float=face.size.x*clampf(mount[1]+.12,.55,.80)
 	var advance=lettering.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x
 	var scale_factor=minf(width/(advance+39),face.size.x*.092/32)
-	draw_set_transform(center,0,Vector2.ONE*scale_factor)
+	draw_set_transform(bottom-Vector2(0,26*scale_factor),0,Vector2.ONE*scale_factor)
 	var half=width/(2*scale_factor)
 	var frame=Rect2(-half,-22,width/scale_factor,44)
 	var timber=Color("714329")
 	var enamel=facade in ["Police","Fire","Town Hall","School","Hospital","Vet"]
 	var face_color=Color(CLOTH.get(facade,{"Police":"284968","Fire":"913829","Hospital":"386959","Town Hall":"345a53","School":"425a70","Vet":"386959"}.get(facade,"87572f")))
-	# Two short iron straps fasten the nameboard directly to the lintel.
+	# Two short iron straps fasten the nameboard to the building.
 	for x in [-half*.69,half*.69]:
 		draw_rect(Rect2(x-3,-30,6,14),Color("493c31"))
 		draw_circle(Vector2(x,-27),1.6,Color("eed49b"))

@@ -5,30 +5,23 @@ func run():
 	var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
 	f.set_physics_process(false);f.choose_character("boy");f.interior_progress.story={"intro":true};f.window_focused=true;f.day=1;f.clock_minutes=800
 	f.sound.set_process(false)
-	f.sound.switch_theme("farm")
+	f.sound.switch_theme("outdoors")
 	var seasonal_slot=f.sound.slot
-	f.sound.fade=.6
-	for area in ["nature","farm"]:
-		f.sound.switch_theme(area)
-		assert(f.sound.slot==seasonal_slot and f.sound.fade==.6,"Crossing daytime areas preserves the seasonal track and fade")
-	f.sound.switch_theme("town")
-	var town_slot=f.sound.slot
-	assert(town_slot!=seasonal_slot and f.sound.fade==0)
-	assert(f.sound.players[town_slot].stream.resource_path.ends_with("music-town.wav"))
-	f.day=29;f.sound.switch_theme("town");assert(f.sound.slot==town_slot)
-	f.day=1
-	f.sound.switch_theme("interior")
-	var indoor_slot=f.sound.slot
-	f.day=29;f.sound.switch_theme("interior")
-	assert(f.sound.slot==indoor_slot,"Season changes do not restart a nonseasonal indoor score")
-	f.day=1
-	for pair in [["farm","farm"],["town","town"],["tea","nature"],["waterfall","falls"]]:
-		f.travel_to(pair[0],Vector2(800,950),false);f.sound.poll=0;f.sound._process(2)
-		assert(f.sound.current==pair[1]);assert(f.sound.players[f.sound.slot].stream!=null)
-		assert(f.sound.players[1-f.sound.slot].stream==null,"Old music released after fade")
+	var performance=f.sound.players[seasonal_slot].stream
+	for area in ["farm","town","tea","harbor","historic","waterfall","mountain","town"]:
+		f.travel_to(area,Vector2(800,950),false);f.sound.poll=0;f.sound._process(1)
+		assert(f.sound.current=="outdoors" and f.sound.slot==seasonal_slot and f.sound.players[seasonal_slot].stream==performance,"One uninterrupted outdoor performance: "+area)
+	f.enter_shop("Inn",true);f.sound.poll=0;f.sound._process(8)
+	assert(f.sound.slot==seasonal_slot,"A short indoor errand keeps playing the same track")
+	f.travel_to("town",Vector2(800,950),false);f.sound.poll=0;f.sound._process(1)
+	assert(f.sound.slot==seasonal_slot,"Leaving after a quick visit preserves playback")
+	f.enter_shop("Inn",true);f.sound.poll=0;f.sound._process(21)
+	assert(f.sound.current=="interior" and f.sound.slot!=seasonal_slot,"A longer stay crossfades to the interior arrangement")
+	assert(f.sound.players[seasonal_slot].stream==null,"Finished crossfade releases the other track")
+	f.travel_to("farm",Vector2(800,950),false)
 	for season in range(4):
 		f.day=1+season*28
-		f.sound.switch_theme("farm")
+		f.sound.switch_theme("outdoors")
 		assert(f.sound.current_season==season)
 		var expected=["spring","summer","autumn","winter"][season]
 		assert(f.sound.players[f.sound.slot].stream.resource_path.ends_with("music-"+expected+".wav"),"Season change selects its original score even without changing location")
@@ -69,7 +62,7 @@ func run():
 	for effect in ["step","door","purchase","save","sleep","wake"]:
 		f.sound.play_effect(effect);assert(f.sound.effects.stream!=null)
 	assert(f.resources.action_audio.bus==Audio.EFFECTS_BUS and f.regions.waterfall.ambience.bus==Audio.AMBIENCE_BUS and f.sound.steps.bus==Audio.STEPS_BUS)
-	print("PASS: regional/day/weather music, bounded fades, focus pause, independent volume/mute persistence and sound routing")
+	print("PASS: continuous outdoor music, brief visits, sustained indoor/day/weather music, bounded fades, focus pause, independent volume/mute persistence and sound routing")
 	f.queue_free();await create_timer(.2).timeout;quit()
 func collect(node,result:Array):
 	if node is HSlider: result.append(node)

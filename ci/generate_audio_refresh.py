@@ -6,11 +6,11 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]/"assets/audio"
 SR=22050
 SPECS={
- "town":(110,62,"nylon",1.0),
- "spring":(111,62,"mandolin",1.0), "summer":(119,67,"dulcimer",1.08),
- "autumn":(102,60,"nylon",.90), "winter":(94,65,"dulcimer",.82),
- "interior":(108,60,"piano",.83), "night":(88,65,"guitar",.55),
- "rain":(102,62,"piano",.72), "falls":(100,67,"nylon",.77)}
+ "town":(88,55,"round",.92),
+ "spring":(90,55,"round",.90), "summer":(94,57,"nylon",.95),
+ "autumn":(84,53,"nylon",.86), "winter":(78,55,"round",.78),
+ "interior":(80,53,"round",.80), "night":(74,55,"round",.55),
+ "rain":(82,53,"nylon",.72), "falls":(82,55,"round",.74)}
 SCALE=[0,2,4,5,7,9,11]
 ROOTS=[0,4,5,3,0,1,3,4]
 MOTIFS=[
@@ -23,34 +23,40 @@ def smooth_noise(n,seed,width):
  noise=np.random.default_rng(seed).normal(0,1,n)
  kernel=np.hanning(width);kernel/=kernel.sum()
  return np.convolve(noise,kernel,mode="same")
-@lru_cache(maxsize=320)
-def note(midi,duration,kind):
- t=np.arange(round(SR*duration))/SR;hz=440*2**((midi-69)/12)
- phase=2*np.pi*hz*t
- attack={"guitar":.006,"piano":.008,"bass":.015,"pad":.16,"nylon":.005,"mandolin":.006,"dulcimer":.004,"upright":.009}[kind]
- release=min(duration*.3,.22 if kind=="pad" else .09)
- env=np.minimum(t/attack,1)*np.clip((duration-t)/release,0,1)
- if kind=="guitar":
-  y=sum(np.sin(phase*k+.05*k)*np.exp(-t*(1.25+.48*k))/(k**1.5) for k in range(1,9))
-  y+=smooth_noise(len(t),midi*100+len(t),15)*np.exp(-t*85)*.07
- elif kind=="nylon":
-  # Pluck position shapes the attack; the upper partials decay ahead of the string.
-  y=sum(np.cos(k*phase)*np.sin(k*np.pi*.22)*np.exp(-(1.1+k*.85)*t)/k**1.32
-        for k in range(1,min(16,int(SR*.45/hz))+1))
-  y+=.1*np.sin(phase*2)*np.exp(-t*12)
- elif kind=="mandolin":
-  y=sum((np.sin(k*phase)+.85*np.sin(k*phase*.9972))*np.exp(-t*(2.6+.9*k))
-        *np.sin(np.pi*.21*k)/k**1.15 for k in range(1,min(12,int(SR*.45/hz))+1))
- elif kind=="dulcimer":
-  y=sum(np.sin(phase*ratio)*gain*np.exp(-t*decay)
-        for ratio,gain,decay in [(1,.8,2.5),(2,.28,4),(3.01,.19,5),(4.05,.11,9)])
- elif kind=="upright":
-  y=sum(np.sin(k*phase+.25*np.exp(-35*t))*np.exp(-t*(2+k*.7))/k**1.35 for k in range(1,7))
- elif kind=="piano":
-  y=sum(np.sin(phase*k)*np.exp(-t*(1.05+.32*k))/(k**1.9) for k in range(1,7))
- elif kind=="bass":y=(np.sin(phase)+.21*np.sin(phase*2)+.045*np.sin(phase*3))*np.exp(-t*1.7)
- elif kind=="pad":y=(np.sin(phase*.999)+np.sin(phase*1.001)+.16*np.sin(phase*3))*.46
+def plucked_string(midi, duration, kind, take):
+ # A pluck excites a damped string. Each mode decays at its own rate and the
+ # instrument body resonates at fixed frequencies as the player changes fret.
+ t=np.arange(round(SR*duration))/SR
+ fundamental=440*2**((midi-69)/12)
+ bass=kind in ("upright","bass")
+ rng=np.random.default_rng(1207+midi*31+take*227)
+ pick=(.30 if bass else (.23 if kind=="guitar" else .32))+rng.uniform(-.028,.028)
+ brightness={"upright":.58,"bass":.52,"nylon":.74,"guitar":.65,"round":.54}[kind]
+ modes=np.arange(1,min(18,int(SR*.42/fundamental))+1)
+ rate=1.16 if bass else 1.05
+ y=np.zeros(len(t))
+ glide=(.0018 if bass else .0009)*(1-np.exp(-t*15))
+ for k in modes:
+  frequency=fundamental*k*(1+.000018*k*k)
+  body=1+.45*np.exp(-((frequency-(105 if bass else 190))/53)**2)+.24*np.exp(-((frequency-310)/64)**2)
+  amplitude=np.sin(np.pi*k*pick)*body*brightness**((k-1)*.45)/k**1.32
+  phase=2*np.pi*frequency*(t+glide)+rng.uniform(-.09,.09)
+  damping=rate+.11*k**1.4
+  y+=amplitude*np.sin(phase)*np.exp(-t*damping)
+ # Short, filtered finger contact adds texture without a hard pick click.
+ y+=smooth_noise(len(t),midi+179*take+10,37)*np.exp(-t*34)*(.12 if bass else .16)
+ attack=(.012 if bass else .019)+take*.002
+ env=(1-np.exp(-t/attack))*np.clip((duration-t)/min(duration*.32,.13),0,1)
  return (y*env).astype(np.float32)
+
+@lru_cache(maxsize=480)
+def note(midi,duration,kind,take=0):
+ if kind!="pad":return plucked_string(midi,duration,kind,take)
+ t=np.arange(round(SR*duration))/SR
+ phase=2*np.pi*440*2**((midi-69)/12)*t
+ y=(np.sin(phase*.9987)+.70*np.sin(phase*1.0012+.18)+.16*np.sin(phase*2.0008))*.5
+ env=np.sin(np.pi*np.minimum(t/.38,1)/2)**2*np.minimum((duration-t)/min(.4,duration*.3),1)
+ return (y*env*(.94+.06*np.cos(t*2+midi))).astype(np.float32)
 def write(name,mix):
  mix=np.clip(mix,-.98,.98);path=ROOT/(name+".wav")
  with wave.open(str(path),"wb") as f:
@@ -100,10 +106,12 @@ def town_bar(place, bar, beat, tonic):
  chords = (3, 0, 1, 4, 5, 3, 1, 4) if bridge else (0, 5, 3, 4, 0, 1, 4, 0)
  chord = chords[measure]
  def play(offset, duration, degree, voice, gain, pan=0):
-  place(note(pitch(degree, tonic), duration * beat, voice), (bar * 4 + offset) * beat, gain, pan)
+  take=(bar+round(offset*3)+degree)%4
+  lean=.008*np.sin(bar*.9+offset*2+degree*.3)
+  place(note(pitch(degree, tonic)+(5 if voice=="upright" else 0), duration * beat, voice,take), (bar * 4 + offset) * beat+lean, gain*(.91+.09*np.cos(offset+bar)), pan)
 
  for offset, degree in [(0, chord - 14), (2, chord - 10)]:
-  play(offset, 1.08, degree, "upright", .18, -.04)
+  play(offset, 1.60, degree, "upright", .25, -.04)
  if measure % 2:
   play(3.55, .4, chords[(measure + 1) % 8] - 15, "upright", .11)
  # Offbeat chords leave the downbeat to the lead. A soft sixth colors the cadences.
@@ -111,16 +119,16 @@ def town_bar(place, bar, beat, tonic):
   for string, degree in enumerate((chord - 5, chord - 3, chord - 2 if measure in (0,4,7) else chord)):
    play(stroke + string * .023, .54, degree, "guitar", .061, -.30)
  phrase = (TOWN_BRIDGE if bridge else TOWN_VERSE)[measure]
- lead = "piano" if section in (2, 4) else SPECS["town"][2]
+ lead = "nylon" if section in (2, 4) else SPECS["town"][2]
  for offset, duration, degree in phrase:
-  play(offset, duration, degree, lead, .205, .08)
+  play(offset, duration, degree, lead, .16, .08)
  if measure % 2 and section != 2:
   for offset, degree in [(3.08, chord + 2), (3.58, chord + 4)]:
    if offset >= phrase[-1][0] + phrase[-1][1]:
-    play(offset, .36, degree, "piano", .074, -.19)
+    play(offset, .36, degree, "round", .074, -.19)
  if bridge or section == 5:
   for degree in (chord - 5, chord - 3):
-   play(.5, 1.75, degree, "piano", .048, .30)
+   play(.5, 1.75, degree, "round", .048, .30)
  for offset, kind, gain in [(0,"kick",.11),(1,"brush",.12),(2,"kick",.085),(3,"brush",.13)]:
   place(town_percussion(kind), (bar * 4 + offset) * beat, gain)
  for pulse in range(4):
@@ -140,29 +148,38 @@ def farm_bar(place, name, bar, beat):
  section, measure = divmod(bar, 8)
  chord = (0,5,1,4,5,3,4,0)[measure]
  def play(offset, duration, degree, instrument, gain, pan):
-  place(note(pitch(degree, tonic), duration*beat, instrument),
-        (bar*4+offset)*beat, gain*energy, pan)
+  take=(bar+round(offset*3)+degree)%4
+  lean=.009*np.sin(bar+offset*2+degree*.4)
+  place(note(pitch(degree, tonic)+(5 if instrument=="upright" else 0), duration*beat, instrument,take),
+        (bar*4+offset)*beat+lean, gain*energy*(.89+.11*np.cos(bar*.8+offset)), pan)
 
  for offset, degree in ((0,chord-14),(2,chord-10)):
-  play(offset,1.45,degree,"upright",.16,-.06)
+  play(offset,1.45,degree,"upright",.23,-.06)
  for step, degree in enumerate((chord-7,chord-3,chord-5,chord-7,chord-2,chord-3)):
-  play(step*2/3,.61,degree,"guitar",.09,-.34)
+  if section in (0,4) and step in (1,4):continue
+  play(step*2/3,.81,degree,"guitar",.071,-.34)
+ # A wide, slow chord bloom opens the middle of the tune. Its two voices
+ # resolve independently while the fingerpicked part stays close to the listener.
+ if section in (1,2,3,5):
+  play(.18,3.65,chord-3,"pad",.043,.40)
+  play(.38,3.35,chord-1 if measure in (1,5) else chord-5,"pad",.031,-.48)
  phrase = FARM_TUNES[name][measure]
  offsets = (0,2/3,2,10/3) if measure%2==0 else (0,4/3,2,8/3)
  for i, (offset, degree) in enumerate(zip(offsets,phrase)):
   if degree is None:
    continue
   next_beat = next((offsets[j] for j in range(i+1,4) if phrase[j] is not None),4)
-  voice = "mandolin" if section==3 else lead
-  play(offset,(next_beat-offset)*.89,degree,voice,.16,.09)
+  voice = "round" if section==3 else lead
+  play(offset,(next_beat-offset)*.96,degree,voice,.19,.09)
   if section in (2,5) and i==0:
-   play(offset,1.1,degree-2,"piano" if lead=="dulcimer" else "dulcimer",.046,.28)
+   play(offset,1.1,degree-2,"round",.046,.28)
  if measure%2 and section!=3:
-  play(3.35,.5,chord+4,"dulcimer",.055,.34)
+  play(3.35,.5,chord+4,"round",.055,.34)
  for offset in (0,2):
   place(town_percussion("kick"),(bar*4+offset)*beat,.083)
- for offset in (4/3,10/3):
-  place(town_percussion("brush"),(bar*4+offset)*beat,.17,.20)
+ if section!=4:
+  for offset in (4/3,10/3):
+   place(town_percussion("brush"),(bar*4+offset)*beat+.014,.12,.20)
 
 
 def generate_music(names=None):
@@ -185,7 +202,7 @@ def generate_music(names=None):
    root=ROOTS[bar%8];section=bar//8;at=bar*4*beat
    # An alternating bass, moving strum and sustained harmony keep every phrase supported.
    for offset,degree in [(0,root),(1.5,root+4),(2,root),(3.5,root+6 if bar%2 else root+4)]:
-    place(note(pitch(degree,tonic-24),beat*.95,"bass"),at+offset*beat,.125*energy,-.04)
+    place(note(pitch(degree,tonic-19),beat*1.3,"bass"),at+offset*beat,.19*energy,-.04)
     place(note(pitch(degree,tonic-12),beat*.72,"bass"),at+offset*beat,.025*energy,.03)
    for offset in [.0,1.5,2.5,3.5]:
     for i,degree in enumerate([root,root+2,root+4]):
@@ -207,12 +224,15 @@ def generate_music(names=None):
     midi=pitch(d,tonic)
     duration=beat*(.9 if i==6 and motif[7]==-9 else .44)
     place(note(midi,duration,melody_kind),at+i*.5*beat,.125 if name not in ["night","falls"] else .105,.08)
-    if section in [2,5] and i in [0,4]:place(note(pitch(d-2,tonic),duration,"dulcimer" if lead=="piano" else "guitar"),at+i*.5*beat,.032,-.14)
+    if section in [2,5] and i in [0,4]:place(note(pitch(d-2,tonic),duration,"round"),at+i*.5*beat,.032,-.14)
    if bar%2 and section>0:
-    for offset,d in [(2.75,root+4),(3.25,root+2)]:place(note(pitch(d,tonic),beat*.4,"piano"),at+offset*beat,.035,-.25)
+    for offset,d in [(2.75,root+4),(3.25,root+2)]:place(note(pitch(d,tonic),beat*.4,"round"),at+offset*beat,.035,-.25)
   # Short diffuse room reflections; tails wrap into the next loop without a fade or click.
   dry=mix.copy()
   for delay,gain in [(.029,.065),(.047,.055),(.083,.035),(.139,.02)]:mix+=np.roll(dry[:,::-1],round(delay*SR),axis=0)*gain
+  # Quiet, decorrelated room tails give sustained chords depth without smearing the lead.
+  for delay,gain in [(.091,.044),(.157,.038),(.221,.027),(.317,.016),(.409,.009)]:
+   mix+=np.roll(dry[:,::-1],round(delay*SR),axis=0)*gain
   rms=float(np.sqrt(np.mean(mix**2)));peak=float(np.max(np.abs(mix)))
   mix*=min(.16/max(rms,.0001),.70/max(peak,.0001))
   # Raised-cosine boundary bridge removes the last sub-millisecond discontinuity.
@@ -222,9 +242,9 @@ def generate_music(names=None):
   record=write("music-"+name,mix);record.update({"theme":name,"bpm":bpm,"bars":bars,"voices":["strummed strings","melody","moving bass","warm harmony","soft hand percussion"],"loop_delta":float(np.max(np.abs(mix[0]-mix[-1])))})
   if name in FARM_TUNES:
    melody=[pitch(degree,tonic) for phrase in FARM_TUNES[name] for degree in phrase if degree is not None]
-   record.update(voices=[lead,"plucked guitar","upright bass","hammered strings","brushed percussion"],melody_midi_range=[min(melody),max(melody)])
+   record.update(voices=["fingerpicked nylon","muted acoustic guitar","upright bass","soft stereo pad","brushed percussion"],melody_midi_range=[min(melody),max(melody)])
   elif name=="town":
-   record["voices"]=["nylon-string guitar","acoustic rhythm guitar","upright bass","piano","hand percussion"]
+   record["voices"]=["nylon-string guitar","acoustic rhythm guitar","upright bass","round","hand percussion"]
   records.append(record);print("Music:",name,record["seconds"],"seconds",flush=True);note.cache_clear()
  existing=json.loads((ROOT/"audio-refresh-manifest.json").read_text(encoding="utf-8"))["tracks"] if (ROOT/"audio-refresh-manifest.json").exists() else []
  all_records={r["theme"]:r for r in existing};all_records.update({r["theme"]:r for r in records})

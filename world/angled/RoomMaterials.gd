@@ -4,7 +4,9 @@ const ART=preload("res://world/painted/PaintedArt.gd")
 static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
  var rng=RandomNumberGenerator.new();rng.seed=217
  ART.draw_floor(canvas,room,r)
- if room in ["Shrine Residence","Onsen Resort","Tea Farmhouse"]:
+ if room=="Tea Farmhouse":
+  canvas.draw_texture_rect(ART.texture("interior-special",6),Rect2(747,312,223,155),false,Color(.82,.90,.74))
+ elif room in ["Shrine Residence","Onsen Resort"]:
   for x in [195,650]:
    var mat=Rect2(x,355,245,270)
    canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color(.80,.93,.67))

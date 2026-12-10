@@ -1,5 +1,5 @@
 extends RefCounted
-const NAMES := {"General Store":"Store","Town Hall":"Hall","Clinic":"Hospital","Café":"Café","Blacksmith":"Smith","Inn":"Inn","Police Box":"Police","Fire Station":"Fire","Carpentry":"Carpenter","Mountain Carpentry":"Carpenter","Onsen Resort":"Onsen","Archive":"Library","Shrine Residence":"Shrine","Tea Farmhouse":"Home","Tea Processing Shed":"Tea","Harbor Homes":"Home","Fishing Shop":"Fish","Mountain Lodge":"Lodge","Hiro Cabin":"Cabin"}
+const NAMES := {"General Store":"Store","Town Hall":"Hall","Clinic":"Hospital","Café":"Café","Blacksmith":"Smith","Inn":"Inn","Police Box":"Police","Fire Station":"Fire","Carpentry":"Carpenter","Mountain Carpentry":"Carpenter","Onsen Resort":"Onsen","Archive":"Library","Shrine Residence":"Shrine","Tea Farmhouse":"Tea House","Tea Processing Shed":"Tea","Harbor Homes":"Home","Fishing Shop":"Fish","Mountain Lodge":"Lodge","Hiro Cabin":"Cabin"}
 static func label(text: String,where: Vector2) -> Label:
 	var sign := Label.new()
 	sign.text=NAMES.get(text,text)

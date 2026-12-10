@@ -16,6 +16,8 @@ var slot:=0
 var fade:=1.0
 var gains:=[0.0,0.0]
 var initial:=[0.0,0.0]
+var indoors_for:=0.0
+var resume_positions:Dictionary={}
 var poll:=0.0
 var distance:=0.0
 var step_cooldown:=0.0
@@ -45,12 +47,9 @@ func setup(f) -> void:
 	apply_volumes()
 static func theme(f) -> String:
 	if f.inside_house or f.location=="shop": return "interior"
-	if preload("res://ShrineFalls.gd").nearby(f): return "falls"
 	if f.is_rainy_day(): return "rain"
 	if f.clock_minutes>=1140 or f.clock_minutes<360: return "night"
-	if f.location=="farm": return "farm"
-	if f.location=="town": return "town"
-	return "nature"
+	return "outdoors"
 func apply_volumes() -> void:
 	for pair in [[AMBIENCE_BUS,"ambience_volume"],[STEPS_BUS,"footstep_volume"]]:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(pair[0]),linear_to_db(maxf(.00001,volume(farm,pair[1],1.0))))
@@ -59,22 +58,26 @@ func apply_volumes() -> void:
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(MUSIC_BUS),volume(farm,"music_volume",.45)==0)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(EFFECTS_BUS),linear_to_db(maxf(.00001,volume(farm,"effects_volume",.65))))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index(EFFECTS_BUS),volume(farm,"effects_volume",.65)==0)
-func loop_stream(path:String) -> AudioStreamWAV:
+static func loop_stream(path:String) -> AudioStreamWAV:
 	var stream=load(path) as AudioStreamWAV
 	if stream!=null:
 		stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 		stream.loop_begin=0;stream.loop_end=int(stream.get_length()*stream.mix_rate)
 	return stream
+static func seasonal_score(day:int)->String:
+	return ["spring","summer","autumn","winter"][clampi(int((day-1)/28)%4,0,3)]
 func switch_theme(key:String) -> void:
 	var season=clampi(int((farm.day-1)/28)%4,0,3)
 	if current==key and current_season==season: return
 	current_season=season
-	var score=["spring","summer","autumn","winter"][season] if key in ["farm","nature"] else key
+	var score=seasonal_score(farm.day) if key=="outdoors" else key
 	current=key
 	if current_score==score and players[slot].stream!=null:return
+	if players[slot].playing and current_score!="":
+		resume_positions[current_score]=players[slot].get_playback_position()
 	current_score=score
 	slot=1-slot;initial=gains.duplicate();gains[slot]=0;initial[slot]=0;fade=0
-	players[slot].stop();players[slot].stream=loop_stream("res://assets/audio/music-"+score+".wav");players[slot].volume_db=-80;start_player(players[slot])
+	players[slot].stop();players[slot].stream=loop_stream("res://assets/audio/music-"+score+".wav");players[slot].volume_db=-80;start_player(players[slot],float(resume_positions.get(score,0.0)))
 func _process(delta:float) -> void:
 	if farm==null: return
 	suspended=not farm.window_focused or farm.paused_by_player or farm.choosing_character
@@ -84,16 +87,20 @@ func _process(delta:float) -> void:
 		distance=0;step_cooldown=0
 		return
 	step_cooldown=maxf(0,step_cooldown-delta)
+	var indoors=farm.inside_house or farm.location=="shop"
+	indoors_for=indoors_for+delta if indoors else 0.0
 	poll-=delta
 	if poll<=0:
 		poll=.25
-		if volume(farm,"music_volume",.45)>0: switch_theme(theme(farm))
+		if volume(farm,"music_volume",.45)>0 and not farm.has_meta("valley_score"):
+			# A quick visit keeps the same performance rolling through both doors.
+			if not indoors or current=="" or indoors_for>=20.0:switch_theme(theme(farm))
 		elif current!="":
 			for player in players: player.stop();player.stream=null
 			current="";gains=[0.0,0.0]
 		update_ambience()
 	if current!="":
-		fade=minf(1,fade+delta/1.5)
+		fade=minf(1,fade+delta/3.0)
 		for i in range(2):
 			gains[i]=lerpf(initial[i],1.0 if i==slot else 0.0,fade)
 			var duck:float=.45 if farm.sleep_in_progress else (.75 if farm.dialogue_open else 1.0)
@@ -118,7 +125,7 @@ func footstep_surface() -> String:
 		return "stone" if farm.town.G.on_road(design,farm.town.data) else "grass"
 	var point:Vector2=farm.player.position-farm.polish.area_origin()
 	if farm.location=="harbor":
-		return "wood" if Rect2(470,245,950,124).has_point(point) or farm.regions.harbor.pier_area.has_point(point) or preload("res://world/angled/TidepoolCove.gd").access_contains(point) else "sand"
+		return "wood" if Rect2(470,245,950,124).has_point(point) or farm.regions.harbor.pier_area.has_point(point) else "sand"
 	if farm.location=="farm":
 		for plot in farm.plots:
 			if point.distance_to(plot.position)<52:return "dirt"
@@ -144,7 +151,7 @@ static func menu(f) -> void:
 	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=180;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;c.add_child(scroll)
 	var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
 	for entry in [["music_volume","Music",.45],["effects_volume","All effects",.65],["ambience_volume","Nature ambience",1.0],["footstep_volume","Footsteps",1.0]]:
-		var switch:=CheckButton.new();switch.text=entry[1]+" on";switch.add_theme_color_override("font_color",Color("493b2d"));switch.button_pressed=volume(f,entry[0],entry[2])>0;list.add_child(switch)
+		var switch:=CheckButton.new();preload("res://ButtonArt.gd").apply(switch);switch.text=entry[1]+" on";switch.add_theme_color_override("font_color",Color("493b2d"));switch.button_pressed=volume(f,entry[0],entry[2])>0;list.add_child(switch)
 		for color_key in ["font_pressed_color","font_hover_color","font_hover_pressed_color"]: switch.add_theme_color_override(color_key,Color("493b2d"))
 		var key:String=entry[0];var label:=Label.new();label.add_theme_color_override("font_color",Color("493b2d"));list.add_child(label)
 		var slider:=HSlider.new();slider.name=key;slider.min_value=0;slider.max_value=100;slider.step=5;slider.value=volume(f,key,entry[2])*100;slider.custom_minimum_size=Vector2(250,44);list.add_child(slider)
@@ -168,6 +175,6 @@ func _exit_tree() -> void:
 		if is_instance_valid(player): player.stop();player.stream=null
 	sound_cache.clear()
 
-func start_player(player:AudioStreamPlayer) -> void:
+static func start_player(player:AudioStreamPlayer,offset:float=0.0) -> void:
 	# Headless validation has no audio output; avoid queuing playback on its dummy mixer.
-	if DisplayServer.get_name()!="headless": player.play()
+	if DisplayServer.get_name()!="headless": player.play(offset)

@@ -15,6 +15,9 @@ static func state(f) -> Dictionary:
  s.affection=clampi(int(s.get("affection",0)),0,100)
  return s
 static func owned(f) -> bool: return bool(state(f).get("adopted",false))
+# Both maps use the same growth proportions for the eight Shiba poses.
+static func art_scale(is_adult:bool)->float:
+ return 1.08 if is_adult else .86
 static func adult(f) -> bool:
  return grown(state(f),f.day)
 static func grown(s:Dictionary,day:int)->bool:
@@ -84,7 +87,20 @@ func _draw() -> void:
  draw_circle(home+Vector2(30,0),11,Color("758f96"))
  draw_circle(home+Vector2(30,-2),7,Color("b3d6d6"))
  if pet.position.distance_to(farm.player.position)<150:
-  draw_string(ThemeDB.fallback_font,pet.position+Vector2(-28,-85 if adult(farm) else -62),str(state(farm).get("name","Mochi")),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("493b2d"))
+  var label=str(state(farm).get("name","Mochi"))
+  var basis=farm.perspective.presentation_basis()
+  var height=82.0*art_scale(adult(farm))+6.0
+  draw_set_transform_matrix(basis.affine_inverse()*Transform2D(0,basis*pet.position))
+  var font=ThemeDB.fallback_font
+  var width=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+  var baseline=Vector2(-width*.5,-height)
+  var farmer_bounds=(basis*farm.farmer.global_transform)*farm.farmer.get_rect()
+  farmer_bounds.position-=basis*pet.position
+  var name_bounds=Rect2(baseline-Vector2(0,font.get_ascent(13)),Vector2(width,font.get_height(13)))
+  if farmer_bounds.grow(3).intersects(name_bounds):
+   baseline.x=farmer_bounds.end.x+5 if farmer_bounds.get_center().x<0 else farmer_bounds.position.x-width-5
+  draw_string_outline(font,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,3,Color("493b2d"))
+  draw_string(font,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("fff2d6"))
 static func nearby(f) -> bool:
  var node=f.get_node_or_null("FarmDog")
  return owned(f) and node!=null and node.visible and f.location==home_area(f.day,f.clock_minutes) and node.pet.position.distance_to(f.player.position)<105

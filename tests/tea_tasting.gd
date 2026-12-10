@@ -9,7 +9,7 @@ func run():
 	f.choose_character("boy")
 	f.interior_progress.story={"intro":true}
 	f.day=1
-	f.enter_shop("Tea Processing Shed")
+	f.enter_shop("Tea Farmhouse")
 	f.tea_leaves=2
 	var money:int=f.coins
 	var friendship:int=f.friendship.Mika

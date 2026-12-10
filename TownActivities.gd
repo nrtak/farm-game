@@ -75,7 +75,7 @@ static func complete_traveler(farm) -> void:
 	var job: Dictionary = farm.interior_progress.get("traveler_request",{})
 	if job.get("status","") != "accepted": return
 	if farm.packed_tea < 1:
-		farm.dialogue_text.text="Bring one packed tea. Pack two leaves at the Tea Processing Shed counter."
+		farm.dialogue_text.text="Bring one packed tea. Pack two leaves at the Tea Farmhouse counter."
 		return
 	farm.packed_tea-=1
 	farm.coins+=60

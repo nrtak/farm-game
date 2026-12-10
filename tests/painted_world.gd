@@ -19,6 +19,10 @@ func run():
     if room in ["Clinic","Veterinarian","Fire Station"]:assert(not (prop.get_meta("painted_art") in ["interior-north","interior-east"] and prop.get_meta("art_index")==9),"Medical and fire rooms must not use the police desk")
     if room=="Onsen Resort" and prop.get_meta("painted_art")=="interior-special" and prop.get_meta("art_index")==13:
      assert((layer.B*prop.transform*Rect2(Vector2.ZERO,prop.texture.get_size())).size.x>40,"Bath uses its own furnishing slot, not its distance from itself")
+   if room in ["Blacksmith","Carpentry"]:
+    var machines=layer.props.filter(func(p):return p.get_meta("painted_art")=="workshop-machines")
+    assert(machines.size()==2 and layer.props.size()==3,"Two machines and one service counter: "+room)
+    assert(machines[0].get_meta("art_index")!=machines[1].get_meta("art_index"),"Distinct workshop tools")
    for west in [true,false]:
     var pieces=[]
     for prop in layer.props:
@@ -30,7 +34,7 @@ func run():
      var current=layer.B*pieces[i].transform*Rect2(Vector2.ZERO,pieces[i].texture.get_size())
      assert(current.position.y>=previous.end.y,"Visible wall furniture is separated, including tall turned shelves: "+room)
   assert(found,"Every building interior is covered: "+room)
-  if room in ["Fishing Shop","Tea Processing Shed","Restaurant"]:
+  if room in ["Fishing Shop","Restaurant"]:
    assert(f.shops[room].residents[0].position.y>=400,"Shopkeeper stands in front of tall furnishings in the overhead view")
  f.travel_to("farm",Vector2(1280,680),false)
  f.interior_progress.greenhouse=true;await process_frame

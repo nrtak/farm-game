@@ -54,7 +54,7 @@ var fishing_active := false
 var fishing_elapsed := 0.0
 var fish_catches := 0
 var fishing_quest_stage := 0
-const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(685,325)],"Tea Processing Shed":["tea",Vector2(1270,325)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
+const REGIONAL_ROOMS := {"Onsen Resort":["mountain",Vector2(615,445)],"Mountain Lodge":["mountain",Vector2(1073,480)],"Mine":["mountain",Vector2(1380,205)],"Tea Farmhouse":["tea",Vector2(685,325)],"Fishing Shop":["harbor",Vector2(660,200)],"Harbor Homes":["harbor",Vector2(1080,200)],"Shrine Residence":["historic",Vector2(1440,363)]}
 var quest_label: Label
 var hud_elapsed := 0.0
 var draw_elapsed := 0.0
@@ -229,7 +229,7 @@ func _ready() -> void:
 	road.visible = false
 	add_child(road)
 	town.add_supporting_cast()
-	for service in ["School", "Restaurant", "General Store", "Blacksmith", "Café", "Inn", "Clinic", "Town Hall", "Police Box", "Fire Station", "Archive", "Shrine Residence", "Mountain Lodge", "Tea Farmhouse", "Tea Processing Shed", "Harbor Homes", "Fishing Shop", "Hiro Cabin", "Mine", "Carpentry", "Mountain Carpentry", "Onsen Resort", "Barn", "Greenhouse", "Upper Floor", "Ranch", "Veterinarian"]:
+	for service in ["School", "Restaurant", "General Store", "Blacksmith", "Café", "Inn", "Clinic", "Town Hall", "Police Box", "Fire Station", "Archive", "Shrine Residence", "Mountain Lodge", "Tea Farmhouse", "Harbor Homes", "Fishing Shop", "Hiro Cabin", "Mine", "Carpentry", "Mountain Carpentry", "Onsen Resort", "Barn", "Greenhouse", "Upper Floor", "Ranch", "Veterinarian"]:
 		var room := ShopScript.new()
 		room.position = Vector2(24000 + shops.size() * 2000, 0)
 		room.visible = false
@@ -409,18 +409,7 @@ func make_button(text: String, callback: Callable) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y=44
-	var face=parchment()
-	face.bg_color=Color("fae9c6")
-	face.border_color=Color("9c7852")
-	face.border_width_bottom=4
-	button.add_theme_stylebox_override("normal",face)
-	var active := parchment()
-	active.bg_color = Color("e7c786")
-	button.add_theme_stylebox_override("pressed", active)
-	button.add_theme_stylebox_override("hover", active)
-	button.add_theme_color_override("font_color", Color("493b2d"))
-	button.add_theme_color_override("font_hover_color", Color("493b2d"))
-	button.add_theme_color_override("font_pressed_color", Color("493b2d"))
+	preload("res://ButtonArt.gd").apply(button)
 	button.add_theme_font_size_override("font_size", 18)
 	button.pressed.connect(callback)
 	preload("res://ItemArtwork.gd").attach(button,preload("res://ItemArtwork.gd").identify(text))
@@ -484,6 +473,7 @@ func make_ui() -> void:
 	joystick.size = Vector2(132, 132)
 	hud.add_child(joystick)
 	action_button = make_button("Plant", press_action_button)
+	preload("res://ButtonArt.gd").apply(action_button,true)
 	action_button.custom_minimum_size = Vector2(138, 72)
 	hud.add_child(action_button)
 	tool_bar = HBoxContainer.new()
@@ -529,13 +519,7 @@ func make_ui() -> void:
 		entry[0].tooltip_text=entry[0].text
 		entry[0].text=""
 		entry[0].custom_minimum_size=Vector2(48,48)
-		var icon_style=parchment()
-		icon_style.set_corner_radius_all(24)
-		entry[0].add_theme_stylebox_override("normal",icon_style)
-		var icon_active=icon_style.duplicate()
-		icon_active.bg_color=Color("e7c786")
-		entry[0].add_theme_stylebox_override("pressed",icon_active)
-		entry[0].add_theme_stylebox_override("hover",icon_active)
+
 	for entry in [[battery_button,"Map"],[character_button,"Bag"]]:
 		entry[0].text=entry[1]
 		entry[0].custom_minimum_size=Vector2(80,48)
@@ -888,7 +872,7 @@ func refresh_hud() -> void:
 		"shipping": action_button.text = "Ship"
 		"collect_wallet": action_button.text = "Pick up"
 		"talk_shop": action_button.text = "Talk"
-		"counter": action_button.text = {"Clinic":"Treat","Inn":"Rest","Mountain Lodge":"Rest","Archive":"Read","Tea Processing Shed":"Pack tea"}.get(shop_name,"Shop" if ShopScript.SALES.has(shop_name) else "Info")
+		"counter": action_button.text = {"Clinic":"Treat","Inn":"Rest","Mountain Lodge":"Rest","Archive":"Read","Tea Farmhouse":"Pack tea"}.get(shop_name,"Shop" if ShopScript.SALES.has(shop_name) else "Info")
 		"station_notices": action_button.text = "Read notices"
 		"noticeboard": action_button.text = "Events"
 		"talk_region": action_button.text = "Talk"
@@ -914,7 +898,7 @@ func refresh_hud() -> void:
 		"pet_animal": hint = "Greet the animal with a gentle pat."
 		"onsen_bath": hint = "Onsen · A relaxing soak restores Health."
 		"mine_ore": hint = "Gather ore · %d Health. Rocks refresh tomorrow." % [4 - pick_level * 2]
-		"pick_tea": hint = "Pick fresh leaves, then pack them at the processing shed."
+		"pick_tea": hint = "Pick fresh leaves, then pack them at the tea farmhouse."
 		"fish": hint = "Fishing spot · Cast, wait for a bite, then Catch."
 		"catch_fish": hint = "Bite! Press Catch now." if fishing_elapsed >= 2.0 else "Watch the float. Wait for a bite…"
 		"shipping": hint = "Shipping box · Ship harvests for payment next morning."
@@ -937,8 +921,8 @@ func refresh_hud() -> void:
 		"storage": hint = "Store items or take them back into your backpack."
 		"sleep": hint = "Rest in bed to start the next day."
 		_:
-			if inside_house: hint = "Walk beside the bed to sleep, or the front doorway to leave."
-			elif location == "shop": hint = "Approach copper or iron rocks to mine. Walk south toward daylight to leave." if shop_name=="Mine" else "Talk to residents or use the counter. Walk through the south door to leave."
+			if inside_house: hint = "Open At home for the calendar, forecast, and sleep."
+			elif location == "shop": hint = "Choose Mine ore to work a deposit." if shop_name=="Mine" else "Choose a side button to get started."
 			elif location == "road": hint = "Town to the north · Farm to the south. Push farther or hold Shift to run."
 			elif location == "town": hint = "Approach a resident to talk, or a shop door to visit."
 			elif preload("res://ShrineFalls.gd").nearby(self): hint="Moonveil Falls · Follow the garden path right to the shrine."
@@ -1140,13 +1124,7 @@ func interact() -> void:
 			open_shipping()
 			return
 		"collect_wallet":
-			lost_item_stage = 2
-			show_item_moment("Wallet")
-			shops.Archive.lost_item_visible = false
-			shops.Archive.queue_redraw()
-			say("Wallet found. Bring it back to Taro.")
-			save_game(false)
-			refresh_hud()
+			collect_wallet()
 			return
 		"talk_shop":
 			start_conversation(shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN))
@@ -1204,6 +1182,16 @@ func interact() -> void:
 			return
 	if location != "farm": return
 	work_plot(nearest,selected_tool)
+
+func collect_wallet() -> void:
+	if location != "shop" or shop_name != "Archive" or lost_item_stage != 1: return
+	lost_item_stage = 2
+	show_item_moment("Wallet")
+	shops.Archive.lost_item_visible = false
+	shops.Archive.queue_redraw()
+	say("Wallet found. Bring it back to Taro.")
+	save_game(false)
+	refresh_hud()
 
 func work_plot(index:int,tool:int) -> void:
 	if index>=plots.size():return
@@ -1424,7 +1412,7 @@ func load_game() -> void:
 		elif saved_area=="historic" and int(parsed.get("version",1))==25:
 			point=Vector2(float(parsed.get("x",0)),float(parsed.get("y",0)))-Vector2(-1411.59722,-3058.46230)
 		travel_to(saved_area, regions[saved_area].safe_point(point), false)
-	if saved_area == "shop" and shops.has(str(parsed.get("shop_name", ""))):
+	if saved_area == "shop" and (shops.has(str(parsed.get("shop_name", ""))) or parsed.get("shop_name","")=="Tea Processing Shed"):
 		enter_shop(str(parsed.shop_name), true)
 	say("Welcome back. Your farm has been restored.")
 
@@ -1725,7 +1713,7 @@ func start_conversation(npc: Node2D) -> void:
 		dialogue_lines = ["The old mine entrance is north of the lodge road. Walk through the dark opening to enter; there's a spare pick inside.", "Each rock takes four Health to work. Copper and iron go in your basket, then into the farm shipping box.", "Take breaks at Emi's lodge. Fresh ore can be gathered the next day. This first chamber is enough to get started."]
 	if person == "Sachiko" and not tea_lesson_seen:
 		tea_lesson_seen = true
-		dialogue_lines = ["Mika and I set aside six rows for picking. Three are by the main path. The other three are on the hillside west of the farmhouse.", "Pick the tender leaves once each day. Two handfuls make one packet at the processing shed counter.", "Put the packets in your farm shipping box. Each sells for ¥45 the next morning. Leave the bushes to rest until tomorrow."]
+		dialogue_lines = ["Mika and I set aside six rows for picking. Three are by the main path. The other three are on the hillside west of the farmhouse.", "Pick the tender leaves once each day. Two handfuls make one packet at the tea farmhouse counter.", "Put the packets in your farm shipping box. Each sells for ¥45 the next morning. Leave the bushes to rest until tomorrow."]
 	if person == "Mika":
 		if tea_delivery_stage == 0:
 			pending_request = "tea"
@@ -1786,12 +1774,12 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	player.velocity = Vector2.ZERO
 	joystick.reset_stick()
 	dialogue_panel = ColorRect.new()
-	dialogue_panel.color = Color.TRANSPARENT if portrait or narrative else Color(0.06, 0.09, 0.06, 0.28)
+	dialogue_panel.color = Color.TRANSPARENT if portrait or narrative else Color(.06,.13,.10,.41)
 	hud.add_child(dialogue_panel)
 	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	panel.add_theme_stylebox_override("panel", parchment())
+	panel.add_theme_stylebox_override("panel",preload("res://ButtonArt.gd").panel())
 	dialogue_panel.add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.offset_left = 24
@@ -1808,13 +1796,13 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	var name_label := Label.new()
 	name_label.text = title
 	name_label.add_theme_font_size_override("font_size", 27)
-	name_label.add_theme_color_override("font_color", Color("493b2d"))
+	name_label.add_theme_color_override("font_color",Color("224b3e"))
 	column.add_child(name_label)
 	dialogue_text = Label.new()
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_text.add_theme_font_size_override("font_size", 25 if portrait and preload("res://PlayerComfort.gd").settings(self).get("large_text",false) else 21)
-	dialogue_text.add_theme_color_override("font_color", Color("493b2d"))
+	dialogue_text.add_theme_color_override("font_color",Color("37483e"))
 	column.add_child(dialogue_text)
 	if portrait or narrative:
 		name_label.add_theme_font_size_override("font_size",23)
@@ -1885,6 +1873,7 @@ func close_dialogue() -> void:
 	refresh_hud()
 
 func open_service(service: String) -> void:
+	if service=="Tea Processing Shed":service="Tea Farmhouse" # Older saves and route bookmarks.
 	if service=="School":
 		var c=make_modal("Village School")
 		dialogue_text.text="Lessons: weekdays, 9 AM to 2 PM. The playground is beside the library. Nao teaches the children about the valley, reading and growing things."
@@ -1916,8 +1905,8 @@ func open_service(service: String) -> void:
 		return
 	if REGIONAL_ROOMS.has(service):
 		var column := make_modal(service)
-		dialogue_text.text = {"Archive": "Old maps and family records preserve the town's history. Talk to Haruka to learn more.", "Shrine Residence": "Rei prepares tea and festival plans here. Walk over to talk.", "Mountain Lodge": "Emi welcomes walkers here. Rest at the lodge for ¥30 to recover 30 Health.", "Tea Farmhouse": "Sachiko and Mika welcome you to their farmhouse. A sitting area and family rooms overlook the tea fields.", "Tea Processing Shed": "Fresh leaves are sorted, dried, and packed here. Talk to Sachiko about tea. Two handfuls of fresh leaves make one packet. Each packet ships for ¥45.", "Harbor Homes": "Ken and Masao have rooms near the harbor. Talk to them about life on the coast.", "Fishing Shop": "Masao keeps tackle and repairs gear here. Fishing equipment purchases will come in a later draft.", "Hiro Cabin": "Hiro keeps field notes and trail supplies in his cabin. Walk over to talk about the mountains."}[service]
-		if service == "Tea Processing Shed":
+		dialogue_text.text = {"Archive": "Old maps and family records preserve the town's history. Talk to Haruka to learn more.", "Shrine Residence": "Rei prepares tea and festival plans here. Walk over to talk.", "Mountain Lodge": "Emi welcomes walkers here. Rest at the lodge for ¥30 to recover 30 Health.", "Tea Farmhouse": "Sachiko and Mika welcome you to their farmhouse. A sitting area and family rooms overlook the tea fields.", "Harbor Homes": "Ken and Masao have rooms near the harbor. Talk to them about life on the coast.", "Fishing Shop": "Masao keeps tackle and repairs gear here. Fishing equipment purchases will come in a later draft.", "Hiro Cabin": "Hiro keeps field notes and trail supplies in his cabin. Walk over to talk about the mountains."}[service]
+		if service == "Tea Farmhouse":
 			dialogue_text.text = "Fresh leaves: %d · Packed tea: %d\nTwo handfuls make one packet. Ship packets for ¥45 each." % [tea_leaves, packed_tea]
 			column.add_child(make_button("Pack tea · 2 leaves", process_tea))
 			column.add_child(make_button("Brew tea with today's guest", preload("res://TeaTasting.gd").open.bind(self)))
@@ -1927,7 +1916,7 @@ func open_service(service: String) -> void:
 		return
 	if service in ["Town Hall", "Police Box", "Fire Station"]:
 		var column := make_modal(service)
-		dialogue_text.text = {"Town Hall": "Welcome to town hall. Akira can tell you about the community. The noticeboard at Festival Green lists festivals and community gatherings.", "Police Box": "Taro keeps watch over the town. Walk over to talk with him. Ask him about any lost property that needs returning.", "Fire Station": "Jiro and Yuta prepare equipment here between calls. Walk over to talk with them. Keep the station approach clear for their equipment."}[service]
+		dialogue_text.text = {"Town Hall": "Welcome to town hall. Akira can tell you about the community. The noticeboard outside Town Hall lists the upcoming events.", "Police Box": "Taro keeps watch over the town. Walk over to talk with him. Ask him about any lost property that needs returning.", "Fire Station": "Jiro and Yuta prepare equipment here between calls. Walk over to talk with them. Keep the station approach clear for their equipment."}[service]
 		column.add_child(make_button("Close", close_dialogue))
 		return
 	if service == "Clinic":
@@ -1944,14 +1933,26 @@ func open_service(service: String) -> void:
 			say("General Store opens 8 AM–6 PM. Come back during the day.")
 			return
 		var column := make_modal("General Store · Keiko")
-		dialogue_panel.get_child(0).offset_top = -410
-		dialogue_text.text = "Seasonal seeds · five per pack. Premium crops need 24 watered nights: plant by day 4."
-		var seed_list=seed_scroll(column)
+		limit_modal_width(930)
+		var year_round:bool=interior_progress.get("greenhouse",false)
+		dialogue_panel.get_child(0).offset_top = -410 if year_round else -366
+		dialogue_text.text = "Five seeds per pack. All seasons are available for your greenhouse." if year_round else "Five seeds per pack. Plant 24-night crops by day 4."
+		var catalog=preload("res://MenuTiles.gd")
+		var seed_list=catalog.grid(self,column,232)
 		for crop_name in CROPS:
 			if not interior_progress.get("greenhouse",false) and not preload("res://CropCatalog.gd").in_season(crop_name,day):continue
-			seed_list.add_child(make_button("%s · %d nights · 5 seeds ¥%d" % [crop_name, CROPS[crop_name].days, CROPS[crop_name].pack], preload("res://EverydayLife.gd").seed_order.bind(self,crop_name)))
-		column.add_child(make_button("Backpacks", open_backpack_shop))
-		column.add_child(make_button("Close", close_dialogue))
+			seed_list.add_child(catalog.seed_card(self,crop_name))
+		var footer=HBoxContainer.new()
+		column.add_child(footer)
+		var balance=Label.new()
+		balance.text="Balance  ¥%d" % coins
+		balance.add_theme_color_override("font_color",Color("385d4c"))
+		footer.add_child(balance)
+		footer.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
+		footer.add_child(make_button("Backpacks",open_backpack_shop))
+		footer.add_theme_constant_override("separation",10)
+		# Close stays under the action thumb.
+		footer.add_child(make_button("Close",close_dialogue))
 	elif service == "Café":
 		if clock_minutes < 720 or clock_minutes >= 1140:
 			say("Naomi's café opens noon–7 PM. Lunch will be ready then.")
@@ -2046,11 +2047,11 @@ func service_door(service: String) -> Vector2:
 	return Vector2(-1000, -1000)
 
 func shop_opening_hours() -> Dictionary:
-	return {"School":Vector2(480,1080),"Restaurant":Vector2(660,1260),"Ranch":Vector2(480,1080),"Veterinarian":Vector2(480,1080),"General Store": Vector2(480, 1080), "Blacksmith": Vector2(420, 1020), "Café": Vector2(720, 1140), "Inn": Vector2(360, 1320), "Clinic": Vector2(540, 1020), "Town Hall": Vector2(540, 1020), "Police Box": Vector2(360, 1320), "Fire Station": Vector2(360, 1320), "Archive": Vector2(540, 1080), "Shrine Residence": Vector2(360, 1200), "Mountain Lodge": Vector2(360, 1200), "Tea Farmhouse": Vector2(360, 1200), "Tea Processing Shed": Vector2(360, 1080), "Harbor Homes": Vector2(360, 1200), "Fishing Shop": Vector2(360, 1080), "Hiro Cabin": Vector2(360, 1200), "Mine": Vector2(0, 1440), "Carpentry":Vector2(480,1080), "Onsen Resort":Vector2(480,1260), "Barn":Vector2(0,1440),"Greenhouse":Vector2(0,1440),"Upper Floor":Vector2(0,1440)}
+	return {"School":Vector2(480,1080),"Restaurant":Vector2(660,1260),"Ranch":Vector2(480,1080),"Veterinarian":Vector2(480,1080),"General Store": Vector2(480, 1080), "Blacksmith": Vector2(420, 1020), "Café": Vector2(720, 1140), "Inn": Vector2(360, 1320), "Clinic": Vector2(540, 1020), "Town Hall": Vector2(540, 1020), "Police Box": Vector2(360, 1320), "Fire Station": Vector2(360, 1320), "Archive": Vector2(540, 1080), "Shrine Residence": Vector2(360, 1200), "Mountain Lodge": Vector2(360, 1200), "Tea Farmhouse": Vector2(360, 1200), "Harbor Homes": Vector2(360, 1200), "Fishing Shop": Vector2(360, 1080), "Hiro Cabin": Vector2(360, 1200), "Mine": Vector2(0, 1440), "Carpentry":Vector2(480,1080), "Onsen Resort":Vector2(480,1260), "Barn":Vector2(0,1440),"Greenhouse":Vector2(0,1440),"Upper Floor":Vector2(0,1440)}
 
 func open_station_notices() -> void:
 	var column := make_modal("Town Notices")
-	dialogue_text.text = "Station Square · Beside the fire station"
+	dialogue_text.text = "Town notices · Beside Town Hall"
 	column.add_child(make_button("Calendar · festivals and birthdays",open_calendar))
 	column.add_child(make_button("Shop opening hours",open_shop_hours.bind(true)))
 	column.add_child(make_button("Community requests",VolunteerRequests.journal.bind(self)))
@@ -2222,6 +2223,7 @@ func end_festival() -> void:
 	refresh_hud()
 
 func enter_shop(service: String, restoring: bool = false) -> void:
+	if service=="Tea Processing Shed":service="Tea Farmhouse" # Older saves and route bookmarks.
 	if service=="Mountain Carpentry":service="Carpentry"
 	if is_instance_valid(perspective): perspective.cancel_outdoor_pan()
 	if not shops.has(service):
@@ -2268,7 +2270,7 @@ func enter_shop(service: String, restoring: bool = false) -> void:
 	fit_region_camera(ShopScript.SIZE)
 	camera.offset = Vector2.ZERO
 	camera.reset_smoothing()
-	say("Approach a rock and press Mine. Walk out the south doorway to leave." if service == "Mine" else ("%s · %s at the marked counter." % [service,ShopScript.SALES[service]] if ShopScript.SALES.has(service) else "Welcome to %s. Approach residents or the counter; walk out the south door to leave." % service))
+	say("Welcome to "+service+".")
 	update_walk(0,false,Vector2.UP)
 	refresh_hud()
 	save_game(false)
@@ -2278,21 +2280,25 @@ func enter_outdoor_door(title:String) -> void:
 	if title=="Home":enter_house()
 	else:enter_shop(title)
 
+func leave_shop() -> void:
+	if location != "shop": return
+	if shop_name == "Upper Floor":
+		set_location(true,ROOM_ORIGIN+FarmBuildings.STAIRS+Vector2(0,90))
+	elif shop_name == "Greenhouse":
+		walk_to_area("farm",FarmBuildings.GREENHOUSE_DOOR+Vector2(0,100))
+	elif shop_name == "Barn":
+		walk_to_area("farm", BARN_DOOR + Vector2(0,110))
+	elif REGIONAL_ROOMS.has(shop_name):
+		walk_to_area(REGIONAL_ROOMS[shop_name][0], REGIONAL_ROOMS[shop_name][1] + Vector2(0,70))
+	else:
+		walk_to_area("town", town.return_point(shop_name))
+
 func check_walk_exits(manual:Vector2=Vector2.ZERO) -> void:
 	if preload("res://OutdoorContinuity.gd").cross(self): return
 	if location == "shop":
 		var point := player.position - SHOP_ORIGIN
 		if point.y > 755 and absf(point.x - 550) < 110:
-			if shop_name == "Upper Floor":
-				set_location(true,ROOM_ORIGIN+FarmBuildings.STAIRS+Vector2(0,90))
-			elif shop_name == "Greenhouse":
-				walk_to_area("farm",FarmBuildings.GREENHOUSE_DOOR+Vector2(0,100))
-			elif shop_name == "Barn":
-				walk_to_area("farm", BARN_DOOR + Vector2(0,110))
-			elif REGIONAL_ROOMS.has(shop_name):
-				walk_to_area(REGIONAL_ROOMS[shop_name][0], REGIONAL_ROOMS[shop_name][1] + (Vector2(0,70) if shop_name == "Onsen Resort" else Vector2(0,70)))
-			else:
-				walk_to_area("town", town.return_point(shop_name))
+			leave_shop()
 		return
 	if festival_active or dialogue_open: return
 	if inside_house:
@@ -2448,7 +2454,7 @@ func resident_room(person: String) -> String:
 	var routine_room=preload("res://ResidentRoutine.gd").room_override(person,day,clock_minutes,is_rainy_day())
 	if routine_room!="@default": return routine_room
 	if is_rainy_day():
-		var shelter={"Seira":"General Store","Keiko":"General Store","Shohei":"Blacksmith","Gen":"Blacksmith","Akira":"Town Hall","Kenji":"Clinic","Aya":"Clinic","Yumi":"Inn","Hana":"Restaurant","Naomi":"Café","Jiro":"Fire Station","Yuta":"Fire Station","Mika":"Tea Farmhouse","Sachiko":"Tea Processing Shed","Ken":"Harbor Homes","Masao":"Fishing Shop","Hiro":"Mountain Lodge","Emi":"Mountain Lodge","Haruka":"Archive","Rei":"Shrine Residence"}
+		var shelter={"Seira":"General Store","Keiko":"General Store","Shohei":"Blacksmith","Gen":"Blacksmith","Akira":"Town Hall","Kenji":"Clinic","Aya":"Clinic","Yumi":"Inn","Hana":"Restaurant","Naomi":"Café","Jiro":"Fire Station","Yuta":"Fire Station","Mika":"Tea Farmhouse","Sachiko":"Tea Farmhouse","Ken":"Harbor Homes","Masao":"Fishing Shop","Hiro":"Mountain Lodge","Emi":"Mountain Lodge","Haruka":"Archive","Rei":"Shrine Residence"}
 		if shelter.has(person): return shelter[person]
 	var morning := clock_minutes < 720
 	var evening := clock_minutes >= 1080
@@ -2465,7 +2471,7 @@ func resident_room(person: String) -> String:
 		"Naomi": return "Café" if clock_minutes >= 720 and clock_minutes < 1140 else ""
 		"Jiro": return "Fire Station" if morning else ""
 		"Yuta": return "Fire Station" if int((day + int(clock_minutes / 360)) % 2) == 0 else ""
-		"Sachiko": return "Tea Farmhouse" if evening else ("Tea Processing Shed" if not morning else "")
+		"Sachiko": return "Tea Farmhouse" if evening or not morning else ""
 		"Mika": return "Tea Farmhouse" if evening else ""
 		"Masao": return "Harbor Homes" if evening else ("Fishing Shop" if not morning else "")
 		"Ken": return "Harbor Homes" if evening else ""
@@ -2571,7 +2577,7 @@ func harvest_tea() -> void:
 		return
 
 func process_tea() -> void:
-	if location != "shop" or shop_name != "Tea Processing Shed": return
+	if location != "shop" or shop_name != "Tea Farmhouse": return
 	if tea_leaves < 2 or packed_tea >= 999:
 		dialogue_text.text = "Bring two handfuls of fresh tea leaves to make a packet."
 		return
@@ -2580,10 +2586,12 @@ func process_tea() -> void:
 	dialogue_text.text = "One packet ready. Leaves: %d · Packets: %d. Ship at your farm for ¥45 each." % [tea_leaves, packed_tea]
 	save_game(false)
 
-func mine_ore() -> void:
+func mine_ore(selected_rock: int = -1) -> void:
 	if location != "shop" or shop_name != "Mine": return
 	for i in range(MINE_SPOTS.size()):
-		if (player.position - SHOP_ORIGIN).distance_to(MINE_SPOTS[i]) >= 60: continue
+		if selected_rock >= 0:
+			if selected_rock != i: continue
+		elif (player.position - SHOP_ORIGIN).distance_to(MINE_SPOTS[i]) >= 60: continue
 		var mineral: String = "Copper" if i % 2 == 0 else "Iron"
 		if ore_picked_days[i] >= day:
 			say("This rock is worked out. Return tomorrow.")

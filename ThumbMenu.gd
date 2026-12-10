@@ -6,7 +6,7 @@ static func enabled()->bool:
 var panel:Control
 var conversation
 var selected:Control
-var outline:ReferenceRect
+var outline:Panel
 var adjusting=false
 var choose:Button
 var choices:Array[Control]=[]
@@ -25,10 +25,12 @@ func install(f,overlay:Control,box:Control):
 	for item in [["‹",step.bind(-1)],["›",step.bind(1)]]:
 		var button=f.make_button(item[0],item[1])
 		button.custom_minimum_size=Vector2(76,64)
+		button.add_theme_font_size_override("font_size",36)
 		button.tooltip_text="Previous choice" if item[0]=="‹" else "Next choice"
 		add_child(button)
 	add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	choose=f.make_button("Choose",activate)
+	preload("res://ButtonArt.gd").apply(choose,true)
 	choose.custom_minimum_size=Vector2(128,64)
 	add_child(choose)
 	if box.get_parent()==overlay:
@@ -69,11 +71,9 @@ func step(amount:int):
 func select_control(control:Control):
 	selected=control
 	if not is_instance_valid(outline):
-		outline=ReferenceRect.new()
-		outline.editor_only=false
+		outline=Panel.new()
 		outline.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		outline.border_color=Color("68502a")
-		outline.border_width=4
+		outline.add_theme_stylebox_override("panel",preload("res://ButtonArt.gd").selection())
 	if outline.get_parent()!=selected:
 		if outline.get_parent():outline.get_parent().remove_child(outline)
 		selected.add_child(outline)

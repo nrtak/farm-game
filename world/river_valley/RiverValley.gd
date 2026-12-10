@@ -10,6 +10,9 @@ const FARM_SAVE="user://river_valley_trial.json"
 const DOG=preload("res://FarmDog.gd")
 const DOG_CARE="Dog care"
 const MENU_ACTIVITIES=["Ship goods","Town Notices","Conversation",DOG_CARE]
+const AUDIO=preload("res://GameAudio.gd")
+var music=AudioStreamPlayer.new()
+var music_focused=true
 var field=preload("res://world/river_valley/ValleyField.gd").new()
 var companion=preload("res://AmbientPet.gd").new()
 var pending_door=""
@@ -48,7 +51,7 @@ const SHIPPING_CRATE=preload("res://world/river_valley/ValleyScenery.gd").SHIPPI
 var shipping_landing:Vector2
 var pending_shipping=false
 var station_board:Sprite2D
-var stations = {"Town Notices":Vector2(906,600),"Tend field":Vector2(135,622),"Fish from pier":Vector2(620,821),"Pick tea":Vector2(833,220),"Visit falls":Vector2(301,167)}
+var stations = {"Town Notices":Vector2(585,337),"Tend field":Vector2(135,622),"Fish from pier":Vector2(620,821),"Pick tea":Vector2(833,220),"Visit falls":Vector2(301,167)}
 var stick=preload("res://Joystick.gd").new()
 var thumb_layout=preload("res://ThumbMenu.gd").enabled()
 var stick_on_right=false
@@ -123,6 +126,11 @@ func _ready():
 	terrain.add_child(companion)
 	var source=preload("res://Farm.gd")
 	var saved=source.read_farm_save(source.session_save_path(FARM_SAVE))
+	if AudioServer.get_bus_index(AUDIO.MUSIC_BUS)<0:
+		AudioServer.add_bus();AudioServer.set_bus_name(AudioServer.bus_count-1,AUDIO.MUSIC_BUS)
+	music.bus=AUDIO.MUSIC_BUS
+	music.volume_db=-10
+	add_child(music)
 	sync_farm(saved.get("interior_progress",{}),saved.get("plots",[]),saved.get("day",1),saved.get("clock_minutes",780))
 	terrain.add_child(actor)
 	var main_save=source.read_farm_save(source.session_save_path("user://draft_save.json"))
@@ -132,7 +140,7 @@ func _ready():
 	actor.setup(character,preload("res://CharacterArt.gd").walk(character))
 	actor.label.hide()
 	ground_character(actor)
-	actor.scale = Vector2.ONE*.13
+	actor.scale = Vector2.ONE*.185
 	actor.position = start_point
 	add_child(camera)
 	camera.make_current()
@@ -187,7 +195,7 @@ func build_world():
 		facade_rects[name_]=preload("res://world/overhead/DoorwayMarker.gd").attach(sprite,name_,actor,foot,ENTRY_RADIUS)
 		footprints.append(facade_rects[name_].grow_individual(-.5,0,-.5,-.3))
 	for p in layout.places:
-		var caption="Station Square · Town Notices" if p[0]=="Station Square" else str(p[0])
+		var caption="Town Hall · Event notices" if p[0]=="Station Square" else str(p[0])
 		add_label_at(from_plan(Vector2(p[1],p[2]))+Vector2(0,13),caption)
 		if p[0]=="Station Square":
 			var pin=TextureRect.new()
@@ -203,29 +211,13 @@ func build_world():
 	art("res://world/town/festival-bandstand.png",from_plan(Vector2(480,674)),43)
 	footprints.append(Rect2(from_plan(Vector2(480,674))-Vector2(16,18),Vector2(32,17)))
 	art("res://world/angled/wide-waterfall-v1.png",from_plan(Vector2(282,153)),52,.91)
-	art("res://world/angled/tidepool-cove-v1.png",from_plan(Vector2(384,806)),88,.5).z_index=5
+	art("res://world/angled/tidepool-cove-v1.png",from_plan(Vector2(427,800)),48,.5).z_index=5
 	for pixel in COVE.WATER_PIXELS:
-		basin.append(from_plan(Vector2(384,806))+(pixel-COVE.BASIN_SIZE*.5)*(88.0/COVE.BASIN_SIZE.x))
+		basin.append(from_plan(Vector2(427,800))+(pixel-COVE.BASIN_SIZE*.5)*(48.0/COVE.BASIN_SIZE.x))
 	for deck in bridge_decks:add_deck(deck,false)
 	add_deck(pier,true)
-	var rng=RandomNumberGenerator.new()
-	rng.seed=2450
 	var crests=[[from_plan(Vector2(354,112)),164.0,true],[from_plan(Vector2(518,115)),148.0,false],[from_plan(Vector2(653,118)),155.0,true]]
 	preload("res://world/overhead/MountainRange.gd").plant(terrain,crests,4)
-	for g in layout.groves:
-		for i in range(g[4]):
-			var angle=rng.randf()*TAU
-			var offset=Vector2(cos(angle)*g[2],sin(angle)*g[3])*sqrt(rng.randf())
-			var foot=from_plan(Vector2(g[0],g[1])+offset)
-			if planted_or_rocky_north(foot) or not dry(foot) or near_road(foot,18):continue
-			var width=rng.randf_range(18,28)
-			if tree_covers_building(foot,width):continue
-			var tree=GARDEN.create(0,foot,Transform2D.IDENTITY,Vector2.ZERO,width)
-			tree.z_index=1000+roundi(foot.y)
-			terrain.add_child(tree)
-			var cell=Vector2i(foot/24)
-			if not tree_grid.has(cell):tree_grid[cell]=[]
-			tree_grid[cell].append(foot)
 	for b in layout.buildings:
 		var foot=from_plan(Vector2(b[1],b[2]))
 		var planter=GARDEN.create(2,foot+Vector2(b[3]*.51,0),Transform2D.IDENTITY,Vector2.ZERO,6.3)
@@ -241,12 +233,6 @@ func build_world():
 			footprints.append(Rect2(foot-Vector2(5,2),Vector2(10,2)))
 	var square=preload("res://world/town/CompassPaving.gd").new()
 	square.position=from_plan(Vector2(924,584));square.scale=Vector2.ONE*.09;square.z_index=2;terrain.add_child(square)
-	for raw in [Vector2(460,686),Vector2(494,689),Vector2(551,568),Vector2(657,485)]:
-		var foot=from_plan(raw)
-		var bench=GARDEN.create(1,foot,Transform2D.IDENTITY,Vector2.ZERO,13)
-		bench.z_index=1000+roundi(foot.y)
-		terrain.add_child(bench)
-		footprints.append(Rect2(foot-Vector2(5.5,3.2),Vector2(11,3.2)))
 
 func make_contact_shadow()->GradientTexture2D:
 	var gradient=Gradient.new()
@@ -271,10 +257,18 @@ func ground_character(person:Node2D):
 	person.move_child(shadow,0)
 
 func sync_farm(progress:Dictionary,plots:Array,day:int,minute:float):
+	var track="res://assets/audio/music-"+AUDIO.seasonal_score(day)+".wav"
+	var gain=clampf(float(progress.get("comfort",{}).get("music_volume",.45)),0,1)
+	var bus=AudioServer.get_bus_index(AUDIO.MUSIC_BUS)
+	AudioServer.set_bus_volume_db(bus,linear_to_db(maxf(.00001,gain)))
+	AudioServer.set_bus_mute(bus,gain==0)
+	if music.stream==null or music.stream.resource_path!=track:
+		music.stream=AUDIO.loop_stream(track)
+		AUDIO.start_player(music)
 	var dog=progress.get("dog",{})
 	companion.visible=dog is Dictionary and dog.get("adopted",false) and DOG.home_area(day,minute)=="farm"
 	if companion.visible:
-		companion.scale=Vector2.ONE*(.17 if DOG.grown(dog,day) else .13)
+		companion.scale=Vector2.ONE*(.23*DOG.art_scale(DOG.grown(dog,day)))
 		companion.update_shiba()
 	field.sync(self,plots,int(progress.get("restoration",0)))
 
@@ -285,7 +279,7 @@ func build_residents():
 		var person=preload("res://Npc.gd").new()
 		terrain.add_child(person)
 		person.setup(spec[0],preload("res://CharacterArt.gd").walk(spec[0]))
-		person.scale=Vector2.ONE*.109
+		person.scale=Vector2.ONE*.155
 		person.label.hide()
 		ground_character(person)
 		person.position=from_plan(spec[1])
@@ -490,18 +484,10 @@ func build_hud():
 	activity_return.hide()
 	visitor_layer.layer=4
 	visitor_layer.hide()
-	var button_style=paper.duplicate()
-	button_style.bg_color=Color("f3d7a1")
 	for button in [map_button,action,activity_return]:
 		button.custom_minimum_size=Vector2(80,60)
 		button.add_theme_font_size_override("font_size",18)
-		button.add_theme_stylebox_override("normal",button_style)
-		for state in ["font_color","font_hover_color","font_pressed_color"]:
-			button.add_theme_color_override(state,Color("4b392c"))
-		var pressed=button_style.duplicate()
-		pressed.bg_color=Color("dbb77e")
-		button.add_theme_stylebox_override("hover",button_style)
-		button.add_theme_stylebox_override("pressed",pressed)
+		preload("res://ButtonArt.gd").apply(button,button==action)
 	layout_hud()
 	get_viewport().size_changed.connect(layout_hud)
 
@@ -610,7 +596,7 @@ func update_map_view():
 
 func update_camera():
 	var display=get_viewport_rect().size
-	var zoom_level=minf(display.x/(world_extent.x+20),display.y/(world_extent.y+14)) if viewing else clampf(display.y/112.0,3.7,7.2)
+	var zoom_level=minf(display.x/(world_extent.x+20),display.y/(world_extent.y+14)) if viewing else clampf(display.y/92.0,4.5,8.8)
 	camera.zoom=Vector2.ONE*zoom_level
 	var half=display/(2*zoom_level)
 	if viewing:camera.position=world_extent*.5
@@ -676,6 +662,7 @@ func _unhandled_input(event):
 		get_viewport().set_input_as_handled()
 
 func _physics_process(dt):
+	music.stream_paused=not music_focused or (visitor_layer.visible and is_instance_valid(game) and game.paused_by_player)
 	if not playing:return
 	if visitor_layer.visible:
 		activity_return.visible=not activity.is_empty() and activity not in MENU_ACTIVITIES and not game.dialogue_open
@@ -754,6 +741,7 @@ func create_visitor():
 	# Separate collision world, camera, HUD, and save from the layout trial.
 	port.world_2d=World2D.new()
 	game=load("res://Main.tscn").instantiate()
+	game.set_meta("valley_score",true)
 	game.SAVE_FILE=FARM_SAVE
 	port.add_child(game)
 	if game.choosing_character:game.choose_character(actor.first_name)
@@ -863,6 +851,8 @@ func leave_place():
 	refresh()
 
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:music_focused=true
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		music_focused=false
 		path.clear()
 		clear_intent()

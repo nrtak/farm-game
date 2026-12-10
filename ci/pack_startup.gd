@@ -31,7 +31,7 @@ func run() -> void:
 		assert(load("res://world/angled/"+art+".png")!=null,"Build 302 artwork exported: "+art)
 	assert(game.CROPS.size()==19,"Seasonal crop catalog exported")
 	game.interior_progress.story={"intro":true}
-	game.enter_shop("Tea Processing Shed",true)
+	game.enter_shop("Tea Farmhouse",true)
 	game.tea_leaves=1
 	preload("res://TeaTasting.gd").open(game)
 	preload("res://TeaTasting.gd").serve(game,0,0)

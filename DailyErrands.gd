@@ -3,7 +3,7 @@ const JOBS := [
 	{"title":"Village rounds","stops":["Clinic","General Store"],"hint":"Stop inside the clinic and store."},
 	{"title":"Harbor check-in","stops":["harbor","Fishing Shop"],"hint":"Visit the harbor and fishing shop."},
 	{"title":"Mountain rounds","stops":["mountain","Onsen Resort"],"hint":"Visit the mountain and onsen reception."},
-	{"title":"Tea country visit","stops":["tea","Tea Processing Shed"],"hint":"Visit tea country and the processing shed."}
+	{"title":"Tea country visit","stops":["tea","Tea Farmhouse"],"hint":"Visit tea country and the farmhouse."}
 ]
 static func current(farm) -> Dictionary:
 	return JOBS[(farm.day-1)%JOBS.size()]
@@ -12,6 +12,9 @@ static func state(farm) -> Dictionary:
 	if int(entry.get("day",0)) != farm.day:
 		entry={"day":farm.day,"accepted":false,"claimed":false,"visited":[]}
 		farm.interior_progress.daily_errand=entry
+	if "Tea Processing Shed" in entry.visited:
+		entry.visited.erase("Tea Processing Shed")
+		if "Tea Farmhouse" not in entry.visited:entry.visited.append("Tea Farmhouse")
 	return entry
 static func visit(farm,place: String) -> void:
 	var entry := state(farm)

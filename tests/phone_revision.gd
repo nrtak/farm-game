@@ -11,11 +11,11 @@ func run():
 		if f.location=="mountain":break
 	assert(f.location=="mountain","Walk west from tea arrival through exit")
 	f.check_walk_exits();assert(f.location=="mountain","Return does not bounce back to tea")
-	for name in ["Tea Farmhouse","Tea Processing Shed"]:
-		var door:Vector2=f.REGIONAL_ROOMS[name][1]
-		f.travel_to("tea",Vector2(1280,675),false);await physics_frame
-		f.polish.plan(f.REGION_ORIGINS.tea+door)
-		assert(not f.polish.path.is_empty(),"New tea frontage has a reachable entrance")
+	assert(not f.REGIONAL_ROOMS.has("Tea Processing Shed"))
+	var door:Vector2=f.REGIONAL_ROOMS["Tea Farmhouse"][1]
+	f.travel_to("tea",Vector2(1280,675),false);await physics_frame
+	f.polish.plan(f.REGION_ORIGINS.tea+door)
+	assert(not f.polish.path.is_empty(),"New tea frontage has a reachable entrance")
 	f.travel_to("farm",f.SHIPPING_BOX+Vector2(0,50),false);await physics_frame
 	assert(f.polish.clear_position(f.player.position),"Shipping approach clear")
 	assert(f.interaction_action()=="shipping","Shipping remains usable beside fields")

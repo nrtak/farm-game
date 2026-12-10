@@ -24,8 +24,8 @@ func run():
  f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=780
  var origin=f.REGION_ORIGINS.harbor
- f.travel_to("harbor",Vector2(420,330),false);await physics_frame
- var start=Vector2(100,225);var finish=Vector2(420,330);var bad=[]
+ f.travel_to("harbor",Vector2(760,679),false);await physics_frame
+ var start=Vector2(1000,704);var finish=Vector2(760,679);var bad=[]
  for i in range(161):
   var point=start.lerp(finish,i/160.0)
   if not f.polish.clear_position(origin+point):bad.append(point)
@@ -40,9 +40,9 @@ func run():
    f.player.move_and_slide();f.polish.constrain_motion(before);f.check_walk_exits()
    if f.player.position.distance_to(target)<5:break
   check(f.player.position.distance_to(target)<5,"Manual walking crosses the old invisible edge in both directions")
- var cove_target=origin+Vector2(-480,200)
+ var cove_target=origin+Vector2(965,709)
  var town_target=f.TOWN_ORIGIN+f.town.safe_point(f.town.G.project(Vector2(300,910)))
- f.travel_to("harbor",Vector2(-480,200),false);f.save_game(false);f.load_game();await physics_frame
+ f.travel_to("harbor",Vector2(965,709),false);f.save_game(false);f.load_game();await physics_frame
  follow(town_target,"Saved tidepool position to village")
  check(f.location=="town","Return trip actually arrives in village")
  follow(cove_target,"Village back to tidepools")

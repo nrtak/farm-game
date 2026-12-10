@@ -1,22 +1,44 @@
 extends RefCounted
-# Each room has a wall display, a second side fixture and a smaller furnishing
-# for the working or waiting area beside the central aisle.
+# Keep supplemental displays against a wall and leave the working aisle open.
 const PALETTES = {
- "Police Box":["case_files","notice","bench"], "Town Hall":["records","books","table"],
- "Fire Station":["equipment","turnout","bench"], "Archive":["books","records","reading"],
- "School":["books","storage","desk"], "Clinic":["supplies","medicine","bench"],
- "Veterinarian":["supplies","medicine","bench"], "General Store":["produce","storage","produce"],
- "Ranch":["crate","tack","storage"], "Barn":["tack","storage","crate"],
- "Greenhouse":["produce","tools","display"], "Mine":["tools","storage","crate"],
- "Blacksmith":["tools","storage","workbench"], "Carpentry":["storage","tools","workbench"],
- "Mountain Carpentry":["storage","tools","workbench"], "Tea Processing Shed":["storage","tea","display"],
- "Tea Farmhouse":["tea","books","table"], "Shrine Residence":["books","tea","reading"],
- "Onsen Resort":["linen","supplies","bench"], "Fishing Shop":["tackle","storage","workbench"],
- "Restaurant":["pantry","display","table"], "Café":["display","pantry","table"],
- "Hiro Cabin":["storage","tackle","reading"], "Harbor Homes":["linen","books","reading"],
- "Inn":["linen","books","reading"], "Mountain Lodge":["storage","books","reading"],
- "Upper Floor":["books","linen","reading"]
+ "Police Box":["case_files","notice"],
+ "Town Hall":["records","books"],
+ "Fire Station":["equipment","turnout"],
+ "Archive":["books","records"],
+ "School":["books","storage"],
+ "Clinic":["supplies","medicine"],
+ "Veterinarian":["supplies","medicine"],
+ "General Store":["produce","storage"],
+ "Ranch":["crate","tack"],
+ "Barn":["tack","storage"],
+ "Greenhouse":["produce","tools"],
+ "Shrine Residence":["books","tea"],
+ "Onsen Resort":["linen","supplies"],
+ "Fishing Shop":["tackle","storage"],
+ "Restaurant":["pantry","display"],
+ "Café":["display","pantry"],
+ "Hiro Cabin":["storage","tackle"],
+ "Harbor Homes":["linen","books"],
+ "Inn":["linen","books"],
+ "Mountain Lodge":["storage","books"],
+ "Upper Floor":["books","linen"]
 }
+const WALL_DISPLAYS = {"Police Box":["case_files","notice","bench"],
+ "Town Hall":["records","notice","bench"],
+ "Fire Station":["turnout","equipment"],
+ "Clinic":["medicine","supplies","bench"],
+ "Veterinarian":["supplies","tack","medicine"],
+ "Archive":["books","reading","records"],
+ "General Store":["produce","display","storage"],
+ "Restaurant":["pantry","table","display"],
+ "Café":["display","table","pantry"],
+ "Fishing Shop":["tackle","storage"],
+ "Inn":["linen","reading","table"],
+ "Mountain Lodge":["storage","reading","books"],
+ "Shrine Residence":["tea","books","reading"],
+ "Harbor Homes":["linen","tackle","table"],
+ "Hiro Cabin":["tackle","books","storage"],
+ "Upper Floor":["linen","books","reading"]}
 const NORTH = "interior-north"
 const SPECIAL = "interior-special"
 const ITEMS = {
@@ -30,22 +52,13 @@ const ITEMS = {
  "linen":[SPECIAL,5], "tackle":[SPECIAL,14], "pantry":[SPECIAL,2]
 }
 static func plan(room:String,existing:Array)->Dictionary:
- var items:Array=PALETTES.get(room,[])
  var result={}
- if items.is_empty():return result
- var spaces=[Rect2(125,407,135,95),Rect2(840,407,135,95),Rect2(343,558,112,93)]
- if room=="Greenhouse":spaces=[Rect2(125,470,100,80),Rect2(865,340,105,95),Rect2(326,635,115,80)]
- if room=="Mine":spaces=[Rect2(125,389,110,75),Rect2(865,394,110,80),Rect2(325,625,110,75)]
- var companion={"Police Box":"crate","Archive":"bookstand","School":"desk","Café":"table","Restaurant":"table","Clinic":"reading","Barn":"storage","Tea Farmhouse":"tea"}.get(room,items[0])
- spaces.append(Rect2(650,465,128,92) if room!="Greenhouse" else Rect2(650,628,128,80))
- var choices=items+[companion]
- if room=="Onsen Resort":spaces[2]=Rect2(365,552,90,95)
- for i in range(spaces.size()):
-  # Preserve the standing space behind the general store counter.
-  if room=="General Store" and i==1:continue
+ var items:Array=PALETTES.get(room,[])
+ var spaces=[Rect2(125,407,135,95),Rect2(840,407,135,95)]
+ for i in range(mini(spaces.size(),items.size())):
   var footprint:Rect2=spaces[i]
   var clear=true
   for other:Rect2 in existing:
    if other.grow(40).intersects(footprint):clear=false;break
-  if clear:result[footprint]=ITEMS[choices[i]]
+  if clear:result[footprint]=ITEMS[items[i]]
  return result

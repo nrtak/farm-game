@@ -10,7 +10,7 @@ func run():
 	assert((f.perspective.BASIS*f.farmer.transform).y.normalized().dot(Vector2.DOWN)>.999,"Town return keeps farmer upright on screen")
 	var town_height=(f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()).size.y
 	assert(absf(town_height-harbor_height)<2,"Town return preserves displayed character size")
-	assert(town_height>f.get_viewport_rect().size.y*.12 and town_height<f.get_viewport_rect().size.y*.25,"Character remains readable without dominating the phone view")
+	assert(town_height>f.get_viewport_rect().size.y*.24 and town_height<f.get_viewport_rect().size.y*.36,"Character remains readable without dominating the phone view")
 	for area in f.regions:
 		for title in preload("res://ApprovedMapLayout.gd").doors(area):
 			assert(f.REGIONAL_ROOMS[title][1]==preload("res://ApprovedMapLayout.gd").doors(area)[title],"Artwork and automatic doorway agree")
@@ -21,14 +21,18 @@ func run():
 		if child.get_script()==preload("res://PhonePresentation.gd"):phone_ui=child
 	f.player.position=npc.global_position+Vector2(0,40)
 	f.camera.force_update_scroll();await process_frame;await process_frame
-	assert(phone_ui.speech.visible,"Nearby resident has a talk indicator")
-	var talk_rect=phone_ui.speech.get_global_rect()
+	assert(phone_ui.indoor_commands.people.visible,"Nearby resident has a talk indicator")
+	var talk_rect=phone_ui.indoor_commands.people.get_global_rect()
 	assert(talk_rect.get_center().x>f.get_viewport_rect().size.x*.75,"Talk stays within right-hand reach")
 	npc.position.x+=18
 	phone_ui._process(0)
-	assert(phone_ui.speech.get_global_rect()==talk_rect,"Talk stays docked as the resident moves")
+	assert(phone_ui.indoor_commands.people.get_global_rect()==talk_rect,"Talk stays docked as the resident moves")
 	f.produce.Turnip=2;f.held_gift="Turnip"
-	phone_ui.speech.pressed.emit();await process_frame
+	phone_ui.indoor_commands.people.pressed.emit();await process_frame
+	if f.held_gift!="":
+		for option in f.dialogue_panel.find_children("*","Button",true,false):
+			if option.text==npc.first_name:option.pressed.emit();break
+		await process_frame
 	assert(f.produce.Turnip==1 and f.held_gift.is_empty(),"Talking gives exactly one held item")
 	f.close_dialogue();f.held_gift="Turnip";f.start_conversation(npc);await process_frame
 	assert(f.produce.Turnip==1,"Daily gift guard preserves the second item")

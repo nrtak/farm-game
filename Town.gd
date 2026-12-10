@@ -26,7 +26,6 @@ const EXTRA_DIALOGUE := {
     "Renji": ["I'm Renji. I run the town ranch and help farmers choose their livestock.", "Visit the ranch for animals and feed. Your new animals settle straight into your barn."],
     "Midori": ["I'm Midori, the town veterinarian. I help keep your farm animals comfortable.", "Bring your questions to the veterinary clinic. I can arrange a wellness visit for your barn."]
 }
-const REST_BENCHES := [Rect2(1540, 562.963, 105, 23.7037), Rect2(1400, 590, 105, 23.7037)]
 var solids: Array[Rect2] = []
 var navigation := AStarGrid2D.new()
 var walk_obstacles:Dictionary={}

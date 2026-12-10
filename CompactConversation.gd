@@ -22,13 +22,8 @@ func setup(box:PanelContainer,content:VBoxContainer,portrait:Texture2D,dismiss:C
 	panel=box
 	column=content
 	body=column.get_child(1)
-	var paper=StyleBoxFlat.new()
-	paper.bg_color=Color("f3ddba")
-	paper.border_color=Color("b98e60")
-	paper.set_border_width_all(3)
-	paper.set_corner_radius_all(10)
-	for side in [SIDE_LEFT,SIDE_RIGHT]:paper.set_content_margin(side,14)
-	for side in [SIDE_TOP,SIDE_BOTTOM]:paper.set_content_margin(side,9)
+	var paper=preload("res://ButtonArt.gd").panel()
+	paper.border_color=Color("819d89")
 	panel.add_theme_stylebox_override("panel",paper)
 	var row=column.get_parent()
 	row.add_theme_constant_override("separation",14)
@@ -80,15 +75,7 @@ func page_button(caption:String,hint:String,action:Callable)->Button:
 	button.text=caption
 	button.tooltip_text=hint
 	button.custom_minimum_size=Vector2(62,44)
-	var normal=StyleBoxFlat.new()
-	normal.bg_color=Color("3d6556") if caption=="Next ›" else Color("e7cda2")
-	normal.set_corner_radius_all(6)
-	normal.set_border_width_all(2)
-	normal.border_color=Color("775f42")
-	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",normal)
-	button.add_theme_color_override("font_color",Color("fff4dd") if caption=="Next ›" else Color("493526"))
-	button.add_theme_color_override("font_hover_color",Color("fff4dd") if caption=="Next ›" else Color("493526"))
+	preload("res://ButtonArt.gd").apply(button,caption=="Next ›")
 	button.pressed.connect(action)
 	pager.add_child(button)
 	return button

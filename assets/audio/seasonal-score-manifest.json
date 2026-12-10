@@ -7,22 +7,22 @@
     {
       "season": "spring",
       "file": "music-spring.wav",
-      "bpm": 111,
-      "seconds": 103.784,
+      "bpm": 90,
+      "seconds": 128.0,
       "peak": 0.7,
       "melody_midi_range": [
-        62,
-        78
+        55,
+        71
       ],
       "channels": 2,
-      "rms": 0.09629,
+      "rms": 0.13929,
       "theme": "spring",
       "bars": 48,
       "voices": [
-        "mandolin",
-        "plucked guitar",
+        "fingerpicked nylon",
+        "muted acoustic guitar",
         "upright bass",
-        "hammered strings",
+        "soft stereo pad",
         "brushed percussion"
       ],
       "loop_delta": 0.0
@@ -30,22 +30,22 @@
     {
       "season": "summer",
       "file": "music-summer.wav",
-      "bpm": 119,
-      "seconds": 96.807,
+      "bpm": 94,
+      "seconds": 122.553,
       "peak": 0.7,
       "melody_midi_range": [
-        67,
-        83
+        57,
+        73
       ],
       "channels": 2,
-      "rms": 0.09937,
+      "rms": 0.1449,
       "theme": "summer",
       "bars": 48,
       "voices": [
-        "dulcimer",
-        "plucked guitar",
+        "fingerpicked nylon",
+        "muted acoustic guitar",
         "upright bass",
-        "hammered strings",
+        "soft stereo pad",
         "brushed percussion"
       ],
       "loop_delta": 0.0
@@ -53,22 +53,22 @@
     {
       "season": "autumn",
       "file": "music-autumn.wav",
-      "bpm": 102,
-      "seconds": 112.941,
+      "bpm": 84,
+      "seconds": 137.143,
       "peak": 0.7,
       "melody_midi_range": [
-        59,
-        72
+        52,
+        65
       ],
       "channels": 2,
-      "rms": 0.08795,
+      "rms": 0.14981,
       "theme": "autumn",
       "bars": 48,
       "voices": [
-        "nylon",
-        "plucked guitar",
+        "fingerpicked nylon",
+        "muted acoustic guitar",
         "upright bass",
-        "hammered strings",
+        "soft stereo pad",
         "brushed percussion"
       ],
       "loop_delta": 0.0
@@ -76,22 +76,22 @@
     {
       "season": "winter",
       "file": "music-winter.wav",
-      "bpm": 94,
-      "seconds": 122.553,
+      "bpm": 78,
+      "seconds": 147.692,
       "peak": 0.7,
       "melody_midi_range": [
-        64,
-        77
+        54,
+        67
       ],
       "channels": 2,
-      "rms": 0.08366,
+      "rms": 0.13512,
       "theme": "winter",
       "bars": 48,
       "voices": [
-        "dulcimer",
-        "plucked guitar",
+        "fingerpicked nylon",
+        "muted acoustic guitar",
         "upright bass",
-        "hammered strings",
+        "soft stereo pad",
         "brushed percussion"
       ],
       "loop_delta": 0.0

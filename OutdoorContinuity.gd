@@ -100,8 +100,6 @@ static func footprint(f,area:String)->PackedVector2Array:
   poly=PackedVector2Array([land.position,Vector2(land.end.x,land.position.y),land.end,Vector2(land.position.x,land.end.y)])
  if area=="harbor":
   poly=Geometry2D.merge_polygons(poly,f.regions.harbor.HARBOR_HEADLAND)[0]
-  var joined=Geometry2D.merge_polygons(poly,preload("res://world/angled/TidepoolCove.gd").land())
-  if joined.size()==1:poly=joined[0]
  for i in range(poly.size()):poly[i]+=origin
  var bounds=Rect2(poly[0],Vector2.ZERO)
  for vertex in poly:bounds=bounds.expand(vertex)

@@ -33,19 +33,13 @@ func _ready():
   plant_frontage(b)
  decorate_square(layout)
  decorate_station_yard(layout)
- place_decoration("garden",Rect2(610,640,644,614),Vector2(322,550),Vector2(510,380),140)
  for e in G.EXITS:
   if e[0]!="Farm":
    var point=e[1]+Vector2(95,55)
    var sign=preload("res://world/angled/DirectionSign.gd").new();sign.destination=e[0];sign.points_left=true;sign.position=G.project(point);sign.z_index=int(sign.position.y/10);add_child(sign)
- # Cluster planting in unused lawn while preserving the streets and door approaches.
- for p in preload("res://world/town/VillageGardens.gd").sites(layout):
-  if G.on_road(p,layout):continue
-  place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),p,85)
- # A broken windbreak follows the outer lawn down to the farm.
- for y in [821,916,1080,1180,1300,1430,1540]:
-  var x=lerpf(2588,2220,clampf((y-712.0)/608.0,0.0,1.0))
-  place_decoration("garden",Rect2(0,655,600,599),Vector2(300,575),Vector2(x+36,y),83+9*sin(y))
+ for foot in get_parent().garden_sites:
+  var tree=preload("res://world/overhead/PaintedGarden.gd").create(0,G.project(foot),Transform2D.IDENTITY,Vector2.ZERO,76)
+  tree.z_as_relative=true;tree.z_index=int(G.project(foot).y/10);add_child(tree)
  place_sign("Festival Green",Vector2(layout.noticeboard[0],layout.noticeboard[1]))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
  var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
@@ -122,12 +116,6 @@ func place_building(b:Array,buildings:Array):
  sprite.position=sprite.position*factor+foot
  sprite.z_as_relative=true;sprite.z_index=int(foot.y/10)-1
  sprite.set_meta("entrance",foot);town_layer.add_child(sprite);building_sprites.append(sprite)
-func place_decoration(sheet:String,region:Rect2,anchor:Vector2,point:Vector2,width:float):
- if sheet=="garden" and region.position.y>650:
-  var tree=preload("res://world/overhead/PaintedGarden.gd").create(0,G.project(point),Transform2D.IDENTITY,Vector2.ZERO,width)
-  tree.z_as_relative=true;tree.z_index=int(G.project(point).y/10);add_child(tree);return
- var sprite=Sprite2D.new();sprite.texture=atlas(sheet,region);sprite.centered=false;sprite.scale=Vector2.ONE*(width/region.size.x)
- sprite.position=G.project(point)-anchor*sprite.scale;sprite.z_index=int(G.project(point).y/10);town_layer.add_child(sprite)
 func place_sign(text:String,point:Vector2):
  var sign=Label.new();sign.text=text;sign.position=G.project(point)-Vector2(45,35);sign.z_index=int(G.project(point).y/10)
  sign.add_theme_font_size_override("font_size",14);sign.add_theme_color_override("font_color",Color("473827"))

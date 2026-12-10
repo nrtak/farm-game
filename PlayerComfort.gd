@@ -122,12 +122,9 @@ static func illustrate_button(entry:Button,index:int):
 	entry.add_theme_constant_override("h_separation",12)
 	entry.add_theme_font_size_override("font_size",22)
 	entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	entry.custom_minimum_size.y=51
+	entry.custom_minimum_size.y=55
 	for state in ["normal","hover","pressed"]:
 		var box=entry.get_theme_stylebox(state).duplicate()
-		box.bg_color=Color("fff3d5") if state=="normal" else Color("ecd4a3")
-		box.border_color=Color("b7a079")
-		box.set_border_width_all(1)
 		box.content_margin_top=3
 		box.content_margin_bottom=3
 		entry.add_theme_stylebox_override(state,box)
@@ -140,36 +137,60 @@ static func menu_group(list:VBoxContainer,title:String)->GridContainer:
 	list.add_child(label)
 	var grid=GridContainer.new()
 	grid.columns=2
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",6)
 	list.add_child(grid)
 	return grid
 
 static func open_settings(f) -> void:
 	f.close_dialogue()
 	var c=f.make_modal("Settings & menu")
-	f.limit_modal_width(770)
-	c.add_theme_constant_override("separation",6)
+	f.limit_modal_width(912)
 	var list=settings_list(f,c)
-	list.add_theme_constant_override("separation",2)
+	f.dialogue_panel.get_child(0).offset_top=-minf(375,f.get_viewport_rect().size.y-118)
+	list.add_theme_constant_override("separation",8)
 	var row=c.get_parent()
+	var cover=PanelContainer.new()
+	var card=preload("res://ButtonArt.gd").panel()
+	card.bg_color=Color("285746")
+	card.shadow_size=0
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:card.set_content_margin(side,12)
+	cover.add_theme_stylebox_override("panel",card)
+	var content=VBoxContainer.new()
+	content.add_theme_constant_override("separation",8)
+	cover.add_child(content)
 	var picture=TextureRect.new()
 	picture.texture=preload("res://assets/tea-blossom-hills-icon.png")
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var resize_picture=func():
-		var width=f.get_viewport_rect().size.x
-		picture.visible=width>=840
-		picture.custom_minimum_size.x=170.0 if picture.visible else 0.0
-	row.add_child(picture)
-	row.move_child(picture,0)
-	f.get_viewport().size_changed.connect(resize_picture)
-	picture.tree_exiting.connect(func(): f.get_viewport().size_changed.disconnect(resize_picture))
-	resize_picture.call()
+	content.add_child(picture)
+	var date=Label.new()
+	date.text=f.calendar_text().replace("  |  "," · ")
+	date.add_theme_color_override("font_color",Color("fff9e3"))
+	date.add_theme_font_size_override("font_size",17)
+	date.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(date)
+	row.add_child(cover)
+	row.move_child(cover,0)
+	var heading:Label=c.get_child(0)
+	var fit_cover=func():
+		cover.visible=f.get_viewport_rect().size.x>=840
+		cover.custom_minimum_size.x=218 if cover.visible else 0
+		var parent:Control=content if cover.visible else c
+		if heading.get_parent()!=parent:
+			heading.reparent(parent,false)
+			parent.move_child(heading,1 if cover.visible else 0)
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if cover.visible else HORIZONTAL_ALIGNMENT_LEFT
+		heading.add_theme_color_override("font_color",Color("fff9e3") if cover.visible else Color("224b3e"))
+	f.get_viewport().size_changed.connect(fit_cover)
+	cover.tree_exiting.connect(func():f.get_viewport().size_changed.disconnect(fit_cover))
+	fit_cover.call()
 	var prefs=menu_group(list,"Preferences")
 	prefs.add_child(f.make_button("Controls & readability",open_controls.bind(f)))
 	prefs.add_child(f.make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(f)))
-	var play=menu_group(list,"Farm")
+	var play=menu_group(list,"Farm & valley")
 	play.add_child(f.make_button("Farm journal",preload("res://EverydayLife.gd").journal.bind(f)))
 	play.add_child(f.make_button("Routes",func(): f.close_dialogue();f.open_map()))
 	play.add_child(f.make_button("Field guide",func(): f.close_dialogue();f.open_guide()))
@@ -177,20 +198,24 @@ static func open_settings(f) -> void:
 		play.add_child(f.make_button("Try River Valley",func():
 			f.save_game(false)
 			f.get_tree().change_scene_to_file("res://world/river_valley/RiverValley.tscn")))
-	play.add_child(f.make_button("Pause",func(): f.close_dialogue();f.toggle_pause()))
-	play.add_child(f.make_button("Save farm",func(): f.close_dialogue();f.save_game()))
 	var symbols={"Controls & readability":0,"Music & sound":1,"Farm journal":2,"Routes":3,"Field guide":4,"Try River Valley":5,"Pause":6,"Save farm":7}
 	for grid in [prefs,play]:
 		for entry in grid.get_children():
 			illustrate_button(entry,symbols[entry.text])
+	var footer=HBoxContainer.new()
+	footer.add_theme_constant_override("separation",8)
+	c.add_child(footer)
+	for entry in [["Pause",6,func():f.close_dialogue();f.toggle_pause()],["Save farm",7,func():f.close_dialogue();f.save_game()]]:
+		var button=f.make_button(entry[0],entry[2])
+		illustrate_button(button,entry[1])
+		button.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		footer.add_child(button)
+	footer.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var resume=f.make_button("Return to game",f.close_dialogue)
 	illustrate_button(resume,10)
 	resume.size_flags_horizontal=Control.SIZE_SHRINK_END
-	var resume_style=resume.get_theme_stylebox("normal").duplicate()
-	resume_style.bg_color=Color("dce6cc")
-	resume_style.border_color=Color("a1b48b")
-	resume.add_theme_stylebox_override("normal",resume_style)
-	c.add_child(resume)
+	preload("res://ButtonArt.gd").apply(resume,true)
+	footer.add_child(resume)
 
 static func open_controls(f):
 	f.close_dialogue()
@@ -200,6 +225,7 @@ static func open_controls(f):
 	var names={"large_stick":"Larger joystick","right_stick":"Right-hand joystick","gentle_stick":"Gentler joystick","large_text":"Larger dialogue text"}
 	for key in names:
 		var option=CheckButton.new()
+		preload("res://ButtonArt.gd").apply(option)
 		option.text=names[key]
 		option.custom_minimum_size.y=54
 		option.button_pressed=s.get(key,false)

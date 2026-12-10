@@ -4,7 +4,7 @@ const BLENDS := ["Fresh green", "Roasted", "Strong green"]
 const BREWS := ["Cool water · short steep", "Hot water · short steep", "Hot water · long steep"]
 const PREFERENCES := [0,1,0,1,2,2]
 static func available(farm) -> bool:
-	return farm.location=="shop" and farm.shop_name=="Tea Processing Shed"
+	return farm.location=="shop" and farm.shop_name=="Tea Farmhouse"
 static func guest_index(farm) -> int:
 	return posmod(farm.day-1,GUESTS.size())
 static func open(farm) -> void:

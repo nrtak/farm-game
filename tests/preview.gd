@@ -59,7 +59,7 @@ func run() -> void:
 		farm.toast_time = 0
 		farm.refresh_hud()
 		await capture(farm, area)
-	for service in ["General Store", "Blacksmith", "Café", "Inn", "Clinic", "Town Hall", "Police Box", "Fire Station", "Archive", "Shrine Residence", "Mountain Lodge", "Tea Farmhouse", "Tea Processing Shed", "Harbor Homes", "Fishing Shop", "Hiro Cabin"]:
+	for service in ["General Store", "Blacksmith", "Café", "Inn", "Clinic", "Town Hall", "Police Box", "Fire Station", "Archive", "Shrine Residence", "Mountain Lodge", "Tea Farmhouse", "Harbor Homes", "Fishing Shop", "Hiro Cabin"]:
 		farm.clock_minutes = 800
 		if service == "Archive": farm.lost_item_stage = 1
 		farm.enter_shop(service)
@@ -106,7 +106,7 @@ func run() -> void:
 		farm.close_dialogue()
 		await process_frame
 		farm.clock_minutes = 800
-		for service in ["Tea Farmhouse", "Tea Processing Shed", "Harbor Homes", "Fishing Shop", "Hiro Cabin"]:
+		for service in ["Tea Farmhouse", "Harbor Homes", "Fishing Shop", "Hiro Cabin"]:
 			farm.enter_shop(service)
 			farm.toast_time = 0
 			farm.refresh_hud()

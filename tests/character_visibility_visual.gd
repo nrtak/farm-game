@@ -70,7 +70,7 @@ func run():
     var regions=regions_for(prop,[body(npc.sprite,layer.B)],layer.B)
     if not regions.is_empty():hidden.append(str(prop.get_meta("art_index",-1)))
    if not hidden.is_empty():reports.append({"room":room,"name":npc.first_name,"props":hidden,"position":str(npc.position)})
- for room in ["General Store","Police Box","Onsen Resort","School","Tea Processing Shed"]:
+ for room in ["General Store","Police Box","Onsen Resort","School","Tea Farmhouse"]:
   f.enter_shop(room,true);f.player.position=f.SHOP_ORIGIN+f.shops[room].safe_point(Vector2(550,600));await capture("inside-"+room.to_lower().replace(" ","-"))
  f.enter_shop("General Store",true);await process_frame;f.perspective._process(0)
  var room_layer

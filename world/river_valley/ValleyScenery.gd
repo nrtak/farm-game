@@ -14,39 +14,26 @@ const YARDS = [
 	["well",76,601,14],["crate",SHIPPING_CRATE.x,SHIPPING_CRATE.y,12],["tractor",207,616,25],
 	["cow",75,457,17],["sheep",93,472,12],["sheep",64,468,11],["trough",84,445,16],
 	# School yard, archive garden and civic forecourt
-	["playground",405,352,31],["notice",518,329,13],["bench",585,327,14],["bench",606,328,14],
+	["playground",405,352,31],
 	# Market displays and café terrace face the public square
 	["produce",557,468,28],
 	["cafe_table",602,471,24],
-	["notice",537,530,13],["flowers",622,525,8],["bench",609,545,13],
+	["notice",537,530,13],["flowers",622,525,8],
 	# Workshop Lane and Station Green
 	["tools",862,377,20],
-	["forge",933,378,16],["bench",826,553,13],["station_board",906,581,23],["bench",947,590,14],["flowers",944,602,7],["flowers",810,548,9],
+	["forge",933,378,16],["station_board",585,321,23],["flowers",944,602,7],["flowers",810,548,9],
 	# Festival Green and its approach
 	["lantern",454,677,10],["lantern",513,677,10],["florist",549,670,22],
-	["bench",535,686,16],["flowers",494,667,8],["notice",508,701,10],
+	["flowers",494,667,8],["notice",508,701,10],
 	# Shrine garden, mountain trail and the tea harvest yard
 	["lantern",331,179,9],["rock",315,136,13],["rock",265,172,9],
-	["reeds",304,183,10],["bench",386,199,13],["rock",623,139,23],["rock",672,150,15],["ore_cart",637,149,15],
-	["tea_baskets",989,225,19],["tea_press",922,227,18],["bench",873,237,14],
+	["reeds",304,183,10],["rock",623,139,23],["rock",672,150,15],["ore_cart",637,149,15],
+	["tea_baskets",910,221,19],["tea_press",922,227,18],
 	# The working wharf and the walk out to the cove
 	["fish",550,765,22],["mooring",613,771,14],["boat",634,849,31],
 	["parasol",480,795,23],
-	["palm",462,782,25],["palm",322,785,26],["rock",323,809,14],
-	["palm",542,780,21],["bench",491,775,14]
-]
-
-# Broken clumps frame long walks; orchard trees have their own regular spacing.
-const COPSES = [
-	[71,561,33,21,7],[226,574,30,17,6],[213,669,22,10,5],[237,390,33,20,7],
-	[248,479,20,14,5],[359,481,25,12,5],[358,547,26,22,7],[262,608,22,18,6],
-	[412,343,22,16,5],[511,273,26,10,5],[630,281,24,15,5],[711,361,28,14,6],
-	[461,477,17,12,4],[604,441,16,8,3],[699,482,22,14,5],[698,538,20,14,6],
-	[765,484,22,18,5],[910,501,20,10,4],[828,608,23,15,5],[951,620,33,23,8],
-	[437,676,21,12,4],[568,693,21,10,4],[488,741,26,13,6],[669,747,28,18,7],
-	[341,741,27,19,7],[233,741,35,18,7],[724,658,27,15,6],[401,545,17,16,4],
-	[377,162,25,12,5],[601,185,22,12,5],[747,244,29,13,6],[827,173,21,15,5],
-	[968,285,25,15,5],[774,396,18,12,4],[988,672,31,20,8],[94,532,20,14,4]
+	["rock",323,809,14],
+	["palm",563,749,19]
 ]
 
 const RESIDENTS = [
@@ -135,15 +122,13 @@ static func dress(v):
 			v.station_board=add_prop(v,props.notice,p,item[3])
 			preload("res://world/town/NoticeboardHeader.gd").attach(v.station_board)
 		else:add_prop(v,props[item[0]],p,item[3],item[0] not in ["boat","reeds"])
-	# Keep the opened path through the orchard; no boundary fence is needed.
-	for x in [70,88,106,124]:
-		for y in [569,583]:tree(v,v.from_plan(Vector2(x,y)),15)
-	var rng=RandomNumberGenerator.new();rng.seed=8171
-	for grove in COPSES:
-		for i in range(grove[4]*2):
-			var theta=rng.randf()*TAU
-			var p=Vector2(grove[0],grove[1])+Vector2(cos(theta)*grove[2],sin(theta)*grove[3])*sqrt(rng.randf())
-			tree(v,v.from_plan(p),rng.randf_range(15,24))
+	var shrine=v.facades["Shrine Residence"]
+	var gate=add_prop(v,preload("res://ShrineFalls.gd").gate_texture(),shrine+Vector2(-34,10),22,false)
+	gate.name="ShrineGate"
+	# Frame the world edges, leaving the central pasture and every road crossing clear.
+	for y in range(265,690,26):
+		var edge_y=v.from_plan(Vector2(0,y)).y
+		for x in [7.0,v.world_extent.x-7.0]:tree(v,Vector2(x,edge_y),19)
 	# The same low border art reads as a planted bed when grouped around a yard.
 	for row in [
 		[Vector2(538,318),Vector2(518,317),4],[Vector2(570,318),Vector2(587,316),4],

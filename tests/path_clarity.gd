@@ -8,8 +8,12 @@ func run():
   if child.get_script()==preload("res://world/overhead/LandBoundaries.gd"):boundaries=child
  assert(boundaries!=null and boundaries.segments.size()>10)
  for edge in boundaries.segments:
-  assert(boundaries.clear(edge.safe) and not boundaries.clear(edge.blocked),"A fence marks an actual blocked-ground boundary, never a two-way crossing")
- assert(boundaries.get_child_count()==boundaries.segments.size(),"All sampled retained land boundaries are visibly marked")
+  assert(boundaries.clear(edge.safe) and not boundaries.clear(edge.blocked),"Low vegetation or rocks mark an actual blocked-ground boundary, never a two-way crossing")
+ assert(boundaries.get_child_count()-1==boundaries.segments.size(),"All sampled retained land boundaries are visibly marked")
+ assert(boundaries.wild_margin.get_child_count()>20,"Blocked grass beyond the boundary reads as woodland")
+ for plant in boundaries.wild_margin.get_children():
+  var foot=plant.transform*(Vector2(plant.texture.get_width()*.5,plant.texture.get_height()*.96))
+  assert(boundaries.outside_land_and_water(foot) and not boundaries.clear(foot),"Woodland foot stays off walkable ground and water")
  var opened=0
  for area in ["tea","mountain","harbor"]:
   var region=f.regions[area]
@@ -19,6 +23,8 @@ func run():
      if region.is_walkable(Vector2(x,y)):opened+=1
   for trunk in region.scenery_circles:assert(not region.is_walkable(trunk[0]),"Visible trunk remains solid")
  assert(opened>20,"Grass inside former artwork-sized forest blocks is now open")
+ for foot in [Vector2(510,1240),Vector2(1180,1285),Vector2(330,1510)]:
+  assert(f.polish.clear_position(f.REGION_ORIGINS.tea+foot),"Former tree sites in the open tea lawn have no hidden trunks")
  var town=f.town
  var entry=town.G.project(Vector2(1850,1250))
  var board=town.G.project(town.station_calendar+Vector2.DOWN*27)

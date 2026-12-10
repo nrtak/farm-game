@@ -19,6 +19,6 @@ func run():
   assert(f.player.position==original,"Sitting never moves the saved collision body")
   f.close_dialogue();await process_frame
   assert(not is_instance_valid(places.seated) and f.farmer.visible and f.player.position==original)
- assert(tested==3,"Harbor and both tea park benches are covered")
- print("PASS: sit and stand at both park benches and the harbor bench without moving the player")
+ assert(tested==1,"Only the bench beside Harbor Homes offers a seat")
+ print("PASS: sit and stand at the Harbor Homes bench without moving the player")
  quit()

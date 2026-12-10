@@ -11,18 +11,18 @@
     },
     {
       "file": "music-town.wav",
-      "seconds": 104.727,
+      "seconds": 130.909,
       "channels": 2,
       "peak": 0.7,
-      "rms": 0.13025,
+      "rms": 0.1556,
       "theme": "town",
-      "bpm": 110,
+      "bpm": 88,
       "bars": 48,
       "voices": [
         "nylon-string guitar",
         "acoustic rhythm guitar",
         "upright bass",
-        "piano",
+        "round",
         "hand percussion"
       ],
       "loop_delta": 0.0
@@ -35,12 +35,12 @@
     },
     {
       "file": "music-interior.wav",
-      "seconds": 106.667,
+      "seconds": 144.0,
       "channels": 2,
       "peak": 0.7,
-      "rms": 0.1205,
+      "rms": 0.15669,
       "theme": "interior",
-      "bpm": 108,
+      "bpm": 80,
       "bars": 48,
       "voices": [
         "strummed strings",
@@ -53,12 +53,12 @@
     },
     {
       "file": "music-night.wav",
-      "seconds": 130.909,
+      "seconds": 155.676,
       "channels": 2,
       "peak": 0.7,
-      "rms": 0.14654,
+      "rms": 0.13673,
       "theme": "night",
-      "bpm": 88,
+      "bpm": 74,
       "bars": 48,
       "voices": [
         "strummed strings",
@@ -71,12 +71,12 @@
     },
     {
       "file": "music-rain.wav",
-      "seconds": 112.941,
+      "seconds": 140.488,
       "channels": 2,
       "peak": 0.7,
-      "rms": 0.13723,
+      "rms": 0.13072,
       "theme": "rain",
-      "bpm": 102,
+      "bpm": 82,
       "bars": 48,
       "voices": [
         "strummed strings",
@@ -89,12 +89,12 @@
     },
     {
       "file": "music-falls.wav",
-      "seconds": 115.2,
+      "seconds": 140.488,
       "channels": 2,
       "peak": 0.7,
-      "rms": 0.12541,
+      "rms": 0.15009,
       "theme": "falls",
-      "bpm": 100,
+      "bpm": 82,
       "bars": 48,
       "voices": [
         "strummed strings",

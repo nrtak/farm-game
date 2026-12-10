@@ -10,13 +10,14 @@ func run():
   for point in water:assert(not c.walkable(f,origin+point),"Coast and pool limits do not depend on the current map: "+area+str(point))
  await physics_frame
  for point in [preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(500,500)),preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(520,500))]:assert(f.polish.blocked(origin+point),"Painted pool has a matching physical collider")
- var landmarks=[Vector2(-480,200),Vector2(-1000,-360),Vector2(350,300)]
+ assert(f.regions.harbor.is_walkable(f.regions.harbor.safe_point(Vector2(-1000,-360))),"Retired offshore saves recover on dry beach")
+ var landmarks=[Vector2(965,709),Vector2(931,465),Vector2(350,300)]
  for point in landmarks:
   f.travel_to("harbor",point,false);f.coins=613;f.friendship.Akira=37;f.save_game(false)
   f.player.position=Vector2.ZERO;f.load_game()
   assert(f.location=="harbor" and f.player.position.distance_to(origin+point)<1,"Cove save restores exact safe position")
   assert(f.coins==613 and f.friendship.Akira==37,"Cove reload preserves progress")
- f.travel_to("harbor",Vector2(-480,200),false);f.save_game(false)
+ f.travel_to("harbor",Vector2(965,709),false);f.save_game(false)
  var data=f.read_saved_json(f.SAVE_FILE);var old=origin+preload("res://world/angled/TidepoolCove.gd").basin_point(Vector2(500,500));data.x=old.x;data.y=old.y
  var file=FileAccess.open(f.SAVE_FILE,FileAccess.WRITE);file.store_string(JSON.stringify(data));file.close()
  f.load_game()
@@ -37,7 +38,7 @@ func run():
   if child.get_script()==preload("res://world/angled/TidepoolCove.gd"):
    for prop in child.get_children():
     if prop is Sprite2D:assert(prop.use_parent_material,"Cove artwork shares seasonal treatment")
- f.travel_to("harbor",Vector2(-480,200),false);f.coins=417;f.friendship.Akira=39;f.save_game(false)
+ f.travel_to("harbor",Vector2(965,709),false);f.coins=417;f.friendship.Akira=39;f.save_game(false)
  var saved=f.player.position;f.queue_free();await process_frame
  var restored=load("res://Main.tscn").instantiate();root.add_child(restored);await process_frame
  restored.set_physics_process(false)

@@ -54,18 +54,18 @@ func run():
 	var npc=f.shops.Inn.residents[0]
 	f.player.position=npc.global_position+Vector2(0,40)
 	await frames()
-	assert(phone.speech.visible and phone.speech.icon==preload("res://ActionArt.gd").symbol(0),"A talk bubble identifies the thumb action")
+	assert(phone.indoor_commands.people.visible and phone.indoor_commands.people.icon==preload("res://ActionArt.gd").symbol(0),"A talk bubble identifies the thumb action")
 	var menu_button=f.hud.get_node("GuideButton")
 	for mirrored in [true,false]:
 		preload("res://PlayerComfort.gd").settings(f).right_stick=mirrored
 		f.layout_ui()
 		await frames()
-		assert(not phone.speech.get_global_rect().intersects(menu_button.get_global_rect()),"Talk and Menu have separate touch targets")
+		assert(not phone.indoor_commands.people.get_global_rect().intersects(menu_button.get_global_rect()),"Talk and Menu have separate touch targets")
 		if mirrored:
 			assert(not f.joystick.get_global_rect().intersects(menu_button.get_global_rect()),"Right-hand stick clears Menu")
-			assert(not phone.speech.get_global_rect().intersects(f.joystick.get_global_rect()),"Talk clears the right-hand stick")
+			assert(not phone.indoor_commands.people.get_global_rect().intersects(f.joystick.get_global_rect()),"Talk clears the right-hand stick")
 	await photo("talk")
-	tap(phone.speech)
+	tap(phone.indoor_commands.people)
 	await frames()
 	assert(f.dialogue_open)
 	# A complete paragraph fits on each page; keep the thumb on the same button.

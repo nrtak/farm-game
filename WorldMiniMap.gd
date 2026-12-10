@@ -94,7 +94,6 @@ func _draw():
   if area=="harbor":
    for vertex in farm.regions.harbor.land_outline:polygon.append(point(origin+vertex))
    draw_region_shape(origin,farm.regions.harbor.HARBOR_HEADLAND,Color("abb483"))
-   draw_region_shape(origin,COVE.land(),Color(COLORS.harbor))
   else:
    for vertex in preload("res://OutdoorContinuity.gd").footprint(farm,area):polygon.append(point(vertex))
   draw_colored_polygon(polygon,Color(COLORS[area]))

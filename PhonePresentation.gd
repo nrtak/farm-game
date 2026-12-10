@@ -2,6 +2,7 @@ extends Node
 var farm
 var speech: Button
 var clock: Label
+var indoor_commands=preload("res://IndoorCommands.gd").new()
 var held: Button
 var held_art
 var tools_button:Button
@@ -13,11 +14,7 @@ var avatar:TextureRect
 var avatar_frame=AtlasTexture.new()
 func setup(f):
 	farm=f;process_priority=1100
-	var bag=f.hud.get_node("CharacterButton")
-	var flat=StyleBoxFlat.new();flat.bg_color=Color("e8d4a7");flat.set_corner_radius_all(8)
-	bag.add_theme_stylebox_override("normal",flat)
-	var active=flat.duplicate();active.bg_color=Color("d9bd84")
-	bag.add_theme_stylebox_override("hover",active);bag.add_theme_stylebox_override("pressed",active)
+	f.hud.add_child(indoor_commands);indoor_commands.setup(f)
 	var track=StyleBoxFlat.new();track.bg_color=Color("d4c59e");track.set_corner_radius_all(4)
 	f.health_bar.add_theme_stylebox_override("background",track)
 	minimap=preload("res://WorldMiniMap.gd").new();minimap.farm=f;f.hud.add_child(minimap)
@@ -92,6 +89,11 @@ func _process(_delta):
 	if held_art.visible:
 		if displayed_item!=f.held_gift:held_art.show_item(f.held_gift);displayed_item=f.held_gift
 		held_art.position=f.get_viewport().canvas_transform*f.player.position+Vector2(20,-40)
+	indoor_commands.refresh()
+	if indoor_commands.visible:
+		speech.hide()
+		f.action_button.hide()
+
 func talk_to_neighbor():
 	if speech.visible and farm.interaction_action() in ["talk","talk_region","talk_shop"]:
 		farm.interact()

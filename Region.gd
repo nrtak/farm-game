@@ -20,7 +20,6 @@ var pier_area := Rect2()
 var walk_outline := PackedVector2Array()
 var water_polygons: Array[PackedVector2Array] = []
 var water_bounds: Array[Rect2] = []
-const PARK_BENCHES := preload("res://world/overhead/TeaPark.gd").BENCHES
 const TEA_LAND := Vector2(1600,1650)
 const TEA_SLOPE_START := 800.0
 static func tea_east_edge(y:float)->float:
@@ -51,6 +50,12 @@ func setup(area: String, people: Array) -> void:
 		var bounds=Rect2(polygon[0],Vector2.ZERO)
 		for vertex in polygon:bounds=bounds.expand(vertex)
 		water_bounds.append(bounds.grow(13))
+	if area=="harbor":
+		var basin=preload("res://world/angled/TidepoolCove.gd").pool()
+		water_polygons.append(basin)
+		var bounds=Rect2(basin[0],Vector2.ZERO)
+		for vertex in basin:bounds=bounds.expand(vertex)
+		water_bounds.append(bounds.grow(13))
 	for point in spec.get("land",[]): land_outline.append(Vector2(point[0],point[1]))
 	for point in spec.get("pond",[]): pond_outline.append(Vector2(point[0],point[1]))
 	var dock: Array=spec.get("pier",spec.get("dock",[]))
@@ -60,10 +65,6 @@ func setup(area: String, people: Array) -> void:
 	for rect in preload("res://ApprovedMapLayout.gd").buildings(kind)+preload("res://RegionBorders.gd").rects(kind):
 		solids.append(rect)
 		obstacle(rect)
-	if area=="tea":
-		for bench in PARK_BENCHES:
-			solids.append(bench)
-			obstacle(bench)
 	scenery_polygons=[]
 	scenery_circles=[]
 	for polygon in scenery_polygons:
@@ -139,11 +140,6 @@ func nearest_npc(point: Vector2) -> Node2D:
 	return result
 
 func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
-	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,preload("res://world/angled/TidepoolCove.gd").land()):
-		if not preload("res://world/angled/TidepoolCove.gd").walkable(point,land_outline):return false
-		for rect in solids:
-			if rect.grow(16).has_point(point):return false
-		return true
 	if kind=="harbor" and Geometry2D.is_point_in_polygon(point,HARBOR_HEADLAND):
 		for trunk in scenery_circles:
 			if point.distance_to(trunk[0])<float(trunk[1])+16:return false
@@ -158,7 +154,7 @@ func is_walkable(point: Vector2, joined_edge:bool=false) -> bool:
 			if not Geometry2D.is_point_in_polygon(foot,walk_outline):return false
 		for water in water_polygons:
 			if Geometry2D.is_point_in_polygon(foot,water): return false
-		if kind=="harbor" and not Geometry2D.is_point_in_polygon(foot,land_outline) and not Geometry2D.is_point_in_polygon(foot,preload("res://world/angled/TidepoolCove.gd").land()) and not pier_area.has_point(foot) and not Rect2(130,510,330,90).has_point(foot): return false
+		if kind=="harbor" and not Geometry2D.is_point_in_polygon(foot,land_outline) and not pier_area.has_point(foot) and not Rect2(130,510,330,90).has_point(foot): return false
 		if kind=="tea" and Geometry2D.is_point_in_polygon(foot,pond_outline) and not pier_area.has_point(foot): return false
 	# Axis samples alone can leave a one-person "safe" dot between diagonal water edges.
 	# Match the round player body so recovery never strands somebody on that false ledge.
@@ -182,6 +178,8 @@ func safe_point(preferred: Vector2) -> Vector2:
 		for i in range(24):
 			var candidate := preferred+Vector2(radius,0).rotated(TAU*i/24.0)
 			if is_walkable(candidate): return candidate
+	# Retired offshore cove saves may be too far from the new beach for a local search.
+	if kind=="harbor":return Vector2(965,709)
 	return Vector2(800,600)
 
 func _draw() -> void:

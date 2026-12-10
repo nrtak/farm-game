@@ -37,7 +37,7 @@ func run():
  f.travel_to("harbor",Vector2(870,300),false);walk_to(origin+Vector2(830,60),"Harbor courtyard through new fence opening");walk_to(origin+Vector2(870,300),"Harbor courtyard return")
  f.travel_to("mountain",Vector2(800,1080),false);origin=f.REGION_ORIGINS.mountain
  walk_to(origin+Vector2(50,780),"Highland lower bank via forest loop");walk_to(origin+Vector2(800,1080),"Highland lower bank return")
- check(not f.polish.clear_position(origin+Vector2(21.5,580.5)),"Tiny false ledge between diagonal water edges cannot trap a recovery")
+ check(f.polish.clear_position(origin+Vector2(180,762)),"Reclaimed stream bed is walkable south of the hot spring")
  walk_to(origin+Vector2(120,310),"Highland upper lake bank");walk_to(origin+Vector2(800,1080),"Highland upper bank return")
  for trip in [
   ["farm",Vector2(175,680),Vector2(175,1630)],

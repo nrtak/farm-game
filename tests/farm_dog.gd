@@ -20,6 +20,14 @@ func run():
  f.close_dialogue();f.travel_to("farm",Vector2(930,705),false);f.day=1
  var dog=f.get_node("FarmDog");dog.set_process(false);await physics_frame;dog._process(.1)
  assert(dog.visible and f.polish.clear_position(dog.pet.position))
+ f.perspective._process(0)
+ var pet_art=dog.pet.shiba_sprite
+ var display_rect=pet_art.get_global_transform_with_canvas()*pet_art.get_rect()
+ var farmer_rect=f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()
+ # A sitting Shiba fills about three quarters of its animation frame.
+ var frame_ratio=display_rect.size.y/farmer_rect.size.y
+ assert(display_rect.size.y/f.get_viewport_rect().size.y>.17,"Puppy remains easy to see at walking zoom")
+ assert(frame_ratio>.55 and frame_ratio<.77,"Puppy sits around half the farmer's visible height: %f" % frame_ratio)
  var yard_spot:Vector2=dog.safe_point(dog.pet.position+Vector2(44,16))
  dog.pet.position=yard_spot
  f.enter_house();dog._process(.1)

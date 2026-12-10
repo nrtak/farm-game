@@ -1,15 +1,13 @@
 extends RefCounted
 
-const WEST_SEAT := Vector2(609,1295)
-const EAST_SEAT := Vector2(1095,1355)
-const BENCH_SIZE := Vector2(150,35)
-const BENCHES := [Rect2(WEST_SEAT-Vector2(75,35),BENCH_SIZE),Rect2(EAST_SEAT-Vector2(75,35),BENCH_SIZE)]
+const WEST_CURVE := Vector2(609,1295)
+const EAST_CURVE := Vector2(1095,1355)
 
-# Flat, spaced stones lead to the front of each seat and circle the open lawn.
+# Flat, spaced stones circle the open lawn.
 static func draw_walk(canvas:CanvasItem,origin:Vector2):
  var fork=Vector2(858,1225)
- var west=WEST_SEAT+Vector2(0,53)
- var east=EAST_SEAT+Vector2(0,53)
+ var west=WEST_CURVE+Vector2(0,53)
+ var east=EAST_CURVE+Vector2(0,53)
  var lower=Vector2(848,1510)
  var curves=[
   [fork,Vector2(794,1240),Vector2(696,1343),west],

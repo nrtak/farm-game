@@ -1,13 +1,10 @@
 extends Node2D
-const PARK=preload("res://world/overhead/TeaPark.gd")
 const PLACES=[
- ["harbor",Vector2(-610,230),"Tidepool Cove","Watch the pools","Clear water fills the rock shelves. Look for sea stars, shells and anemones. Leave the pools as you found them."],
+ ["harbor",Vector2(1130,660),"Tidepool Cove","Watch the pools","Clear water fills the rock shelves. Look for sea stars, shells and anemones. Leave the pools as you found them."],
  ["town",Vector2(950,625),"School noticeboard","Read","This week: growing beans, drawing the village, and an afternoon nature walk. Lessons end at two."],
  ["town",Vector2(1120,1240),"Restaurant menu","Read","Today's kitchen uses local vegetables. Ask inside for a warm seasonal meal."],
- ["harbor",Vector2(1310,445),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
+ ["harbor",Vector2(1285,165),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
  ["harbor",Vector2(800,260),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],
- ["tea",PARK.WEST_SEAT,"Pond bench","Sit by the pond","From this seat you can see the water through the trees."],
- ["tea",PARK.EAST_SEAT,"Garden bench","Sit in the garden","The scent of tea leaves drifts across the lawn."],
  ["historic",Vector2(1320,790),"Shrine wishes","Read","For a gentle year. For someone far away. For the courage to begin again."]]
 var farm
 var marks=[]
@@ -57,13 +54,11 @@ func _draw():
   draw_circle(mark[0]+Vector2(-5,0),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
   draw_circle(mark[0]+Vector2(5,8),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
  for p in PLACES:
-  if farm.location!=p[0] or p[0]=="tea":continue # Park benches already have painted sprites.
+  if farm.location!=p[0]:continue
   var at=point(p);var b=farm.perspective.BASIS
   draw_set_transform_matrix(b.affine_inverse()*Transform2D(0,b*at))
-  if "bench" in p[2]:
-   for x in [-25,25]:draw_line(Vector2(x,0),Vector2(x,-18),Color("76553a"),4)
-   for y in [-12,-18,-28]:draw_line(Vector2(-32,y),Vector2(32,y),Color("b88755"),5)
-  elif p[2]=="Tidepool Cove":
+  if "bench" in p[2]:continue # The harbor bench has painted artwork.
+  if p[2]=="Tidepool Cove":
    draw_cove_sign()
   else:
    draw_line(Vector2.ZERO,Vector2(0,-30),Color("84633f"),4)

@@ -3,6 +3,14 @@ func _initialize():call_deferred("run")
 func run():
 	var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
 	f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true}
+	var gate
+	for layer in f.perspective.layers:
+		if layer.kind=="historic":gate=layer.get_node("ShrineGate")
+	assert(gate!=null,"The torii belongs to the shrine grounds")
+	var foot=gate.transform*(gate.texture.get_size()*Vector2(.5,.96))
+	var door=preload("res://ApprovedMapLayout.gd").doors("historic")["Shrine Residence"]
+	assert(foot.distance_to(door)<260 and absf(foot.x-door.x)>100,"The torii flanks the shrine entrance")
+	assert(f.polish.clear_position(f.REGION_ORIGINS.historic+foot),"The gate opening is walkable")
 	f.travel_to("historic",Vector2(1440,650),false);await physics_frame
 	f.polish.plan(f.REGION_ORIGINS.historic+preload("res://ShrineFalls.gd").APPROACH)
 	assert(not f.polish.path.is_empty(),"Shrine and waterfall share a reachable path")

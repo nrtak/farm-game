@@ -1,9 +1,13 @@
 extends Node2D
 # Presentation projection only: physics, saved positions and quest destinations stay in world units.
 const BASIS = Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
-const OUTDOOR_RESIDENT_SCALE = .44
-const TOWN_ZOOM = 1.5
-const INDOOR_BASIS = Transform2D(Vector2(.85,0),Vector2(0,.5),Vector2.ZERO)
+const OUTDOOR_RESIDENT_SCALE = .625
+const OUTDOOR_FARMER_SCALE = .60
+const INDOOR_RESIDENT_SCALE = .73
+const INDOOR_FARMER_SCALE = .67
+const WALK_ZOOM = 1.83
+const TOWN_ZOOM = WALK_ZOOM
+const INDOOR_BASIS = Transform2D(Vector2(.53,0),Vector2(0,.66),Vector2.ZERO)
 func presentation_basis()->Transform2D:
 	return INDOOR_BASIS if farm!=null and (farm.inside_house or farm.location=="shop") else BASIS
 var farm
@@ -145,7 +149,7 @@ func _process(_delta):
 	# compatibility storage for scripted festival zoom; it must never overwrite this transform.
 	farm.camera.enabled=false
 	var indoor=farm.inside_house or farm.location=="shop"
-	var zoom=1.5*screen_scale if not farm.festival_active else .85*screen_scale
+	var zoom=(1.5 if indoor else WALK_ZOOM)*screen_scale if not farm.festival_active else .85*screen_scale
 	if farm.location=="town":
 		if not farm.festival_active:farm.camera.zoom=Vector2.ONE*TOWN_ZOOM
 		zoom=farm.camera.zoom.x*screen_scale
@@ -153,16 +157,16 @@ func _process(_delta):
 		var floor_rect:Rect2=farm.interior.FLOOR if farm.inside_house else Rect2(110,170,880,620)
 		var viewport_size=farm.get_viewport_rect().size
 		# A room is framed by both axes, including expanded homes on 4:3 tablets.
-		zoom=minf(zoom,(viewport_size.x-64.0)/(floor_rect.size.x*INDOOR_BASIS.x.x))
+		zoom=minf(zoom,(viewport_size.x-2.0*(maxf(farm.hud_insets(viewport_size).x,farm.hud_insets(viewport_size).z)+167.0))/(floor_rect.size.x*INDOOR_BASIS.x.x))
 		# The farmer stands above the ground anchor. Reserve that full height,
 		# rather than fitting only the floor and clipping heads at the north edge.
-		zoom=minf(zoom,(viewport_size.y-24.0)/(floor_rect.size.y*.5+118.0))
+		zoom=minf(zoom,(viewport_size.y-24.0)/(floor_rect.size.y*INDOOR_BASIS.y.y+150.0))
 	var ground=basis if angled else Transform2D.IDENTITY
 	var view=ground.scaled(Vector2.ONE*zoom)
 	var camera_target:Vector2=farm.player.position
 	if indoor:
 		# Frame the entire rectangular room and its south exit at both review sizes.
-		camera_target=(farm.ROOM_ORIGIN+farm.interior.FLOOR.get_center() if farm.inside_house else farm.SHOP_ORIGIN+Vector2(550,480))-Vector2(0,82)
+		camera_target=(farm.ROOM_ORIGIN+farm.interior.FLOOR.get_center() if farm.inside_house else farm.SHOP_ORIGIN+Vector2(550,480))-Vector2(0,65)
 	elif farm.location in preload("res://OutdoorContinuity.gd").AREAS:
 		camera_target.x+=outdoor_frame_offset(farm.get_viewport_rect().size.x/view.x.length())
 	view.origin=farm.get_viewport_rect().size/2+(Vector2.ZERO if indoor else Vector2(0,65))-view*camera_target
@@ -178,13 +182,14 @@ func _process(_delta):
 		var row:int=int(frame/4)
 		var index=(3 if row==1 else row)*4+frame%4
 		index=clampi(index,0,farm.side_offsets.size()-1)
-		var actor_scale=.50 if farm.inside_house or farm.location=="shop" else .42
+		var actor_scale=INDOOR_FARMER_SCALE if indoor else OUTDOOR_FARMER_SCALE
 		var offset:Vector2=farm.side_offsets[index]*farm.front_scale*actor_scale
 		if farm.farmer.flip_h:offset.x*=-1
 		farm.farmer.transform=basis.affine_inverse()*Transform2D(0,Vector2.ONE*farm.front_scale*actor_scale,0,offset)
 		farm.player.z_index=depth(farm.player.position)
 	if farm.item_moment.visible:
-		var lift=Vector2(0,-98-sin((.9-farm.pickup_time)*PI/.9)*5)
+		var head_y=(basis*(farm.farmer.transform*farm.farmer.get_rect())).position.y
+		var lift=Vector2(0,head_y-23-sin((.9-farm.pickup_time)*PI/.9)*5)
 		farm.item_moment.transform=(basis.affine_inverse() if angled else Transform2D.IDENTITY)*Transform2D(0,Vector2.ONE*.7,0,lift)
 	redraw_clock+=_delta
 	for layer in layers:
@@ -208,14 +213,14 @@ func _process(_delta):
 				var fade_name=not indoor and not farm.festival_active and farm.active_scene.is_empty() and actor!=farm.talking_npc and actor.label.text==actor.first_name
 				var distance=actor.global_position.distance_to(farm.player.position)
 				actor.label.self_modulate.a=1.0-smoothstep(140.0,300.0,distance) if fade_name else 1.0
-			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (.55 if farm.location=="shop" or farm.inside_house else OUTDOOR_RESIDENT_SCALE)
+			var size=.45 if actor.get_script()==preload("res://AmbientPet.gd") else (INDOOR_RESIDENT_SCALE if indoor else OUTDOOR_RESIDENT_SCALE)
 			actor.set_meta("ground_projection",basis)
 			actor.transform=Transform2D(basis.affine_inverse().x*size,basis.affine_inverse().y*size,actor.position)
 			actor.z_as_relative=false;actor.z_index=depth(actor.global_position)
 
 	if farm.has_node("FarmDog"):
 		var dog=farm.get_node("FarmDog")
-		var pet_size=.78 if dog.adult(farm) else .58
+		var pet_size=dog.art_scale(dog.adult(farm))
 		dog.pet.transform=Transform2D(basis.affine_inverse().x*pet_size,basis.affine_inverse().y*pet_size,dog.pet.position)
 		dog.pet.z_as_relative=false;dog.pet.z_index=depth(dog.pet.position)
 		if dog.visible:visible_actors.append(dog.pet)

@@ -5,7 +5,7 @@ const ENTRY := Vector2(550, 730)
 const COUNTER := Vector2(550, 360)
 # Text on the counter's in-world sign matches what its service menu actually offers.
 const SALES = {
-	"General Store":"Seeds & supplies", "Ranch":"Animals & feed", "Veterinarian":"Animal care",
+	"Tea Farmhouse":"Tea packing & tasting", "General Store":"Seeds & supplies", "Ranch":"Animals & feed", "Veterinarian":"Animal care",
 	"Blacksmith":"Tool upgrades", "Carpentry":"Farm upgrades", "Mountain Carpentry":"Farm upgrades",
 	"Café":"Café menu", "Restaurant":"Order a meal", "Inn":"Guest services",
 	"Clinic":"Treatment", "Onsen Resort":"Bath tickets", "Mountain Lodge":"Rest at the lodge"
