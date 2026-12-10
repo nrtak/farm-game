@@ -5,11 +5,16 @@ const SHRINE_LAWN_WALK := [
 	[Vector2(350,845),Vector2(330,965)],
 	[Vector2(330,965),Vector2(1440,965)]
 ]
+# The back of the beach links the harbor storefronts on dry sand above the basin.
+const HARBOR_WALK=[
+ [Vector2(500,585),Vector2(665,585)], [Vector2(665,585),Vector2(770,440)],
+ [Vector2(770,440),Vector2(1110,440)], [Vector2(1110,440),Vector2(1220,585)],
+ [Vector2(1220,585),Vector2(1600,585)]]
 const ROUTES:={
 "town":[[Vector2(495,1260),Vector2(495,1350)],[Vector2(2105,560),Vector2(2105,800)],[Vector2(330,805),Vector2(1100,805)],[Vector2(1100,940),Vector2(1650,940)],[Vector2(500,1350),Vector2(2080,1350)]],
 "mountain":[[Vector2(0,1080),Vector2(70,1080)],[Vector2(70,800),Vector2(70,1080)],[Vector2(70,1080),Vector2(640,1080)],[Vector2(640,1080),Vector2(800,1080)],[Vector2(800,1200),Vector2(800,1080)],[Vector2(960,1090),Vector2(830,1090)],[Vector2(800,1080),Vector2(800,540)],[Vector2(600,550),Vector2(1240,550)],[Vector2(830,900),Vector2(1600,900)]],
 "tea":[[Vector2(70,675),Vector2(1260,675)],[Vector2(1090,675),Vector2(1090,410)],[Vector2(685,410),Vector2(1270,410)],[Vector2(685,410),Vector2(685,325)],[Vector2(1270,410),Vector2(1270,325)],[Vector2(860,675),Vector2(860,1260)],[Vector2(500,675),Vector2(500,550)],[Vector2(920,675),Vector2(920,550)]],
-"harbor":[[Vector2(500,585),Vector2(1600,585)],[Vector2(460,310),Vector2(1480,310)],[Vector2(660,200),Vector2(660,585)],[Vector2(1080,200),Vector2(1080,585)],[Vector2(1480,310),Vector2(1480,660)],[Vector2(600,585),Vector2(600,700)]],
+"harbor":HARBOR_WALK+[[Vector2(460,310),Vector2(1480,310)],[Vector2(660,200),Vector2(660,585)],[Vector2(1080,200),Vector2(1080,440)],[Vector2(1480,310),Vector2(1480,660)],[Vector2(600,585),Vector2(600,700)]],
 "historic":[[Vector2(950,1200),Vector2(950,965)],[Vector2(1440,363),Vector2(1440,965)],[Vector2(1440,965),Vector2(1520,1080)],[Vector2(1520,1080),Vector2(1600,1080)],[Vector2(700,700),Vector2(1440,700)],[Vector2(700,700),Vector2(700,540)]]+SHRINE_LAWN_WALK,
 "farm":[[Vector2(1485,140),Vector2(1485,690)],[Vector2(775,690),Vector2(1870,690)],[Vector2(1800,690),Vector2(1800,470)],[Vector2(775,690),Vector2(775,550)],[Vector2(850,700),Vector2(850,1430)]]}
 static func clearances(kind: String) -> Array[Rect2]:

@@ -13,7 +13,14 @@ func run():
  assert(falls.APPROACH.x<f.REGIONAL_ROOMS["Shrine Residence"][1].x,"Falls left of shrine")
  for room in ["Fishing Shop","Harbor Homes"]:assert(f.REGIONAL_ROOMS[room][1].y==200,"North-edge harbor doors")
  f.travel_to("harbor",Vector2(1480,585),false)
- for x in range(500,1500,8):assert(f.regions.harbor.is_walkable(Vector2(x,585)),"Unbroken harbor promenade")
+ var previous=Vector2(500,585)
+ for leg in preload("res://WideRoads.gd").HARBOR_WALK:
+  assert(leg[0]==previous,"Promenade legs meet")
+  var steps=ceili(leg[0].distance_to(leg[1])/8.0)
+  for i in range(steps+1):
+   assert(f.regions.harbor.is_walkable(leg[0].lerp(leg[1],float(i)/steps)),"Unbroken harbor promenade")
+  previous=leg[1]
+ assert(previous==Vector2(1600,585),"Promenade reaches the town end")
  # Touch identity must survive a gateway, otherwise releasing the finger would leave movement stuck.
  f.joystick.finger=7;f.joystick.knob=Vector2(40,0);f.joystick.direction=Vector2.RIGHT;f.player.velocity=Vector2.RIGHT*200
  f.walk_to_area("town",f.town.arrival("harbor"))
@@ -44,5 +51,5 @@ func run():
  f.joystick.finger=9;f.joystick.direction=Vector2.RIGHT;f.player.velocity=Vector2.RIGHT*200
  f.walk_to_area("town",f.town.arrival("harbor"))
  assert(f.inside_house and f.joystick.direction==Vector2.ZERO and f.perspective.travel_left==0,"Weather redirect must not restore outdoor input or glide")
- print("PASS: consistent connected town speed, straight shrine and harbor routes, west falls, touch release and bounded camera glide")
+ print("PASS: consistent connected town speed, straight shrine lane and connected harbor promenade, west falls, touch release and bounded camera glide")
  quit()
