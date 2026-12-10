@@ -18,8 +18,8 @@ func run():
    check(VIS.effective_depth(npc.sprite)==f.perspective.depth(npc.global_position),"Resident uses current world-foot depth in "+room)
  f.enter_shop("General Store",true);await process_frame;f.perspective._process(0)
  var layer=layer_for("General Store");var npc=f.shops["General Store"].residents[0]
- # This is a body-clear, reachable spot behind the east counter, found in the live layout.
- var covered=f.SHOP_ORIGIN+Vector2(906,545)
+ # This is a body-clear, reachable spot behind the west display, found in the live layout.
+ var covered=f.SHOP_ORIGIN+Vector2(276,491)
  check(f.polish.clear_position(covered),"Behind-counter example is a real walkable spot")
  f.polish.plan(covered);check(not f.polish.path.is_empty(),"Covered position can be reached through the room")
  f.polish.path.clear();npc.global_position=covered;f.player.position=f.SHOP_ORIGIN+Vector2(550,600)
