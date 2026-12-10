@@ -32,7 +32,7 @@ func run():
   var previous=npc.position
   for point in npc.route:
    assert(f.town.route_edge_clear(previous,point));previous=point
- assert(moving>=8,"Residents need usable routes: "+str(moving))
+ assert(moving==f.town.npcs.size(),"Every scheduled resident needs a usable evening route: "+str(moving))
  for step in range(500):
   for npc in f.town.npcs:
    npc.tick(.1);assert(f.town.is_npc_walkable(npc.position))

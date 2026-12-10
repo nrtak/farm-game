@@ -141,15 +141,19 @@ func update_supporting_routes(minute:float)->void:update_schedules(minute)
 func walk_route(start:Vector2,destinations:Array)->Array:
  # Cardinal grid with sampled edges: no diagonal corner-cutting through frontages.
  if navigation.region.size==Vector2i.ZERO:
-  navigation.region=Rect2i(4,7,43,32)
-  navigation.cell_size=Vector2(40,40)
+  navigation.cell_size=Vector2(20,20)
+  var extent=G.WORLD
+  for corner in design_outline:extent=extent.expand(corner)
+  var first=Vector2i((extent.position/navigation.cell_size).floor())
+  var last=Vector2i((extent.end/navigation.cell_size).ceil())
+  navigation.region=Rect2i(first,last-first+Vector2i.ONE)
   navigation.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
   navigation.update()
   route_cells.clear()
-  for y in range(7,39):
-   for x in range(4,47):
+  for y in range(navigation.region.position.y,navigation.region.end.y):
+   for x in range(navigation.region.position.x,navigation.region.end.x):
     var id=Vector2i(x,y)
-    var position_on_map=G.project(Vector2(x,y)*40)
+    var position_on_map=G.project(Vector2(id)*navigation.cell_size)
     var open=is_npc_walkable(position_on_map)
     navigation.set_point_solid(id,not open)
     if open:route_cells[id]=position_on_map
@@ -157,15 +161,18 @@ func walk_route(start:Vector2,destinations:Array)->Array:
  var cursor=start
  for destination in destinations:
   if not is_npc_walkable(cursor) or not is_npc_walkable(destination):continue
+  if route_edge_clear(cursor,destination):
+   result.append(destination);cursor=destination;continue
   var from_id=nearest_route_cell(cursor)
   var to_id=nearest_route_cell(destination)
+  if not route_cells.has(from_id) or not route_cells.has(to_id):continue
   var ids=navigation.get_id_path(from_id,to_id)
   if ids.is_empty():continue
   var segment=[]
   var previous=cursor
   var safe=true
   for id in ids:
-   var point=G.project(Vector2(id)*40)
+   var point=route_cells[id]
    if not route_edge_clear(previous,point):safe=false;break
    segment.append(point);previous=point
   if safe and route_edge_clear(previous,destination):
@@ -188,7 +195,7 @@ func nearest_route_cell(point:Vector2)->Vector2i:
   return da<db)
  for id in remaining:
   if route_edge_clear(point,route_cells[id]):return id
- return Vector2i(25,23)
+ return Vector2i(-1,-1)
 func route_edge_clear(a:Vector2,b:Vector2)->bool:
  var count=maxi(1,int(ceil(a.distance_to(b)/6.0)))
  for i in range(count+1):

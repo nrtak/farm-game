@@ -34,5 +34,5 @@ func run():
  var file=FileAccess.open(f.SAVE_FILE,FileAccess.READ);var save=JSON.parse_string(file.get_as_text());file.close();save.version=22;save.x=7000;save.y=400
  file=FileAccess.open(f.SAVE_FILE,FileAccess.WRITE);file.store_string(JSON.stringify(save));file.close();f.load_game()
  assert(f.town.is_walkable(f.player.position-f.TOWN_ORIGIN) and f.coins==321,"Legacy save migration preserves progress")
- print("PASS: 13 live interiors, door paths, real regional gates, tea connection, restaurant purchase, save/reload and legacy town migration")
+ print("PASS: 14 live town interiors, door paths, real regional gates, tea connection, restaurant purchase, save/reload and legacy town migration")
  f.queue_free();await process_frame;quit()

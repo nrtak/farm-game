@@ -9,7 +9,7 @@ static var bounds:Dictionary={}
 # is deeper than the north margin. Includes wide poses and the school cast.
 static func resident_bounds(sprite:Sprite2D,area:Node2D)->Rect2:
  var local=area.global_transform.affine_inverse()*sprite.global_transform
- return (local*sprite.get_rect()).grow_individual(90,17,90,210)
+ return (local*sprite.get_rect()).grow_individual(76,15,76,195)
 
 # Last resort for an obsolete or distant position in a save or a scripted scene.
 # Use the same resident test as movement, including structures on a joined map.

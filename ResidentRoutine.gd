@@ -44,12 +44,19 @@ static func street_target(town, person:String, minute:float)->Vector2:
     if other==person:break
     if STATIONS[other][0 if minute<900 else 1]==destination:slot+=1
    var side=1 if slot%2==0 else -1
+   var stride=tangent*(width*.5+54)
+   var row_slot=int(slot/2)
+   # On perimeter lots, keep everyone on the sidewalk facing the town streets.
+   for edge in [-1,1]:
+    if not town.G.WORLD.has_point(b.raw_door+stride*edge):
+     side=-edge;row_slot=slot;break
    var outward:Vector2=(b.back-b.door).normalized()
    for direction in [side,-side]:
-    var along=town.G.project(b.raw_door+tangent*(width*.5+54)*direction)
-    var row=int(slot/2) if direction==side else -1-int(slot/2)
-    var preferred=along+outward*(34+148*row)
-    if town.is_npc_walkable(preferred):return preferred
+    var along=town.G.project(b.raw_door+stride*direction)
+    var row=row_slot if direction==side else -1-row_slot
+    for offset in ([row,-row] if row!=0 else [0]):
+     var preferred=along+outward*(34+148*offset)
+     if town.G.WORLD.has_point(town.G.unproject(preferred)) and town.is_npc_walkable(preferred):return preferred
    return town.safe_npc_point(b.door+outward*150)
  return town.safe_npc_point(town.G.project(Vector2(990,900)))
 
