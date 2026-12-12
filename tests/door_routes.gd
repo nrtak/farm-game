@@ -22,11 +22,18 @@ func run():
 	for room in preload("res://InteriorArtwork.gd").ROOMS:
 		f.enter_shop(room,true)
 		await physics_frame
-		f.polish.plan(f.SHOP_ORIGIN+Vector2(550,360))
-		assert(not f.polish.path.is_empty(),"Interior reception reachable: "+room)
-		for point in f.polish.path: assert(f.polish.clear_position(point),"Interior body clearance: "+room)
-		f.player.position=f.SHOP_ORIGIN+Vector2(550,360)
-		f.polish.plan(f.SHOP_ORIGIN+Vector2(550,730))
-		assert(not f.polish.path.is_empty(),"Interior exit reachable: "+room)
+		# The bath ticket counter moved to the dry aisle beside the enlarged pool.
+		for destination in [f.shops[room].counter_point,f.shops[room].ENTRY]:
+			var goal:Vector2=f.SHOP_ORIGIN+destination
+			assert(f.polish.clear_position(goal),"Dry destination: "+room)
+			f.polish.plan(goal)
+			assert(not f.polish.path.is_empty(),"Interior route to "+str(destination)+": "+room)
+			var previous:Vector2=f.player.position
+			for point in f.polish.path:
+				assert(f.polish.clear_position(point) and f.polish.segment_clear(previous,point),"Interior body clearance: "+room)
+				previous=point
+			assert(previous.distance_to(goal)<5,"Interior route reaches "+str(destination)+": "+room)
+			f.player.position=previous
+			f.polish.path.clear()
 	print("PASS: every town doorway and detailed interior counter/exit has a body-clear walking route")
 	quit()
