@@ -305,16 +305,18 @@ func tick_ambient(delta: float, minute: float, rainy: bool, rooms: Dictionary = 
             var point := Vector2(1200, 674.074)
             if not rooms.is_empty() and not regions.is_empty():
                 match npc.first_name:
-                    "Chanel": destination = rooms["Onsen Resort"]; point = Vector2(530, 288.889)
+                    "Chanel": destination = rooms["Onsen Resort"]; point = Vector2(699, 365)
                     "Ren":
                         destination = rooms["Onsen Resort"] if minute >= 720 or rainy else regions.mountain
-                        point = Vector2(690, 377.778) if destination == rooms["Onsen Resort"] else Vector2(530, 432.593)
+                        point = Vector2(362, 625) if destination == rooms["Onsen Resort"] else Vector2(530, 432.593)
                     "Renji": destination = rooms["Ranch"]; point = Vector2(690,370)
                     "David":
                         destination = regions.harbor if minute < 720 and not rainy else rooms["General Store"]
-                        point = Vector2(1020, 444.444) if destination == regions.harbor else Vector2(730, 444.444)
+                        point = Vector2(1020, 444.444) if destination == regions.harbor else Vector2(664, 628)
                     "Midori": destination = rooms["Veterinarian"]; point = Vector2(690,370)
-                if minute >= 1260: destination = rooms["Inn"]; point = Vector2(450+(i%3)*110,510+(i/3)*90)
+                if minute >= 1260:
+                    destination = rooms["Inn"]
+                    point = [Vector2(448,372),Vector2(644,363),Vector2(325,680),Vector2(280,427),Vector2(770,645)][i]
             else: point = Vector2(1200,520+i*260)
             if npc.get_parent() != destination: npc.reparent(destination,false)
             npc.position = destination.safe_npc_point(point) if destination.has_method("safe_npc_point") else destination.safe_point(point) if destination.has_method("safe_point") else point
@@ -327,7 +329,7 @@ func tick_ambient(delta: float, minute: float, rainy: bool, rooms: Dictionary = 
                 var area = regions[["historic", "harbor", "tea"][i-2]]
                 if pet.get_parent() != area:
                     pet.reparent(area)
-                    pet.position = area.safe_point(Vector2(620+(i-2)*170,600))
+                    pet.position = area.safe_point(Vector2(755,512) if i==3 else Vector2(620+(i-2)*170,600))
                 pet.scale=Vector2.ONE
                 pet.route = [pet.position, pet.position + Vector2(0, 25.9259)]
                 if rainy: pet.route = [area.safe_point(Vector2(640+(i-2)*160,430))]

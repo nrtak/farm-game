@@ -120,6 +120,7 @@ func layout_thumb_controls(f,bag):
 	f.hud.get_node("SaveButton").hide()
 	character_panel.size.x=132
 	character_panel.position.x=right-character_panel.size.x
+	character_panel.position.y=insets.y
 	f.pocket_label.position=character_panel.position+Vector2(14,10)
 	f.health_bar.position=character_panel.position+Vector2(14,46)
 	var action_bottom=menu.position.y-8

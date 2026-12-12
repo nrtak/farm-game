@@ -10,16 +10,16 @@ func layer_for(room):
  return null
 func run():
  f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
- f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=780
+ f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=600
  for room in f.shops:
   f.enter_shop(room,true);await process_frame;f.perspective._process(0)
   for npc in f.shops[room].get_children():
    if npc.get_script()!=preload("res://Npc.gd") or not npc.visible:continue
    check(VIS.effective_depth(npc.sprite)==f.perspective.depth(npc.global_position),"Resident uses current world-foot depth in "+room)
- f.enter_shop("General Store",true);await process_frame;f.perspective._process(0)
- var layer=layer_for("General Store");var npc=f.shops["General Store"].residents[0]
- # This is a body-clear, reachable spot behind the west display, found in the live layout.
- var covered=f.SHOP_ORIGIN+Vector2(276,491)
+ f.enter_shop("Archive",true);await process_frame;f.perspective._process(0)
+ var layer=layer_for("Archive");var npc=f.shops["Archive"].residents[0]
+ # This is a body-clear, reachable spot behind the west bookcase, found in the live layout.
+ var covered=f.SHOP_ORIGIN+Vector2(186,383)
  check(f.polish.clear_position(covered),"Behind-counter example is a real walkable spot")
  f.polish.plan(covered);check(not f.polish.path.is_empty(),"Covered position can be reached through the room")
  f.polish.path.clear();npc.global_position=covered;f.player.position=f.SHOP_ORIGIN+Vector2(550,600)

@@ -31,13 +31,15 @@ func _process(delta):
   stamp=key
   for i in range(people.size()):
    var n=people[i];var target=farm.shops.School
-   var point=Vector2(460+(i%2)*180,410+int(i/2)*140)
+   var point=Vector2(460+(i%2)*180,395+int(i/2)*178)
    var lessons=not preload("res://ResidentRoutine.gd").weekend(farm.day) and period>=9 and period<14
    var play=period>=10 and period<17 and not lessons and not farm.is_rainy_day()
    if play:
     target=farm.town;point=farm.town.G.project(Vector2(850+(i%2)*90,400+int(i/2)*45))
    elif not lessons and not (farm.is_rainy_day() and period>=9 and period<17):
-    target=farm.shops[["Inn","General Store","Inn","Tea Farmhouse"][i]];point=Vector2(440+(i%2)*180,610)
+    target=farm.shops[["Inn","General Store","Inn","Tea Farmhouse"][i]]
+    # Nao and Rin both go to the inn. Leave separate spaces among overnight guests.
+    point=[Vector2(445,670),Vector2(405,685),Vector2(656,628),Vector2(675,630)][i]
    if n.get_parent()!=target:n.reparent(target,false)
    n.position=target.safe_npc_point(point) if target.has_method("safe_npc_point") else target.safe_point(point)
    n.set_route([]);n.visible=not farm.festival_active and farm.active_scene==""

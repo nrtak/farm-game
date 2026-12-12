@@ -18,19 +18,19 @@ func run():
 		# Side bays contain room-specific furniture. Verify the full central aisle
 		# and a continuous player route from the entrance to the service counter.
 		f.player.position=f.SHOP_ORIGIN+room.ENTRY
-		f.polish.plan(f.SHOP_ORIGIN+room.COUNTER)
+		f.polish.plan(f.SHOP_ORIGIN+room.counter_point)
 		assert(not f.polish.path.is_empty(),"Route to service counter: "+kind)
 		var previous:Vector2=f.player.position
 		for waypoint:Vector2 in f.polish.path:
 			assert(f.polish.segment_clear(previous,waypoint),"Route avoids furniture: "+kind)
 			previous=waypoint
-		assert(previous.distance_to(f.SHOP_ORIGIN+room.COUNTER)<1,"Route reaches counter: "+kind)
+		assert(previous.distance_to(f.SHOP_ORIGIN+room.counter_point)<1,"Route reaches counter: "+kind)
 		f.polish.path.clear()
 		for x in [500,550,600]:
 			for y in range(350,691,20): assert(f.polish.clear_position(f.SHOP_ORIGIN+Vector2(x,y)),"Clear aisle: "+kind)
 		assert(not room.is_walkable(Vector2(350,740)),"South wall blocks walking: "+kind)
 		assert(room.is_walkable(room.ENTRY),"Door corridor remains open: "+kind)
-		f.player.position=f.SHOP_ORIGIN+room.COUNTER
+		f.player.position=f.SHOP_ORIGIN+room.counter_point
 		assert(f.interaction_action()=="counter","Service reachable: "+kind)
 	print("PASS: all ten revised town interiors use new artwork, solid furnishings, grounded residents and clear service aisles")
 	quit()

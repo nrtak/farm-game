@@ -51,14 +51,23 @@ static func fill(canvas:CanvasItem,poly:PackedVector2Array,name:String,tile_size
  canvas.draw_polygon(poly,PackedColorArray([tint]),uv,material_texture(name))
  if name=="grass":canvas.draw_colored_polygon(poly,MEADOW_TONE)
 static func draw_floor(canvas:CanvasItem,room:String,r:Rect2):
- var stone=room in ["Mine","Blacksmith","Fire Station","Tea Processing Shed","Clinic","Veterinarian","Restaurant","Café","Greenhouse"]
+ var stone=room in ["Mine","Blacksmith","Fire Station","Tea Processing Shed","Clinic","Veterinarian","Restaurant","Café","Greenhouse","Onsen Resort"]
  var tint=Color.WHITE
  if room=="Mine":tint=Color(.46,.51,.50)
  elif room=="Blacksmith":tint=Color(.70,.72,.65)
  elif room=="Barn":tint=Color(.84,.78,.65)
- elif room in ["Clinic","Veterinarian"]:tint=Color(.94,1.0,.96)
+ elif room=="Clinic":tint=Color(.80,.94,.96)
+ elif room=="Veterinarian":tint=Color(.88,.98,.87)
+ elif room=="Onsen Resort":tint=Color(.75,.86,.81)
+ elif room=="Fire Station":tint=Color(.83,.79,.74)
+ elif room=="Archive":tint=Color(.88,.76,.65)
+ elif room=="Fishing Shop" or room=="Harbor Homes":tint=Color(.84,.88,.86)
+ elif room=="Shrine Residence" or room=="Tea Farmhouse":tint=Color(.91,.92,.78)
  var poly=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
- fill(canvas,poly,"material-stone-floor" if stone else "material-wood-floor",520.0,tint)
+ # The floor plan is foreshortened. Sample the painted tile at one density on both axes.
+ var uv=PackedVector2Array()
+ for point in poly:uv.append(canvas.B.basis_xform(point)/320.0)
+ canvas.draw_polygon(poly,PackedColorArray([tint]),uv,material_texture("material-stone-floor" if stone else "material-wood-floor"))
 static func draw_wall(canvas:CanvasItem,a:Vector2,b:Vector2,rise:Vector2,timber:bool,tint:Color):
  var poly=PackedVector2Array([a,b,b+rise,a+rise]);var length=a.distance_to(b)/500.0
  var uv=PackedVector2Array([Vector2(0,1),Vector2(length,1),Vector2(length,0),Vector2.ZERO])

@@ -26,8 +26,8 @@ func run():
  var farmer_rect=f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()
  # A sitting Shiba fills about three quarters of its animation frame.
  var frame_ratio=display_rect.size.y/farmer_rect.size.y
- assert(display_rect.size.y/f.get_viewport_rect().size.y>.17,"Puppy remains easy to see at walking zoom")
- assert(frame_ratio>.55 and frame_ratio<.77,"Puppy sits around half the farmer's visible height: %f" % frame_ratio)
+ assert(display_rect.size.y/f.get_viewport_rect().size.y>.10,"Puppy remains easy to see at walking zoom")
+ assert(frame_ratio>.52 and frame_ratio<.74,"Puppy's padded artwork frame stays smaller than the farmer: %f" % frame_ratio)
  var yard_spot:Vector2=dog.safe_point(dog.pet.position+Vector2(44,16))
  dog.pet.position=yard_spot
  f.enter_house();dog._process(.1)

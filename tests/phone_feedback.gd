@@ -10,7 +10,7 @@ func run():
 	assert((f.perspective.BASIS*f.farmer.transform).y.normalized().dot(Vector2.DOWN)>.999,"Town return keeps farmer upright on screen")
 	var town_height=(f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()).size.y
 	assert(absf(town_height-harbor_height)<2,"Town return preserves displayed character size")
-	assert(town_height>f.get_viewport_rect().size.y*.24 and town_height<f.get_viewport_rect().size.y*.36,"Character remains readable without dominating the phone view")
+	assert(town_height>f.get_viewport_rect().size.y*.16 and town_height<f.get_viewport_rect().size.y*.205,"Character remains readable without dominating the phone view")
 	for area in f.regions:
 		for title in preload("res://ApprovedMapLayout.gd").doors(area):
 			assert(f.REGIONAL_ROOMS[title][1]==preload("res://ApprovedMapLayout.gd").doors(area)[title],"Artwork and automatic doorway agree")

@@ -17,7 +17,7 @@ static func state(f) -> Dictionary:
 static func owned(f) -> bool: return bool(state(f).get("adopted",false))
 # Both maps use the same growth proportions for the eight Shiba poses.
 static func art_scale(is_adult:bool)->float:
- return 1.08 if is_adult else .86
+ return .78 if is_adult else .58
 static func adult(f) -> bool:
  return grown(state(f),f.day)
 static func grown(s:Dictionary,day:int)->bool:

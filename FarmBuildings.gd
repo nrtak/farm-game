@@ -10,16 +10,13 @@ const CISTERN_APPROACH := Vector2(280,232.5)
 static func distance_to_furniture(point:Vector2,body:Rect2)->float:
 	var closest=Vector2(clampf(point.x,body.position.x,body.end.x),clampf(point.y,body.position.y,body.end.y))
 	return point.distance_to(closest)
-static func onsen_slot(room)->Rect2:
-	for slot:Rect2 in room.solids:
-		if slot.intersects(Rect2(760,400,220,260)):return slot
-	return Rect2()
+const ONSEN_POOL = Rect2(125,185,530,355)
+
 static func near_onsen_bath(farm)->bool:
 	if farm.location!="shop" or farm.shop_name!="Onsen Resort":return false
 	var point:Vector2=farm.player.position-farm.SHOP_ORIGIN
-	var body=onsen_slot(farm.shops["Onsen Resort"])
-	# The old approach stays usable for existing saves and scripted visits.
-	return point.distance_to(Vector2(690,500))<90 or (body.has_area() and distance_to_furniture(point,body)<85)
+	return distance_to_furniture(point,ONSEN_POOL)<85
+
 static func near_cistern(farm)->bool:
 	return farm.location=="shop" and farm.shop_name=="Greenhouse" and (farm.player.position-farm.SHOP_ORIGIN).distance_to(CISTERN)<100
 static func open_cistern(farm):
@@ -67,7 +64,7 @@ static func show_bed(farm,index: int) -> void:
 	var bed: Dictionary = greenhouse(farm)[index]
 	var column = farm.make_modal("Greenhouse bed %d" % (index+1))
 	farm.dialogue_panel.get_child(0).offset_top=-minf(440,farm.get_viewport_rect().size.y-32)
-	farm.dialogue_text.text="%s · %s" % [bed.crop,["Empty","Needs water","Watered","Ready to harvest"][bed.stage]]
+	farm.dialogue_text.text="%s Ã‚Â· %s" % [bed.crop,["Empty","Needs water","Watered","Ready to harvest"][bed.stage]]
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size=Vector2(0,170)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -139,4 +136,4 @@ static func draw_room(room) -> void:
 		preload("res://InteriorDecor.gd").clock(room,Vector2(550,125))
 		for x in [170,710]: preload("res://InteriorDecor.gd").folded_towels(room,Vector2(x+45,385))
 		room.draw_string(ThemeDB.fallback_font,Vector2(420,500),"Upstairs family rooms",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))
-	room.draw_string(ThemeDB.fallback_font,Vector2(475,780),"Exit ↓",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))
+	room.draw_string(ThemeDB.fallback_font,Vector2(475,780),"Exit Ã¢â€ â€œ",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))

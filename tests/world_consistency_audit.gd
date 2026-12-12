@@ -24,6 +24,8 @@ func run():
  assert(c.walkable(f,f.player.position),"Old water-edge save recovers onto dry land")
  assert(f.player.position.distance_to(old)<200,"Recovery stays near the cove instead of teleporting to the main beach")
  f.save_game(false);var recovered=f.player.position;f.load_game();assert(f.player.position.distance_to(recovered)<1,"Recovered position reloads consistently")
+ for outside in [Vector2(2911,80),Vector2(3471,-1160)]:
+  assert(not c.walkable(f,outside),"Adjacent map corners must not create isolated strips of walkable land")
  var map=preload("res://WorldMiniMap.gd").new();map.farm=f
  f.interior_progress.greenhouse=true
  for door in preload("res://DoorEntry.gd").doors(f):

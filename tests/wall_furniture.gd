@@ -6,11 +6,14 @@ func run():
  for name in f.shops:
   if name=="Mine":continue
   var room=f.shops[name]
-  for y in range(340,741,25):
+  for y in range(560 if name=="Onsen Resort" else 340,741,25):
    for x in [480,550,620]:assert(room.is_walkable(Vector2(x,y)),"Clear central aisle: "+name)
   if name not in ["Barn","Greenhouse","Onsen Resort"]:
    for rect in room.solids:
-    assert(rect.position.y<=185 or rect.position.x==125 or rect.end.x==975,"Furniture follows a wall: "+name)
+    if name in ["School","Restaurant","Café","Fishing Shop"] and rect.position.y>300:
+     assert(rect.end.x<=450 or rect.position.x>=650,"Grouped furniture stays clear of the aisle: "+name)
+    else:
+     assert(rect.position.y<=185 or rect.position.x==125 or rect.end.x==975,"Furniture follows a wall: "+name)
    for i in range(room.solids.size()):
     for j in range(i+1,room.solids.size()):assert(not room.solids[i].intersects(room.solids[j]),"No overlapping furniture: "+name)
   var west=[]

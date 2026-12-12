@@ -26,6 +26,6 @@ func _draw():
  var water=western_water(farm)
  var finish=preload("res://world/angled/TerrainFinish.gd")
  finish.water(self,water)
- finish.shoreline(self,water.slice(0,6),Vector2.ZERO,false,true)
+ finish.shoreline(self,water.slice(0,7),Vector2.ZERO,false,true)
  var first=5+farm.regions.harbor.land_outline.size()-1
  finish.shoreline(self,water.slice(first,water.size()-1),Vector2.ZERO,false,true)

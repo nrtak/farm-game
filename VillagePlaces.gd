@@ -4,8 +4,9 @@ const PLACES=[
  ["town",Vector2(950,625),"School noticeboard","Read","This week: growing beans, drawing the village, and an afternoon nature walk. Lessons end at two."],
  ["town",Vector2(1120,1240),"Restaurant menu","Read","Today's kitchen uses local vegetables. Ask inside for a warm seasonal meal."],
  ["harbor",Vector2(1285,165),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
- ["harbor",Vector2(800,260),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],
+ ["harbor",Vector2(870,217),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],
  ["historic",Vector2(1320,790),"Shrine wishes","Read","For a gentle year. For someone far away. For the courage to begin again."]]
+var board_frame=StyleBoxFlat.new()
 var farm
 var marks=[]
 var previous=Vector2.ZERO
@@ -15,7 +16,17 @@ var seated:Node2D
 func stand_up():
  if is_instance_valid(seated):seated.finish()
  seated=null
-func setup(f):farm=f;name="VillagePlaces";z_index=3
+func setup(f):
+ farm=f
+ name="VillagePlaces"
+ z_index=3
+ board_frame.bg_color=Color("245768")
+ board_frame.border_color=Color("845335")
+ board_frame.set_border_width_all(4)
+ board_frame.set_corner_radius_all(5)
+ board_frame.shadow_color=Color(.18,.1,.05,.33)
+ board_frame.shadow_size=2
+ board_frame.shadow_offset=Vector2(0,2)
 func point(entry:Array)->Vector2:
  return farm.TOWN_ORIGIN+farm.town.G.project(entry[1]) if entry[0]=="town" else farm.REGION_ORIGINS[entry[0]]+entry[1]
 func nearest()->int:
@@ -57,14 +68,31 @@ func _draw():
   if farm.location!=p[0]:continue
   var at=point(p);var b=farm.perspective.BASIS
   draw_set_transform_matrix(b.affine_inverse()*Transform2D(0,b*at))
-  if "bench" in p[2]:continue # The harbor bench has painted artwork.
+  if "bench" in p[2]:
+   draw_set_transform_matrix(Transform2D.IDENTITY)
+   continue
   if p[2]=="Tidepool Cove":
    draw_cove_sign()
+  elif p[2]=="Catch board":
+   draw_catch_board()
   else:
    draw_line(Vector2.ZERO,Vector2(0,-30),Color("84633f"),4)
    draw_rect(Rect2(-22,-53,44,30),Color("805c3e"));draw_rect(Rect2(-18,-49,36,22),Color("eadbb7"))
    for y in [-43,-37,-31]:draw_line(Vector2(-13,y),Vector2(12,y),Color("9a8b70"),1)
   draw_set_transform_matrix(Transform2D.IDENTITY)
+func draw_catch_board():
+ draw_line(Vector2(0,0),Vector2(0,-42),Color("63412a"),6,true)
+ draw_line(Vector2(-1,0),Vector2(-1,-42),Color("c2975c"),2,true)
+ var frame=Rect2(-25,-54,50,36)
+ draw_style_box(board_frame,frame)
+ var fish=Vector2(-4,-36)
+ draw_colored_polygon(PackedVector2Array([fish+Vector2(7,0),fish+Vector2(18,-7),fish+Vector2(18,7)]),Color("efc482"))
+ var body=PackedVector2Array()
+ for i in range(20):
+  body.append(fish+Vector2.from_angle(i*TAU/20)*Vector2(12,7))
+ draw_colored_polygon(body,Color("ffe6ad"))
+ draw_circle(fish+Vector2(-6,-1),1.6,Color("205158"))
+
 func draw_cove_sign():
  # A small engraved timber marker, with pictures readable without extra text.
  draw_line(Vector2(1,1),Vector2(1,-36),Color("624a32"),7,true)

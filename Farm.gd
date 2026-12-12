@@ -767,9 +767,9 @@ func interaction_action(entrance:String="@lookup") -> String:
 				if (player.position - SHOP_ORIGIN).distance_to(spot) < 60: return "mine_ore"
 			return ""
 		if shop_name == "Archive" and lost_item_stage == 1 and player.position.distance_to(SHOP_ORIGIN + ShopScript.WALLET) < 85: return "collect_wallet"
-		if ShopScript.SALES.has(shop_name) and ShopScript.SALES_MAT.has_point(player.position-SHOP_ORIGIN): return "counter"
+		if ShopScript.SALES.has(shop_name) and shops[shop_name].sales_mat.has_point(player.position-SHOP_ORIGIN): return "counter"
 		if shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN) != null: return "talk_shop"
-		if player.position.distance_to(SHOP_ORIGIN + ShopScript.COUNTER) < 110: return "counter"
+		if player.position.distance_to(SHOP_ORIGIN + shops[shop_name].counter_point) < 110: return "counter"
 		if InteriorLife.ACTIVITIES.has(shop_name) and (player.position-SHOP_ORIGIN).distance_to(Vector2(410,470)) < 80: return "room_activity"
 		return ""
 	if regions.has(location):

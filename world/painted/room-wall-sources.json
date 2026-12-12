@@ -1,0 +1,106 @@
+{
+  "Home": {
+    "slot": 0,
+    "source": "farmhouse-v2"
+  },
+  "Upper Floor": {
+    "slot": 1,
+    "source": "homeguest-v2"
+  },
+  "General Store": {
+    "slot": 2,
+    "source": "store-v3"
+  },
+  "Blacksmith": {
+    "slot": 3,
+    "source": "blacksmith-v3"
+  },
+  "Carpentry": {
+    "slot": 4,
+    "source": "carpenter-v3"
+  },
+  "Mountain Carpentry": {
+    "slot": 5,
+    "source": "carpenter-v2"
+  },
+  "Café": {
+    "slot": 6,
+    "source": "cafe-v3"
+  },
+  "Restaurant": {
+    "slot": 7,
+    "source": "cafe-v2"
+  },
+  "Clinic": {
+    "slot": 8,
+    "source": "hospital-v3"
+  },
+  "Veterinarian": {
+    "slot": 9,
+    "source": "ranch-vet-atlas-v1"
+  },
+  "Archive": {
+    "slot": 10,
+    "source": "library-v3"
+  },
+  "Police Box": {
+    "slot": 11,
+    "source": "police-v3"
+  },
+  "Town Hall": {
+    "slot": 12,
+    "source": "townhall-v3"
+  },
+  "Fire Station": {
+    "slot": 13,
+    "source": "fire-v3"
+  },
+  "Shrine Residence": {
+    "slot": 14,
+    "source": "shrine-v2"
+  },
+  "Onsen Resort": {
+    "slot": 15,
+    "source": "onsen-v2"
+  },
+  "Tea Farmhouse": {
+    "slot": 16,
+    "source": "teahome-v2"
+  },
+  "Fishing Shop": {
+    "slot": 17,
+    "source": "fishing-v2"
+  },
+  "Mountain Lodge": {
+    "slot": 18,
+    "source": "mountainlodge-v2"
+  },
+  "Harbor Homes": {
+    "slot": 19,
+    "source": "harborhome-v2"
+  },
+  "Hiro Cabin": {
+    "slot": 20,
+    "source": "hirocabin-v2"
+  },
+  "Inn": {
+    "slot": 21,
+    "source": "inn-v3"
+  },
+  "School": {
+    "slot": 22,
+    "source": "library-v2"
+  },
+  "Ranch": {
+    "slot": 23,
+    "source": "ranch-vet-atlas-v1"
+  },
+  "Barn": {
+    "slot": 24,
+    "source": "ranch-vet-atlas-v1"
+  },
+  "Greenhouse": {
+    "slot": 25,
+    "source": "greenhouse"
+  }
+}

@@ -5,7 +5,6 @@ const PALETTES = {
  "Town Hall":["records","books"],
  "Fire Station":["equipment","turnout"],
  "Archive":["books","records"],
- "School":["books","storage"],
  "Clinic":["supplies","medicine"],
  "Veterinarian":["supplies","medicine"],
  "General Store":["produce","storage"],
@@ -13,10 +12,6 @@ const PALETTES = {
  "Barn":["tack","storage"],
  "Greenhouse":["produce","tools"],
  "Shrine Residence":["books","tea"],
- "Onsen Resort":["linen","supplies"],
- "Fishing Shop":["tackle","storage"],
- "Restaurant":["pantry","display"],
- "Café":["display","pantry"],
  "Hiro Cabin":["storage","tackle"],
  "Harbor Homes":["linen","books"],
  "Inn":["linen","books"],
@@ -30,9 +25,9 @@ const WALL_DISPLAYS = {"Police Box":["case_files","notice","bench"],
  "Veterinarian":["supplies","tack","medicine"],
  "Archive":["books","reading","records"],
  "General Store":["produce","display","storage"],
- "Restaurant":["pantry","table","display"],
- "Café":["display","table","pantry"],
- "Fishing Shop":["tackle","storage"],
+ "Restaurant":["table","pantry","display"],
+ "Café":["table","display","tea"],
+ "Fishing Shop":["reading","tackle","storage","bench"],
  "Inn":["linen","reading","table"],
  "Mountain Lodge":["storage","reading","books"],
  "Shrine Residence":["tea","books","reading"],
@@ -41,6 +36,12 @@ const WALL_DISPLAYS = {"Police Box":["case_files","notice","bench"],
  "Upper Floor":["linen","books","reading"]}
 const NORTH = "interior-north"
 const SPECIAL = "interior-special"
+# These rooms have a domestic or working focal point at the end of the aisle.
+const CENTERPIECES = {
+ "Upper Floor":[SPECIAL,0], "Hiro Cabin":[SPECIAL,3], "Harbor Homes":[SPECIAL,1],
+ "Fishing Shop":[NORTH,2], "Shrine Residence":[NORTH,13], "Tea Farmhouse":[NORTH,11],
+ "Veterinarian":[SPECIAL,7], "Ranch":[NORTH,12]
+}
 const ITEMS = {
  "bookstand":["interior-landmarks",2],
  "records":[NORTH,1], "case_files":[SPECIAL,8], "notice":[SPECIAL,12], "bench":[NORTH,4],

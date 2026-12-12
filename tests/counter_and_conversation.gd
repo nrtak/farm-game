@@ -23,7 +23,7 @@ func run():
 	for room in f.ShopScript.SALES:
 		f.enter_shop(room,true)
 		await physics_frame
-		var target:Vector2=f.SHOP_ORIGIN+f.ShopScript.SALES_MAT.get_center()
+		var target:Vector2=f.SHOP_ORIGIN+f.shops[room].sales_mat.get_center()
 		f.polish.plan(target)
 		check(not f.polish.path.is_empty() and f.polish.path[-1].distance_to(target)<5,room+" counter reachable")
 		f.player.position=target

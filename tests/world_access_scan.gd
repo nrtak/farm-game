@@ -32,13 +32,26 @@ func run():
  f=load("res://Main.tscn").instantiate();f.SAVE_FILE="user://world_access_scan_"+str(Time.get_ticks_usec())+".json";root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=780
  f.travel_to("farm",Vector2(1280,680),false);await physics_frame
- var results=[scan(Rect2(-3200,-3100,7200,5150),"world")]
+ var continuity=preload("res://OutdoorContinuity.gd")
+ var bounds=Rect2(f.player.position,Vector2.ZERO)
+ for area in continuity.AREAS:
+  for vertex in continuity.footprint(f,area):bounds=bounds.expand(vertex)
+ var results=[scan(bounds.grow(STEP),"world")]
  print("WORLD COMPONENTS: "+JSON.stringify(results[0]))
  for room in f.shops:
   f.enter_shop(room,true);await physics_frame
   var result=scan(Rect2(f.SHOP_ORIGIN+Vector2(125,185),Vector2(850,590)),room)
   results.append(result)
   if result.components.size()>1:print("ROOM COMPONENTS: "+JSON.stringify(result))
+ f.enter_house();await physics_frame
+ results.append(scan(Rect2(f.ROOM_ORIGIN+f.interior.FLOOR.position,f.interior.FLOOR.size),"Home"))
  var file=FileAccess.open(output,FileAccess.WRITE);file.store_string(JSON.stringify(results,"  "));file.close()
- print("PASS: full joined-world body-clear connectivity scan and all 27 interiors completed")
+ var isolated=[]
+ for result in results:
+  if result.components.size()!=1:isolated.append(result.label)
+ if not isolated.is_empty():
+  push_error("Disconnected walking areas in: "+", ".join(isolated))
+  quit(1)
+  return
+ print("PASS: full joined-world body-clear connectivity scan, every shop and the farmhouse completed")
  quit()

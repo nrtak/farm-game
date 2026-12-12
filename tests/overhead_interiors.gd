@@ -9,6 +9,12 @@ func touch(stick,direction:Vector2,pressed:bool):
 func run():
  var f=load("res://Main.tscn").instantiate();root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true}
+ var walls=JSON.parse_string(FileAccess.get_file_as_string("res://world/painted/room-wall-sources.json"))
+ var slots=[]
+ for name in ["Home"]+f.shops.keys():
+  if name=="Mine":continue # The entire chamber is one painting.
+  assert(walls.has(name) and not slots.has(walls[name].slot),"Each building has its own painted wall: "+name)
+  slots.append(walls[name].slot)
  var b=f.perspective.INDOOR_BASIS
  assert(b.x.y==0 and b.y.x==0,"Interior floors have straight north-up rows and columns")
  for size in [Vector2i(1311,603),Vector2i(852,393)]:
@@ -22,15 +28,27 @@ func run():
    var floor_rect=f.interior.FLOOR if room=="Home" else Rect2(110,170,880,620)
    var view=f.get_canvas_transform()
    var viewport_size=f.get_viewport_rect().size
-   for corner in [floor_rect.position,Vector2(floor_rect.end.x,floor_rect.position.y),floor_rect.end,Vector2(floor_rect.position.x,floor_rect.end.y)]:
-    assert(Rect2(Vector2.ZERO,viewport_size).has_point(view*(origin+corner)),"Whole room floor visible on both review sizes: "+room)
+   var floor_width=(view*(origin+floor_rect.end)).x-(view*(origin+floor_rect.position)).x
+   assert(floor_width>=viewport_size.x*.79,"Room makes use of the landscape screen: "+room)
+   assert(floor_width<=viewport_size.x*1.17,"Zoom is bounded on narrow devices: "+room)
+   var entry_transform=view
    var exit_point=f.interior.EXIT if room=="Home" else Vector2(550,780)
    assert(Rect2(Vector2.ZERO,viewport_size).grow(-8).has_point(view*(origin+exit_point)),"South exit remains visible: "+room)
    for direction in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
     var velocity=f.perspective.movement_velocity(f.perspective.manual_direction(direction),200)
     assert((b*velocity).normalized().dot(direction)>.999,"Interior controls follow screen direction")
    var farmer=f.farmer.get_global_transform_with_canvas()
+   var farmer_height=(farmer*f.farmer.get_rect()).size.y/viewport_size.y
+   assert(farmer_height>.17 and farmer_height<.25,"Farmer fits the scale of the room: "+room)
    assert(absf(farmer.x.y)<.01 and absf(farmer.y.x)<.01,"Character remains upright in every interior")
+   f.player.position=origin+Vector2(floor_rect.get_center().x,floor_rect.position.y+150)
+   f.perspective._process(0)
+   var north_view=f.get_canvas_transform()
+   if room!="Home":
+    assert(north_view.origin.y>entry_transform.origin.y+viewport_size.y*.06,"Camera follows movement toward the counter: "+room)
+   else:
+    assert(north_view.origin.y>=entry_transform.origin.y,"Short home fits vertically without reverse tracking")
+   assert(north_view.x==entry_transform.x and north_view.y==entry_transform.y,"Walking keeps a steady zoom")
    for layer in f.perspective.layers:
     if not layer.active():continue
     for prop in layer.props:
@@ -67,5 +85,5 @@ func run():
    if f.location!="shop" and not f.inside_house:break
   touch(f.joystick,Vector2.DOWN,false)
   assert(f.location!="shop" and not f.inside_house,"Real touch reaches the visible south exit: "+room)
- print("PASS: north-up home and all 27 interiors, complete floors and furniture tops/exit visible at desktop/phone sizes, upright farmer, real touch movement/release and south-door exits")
+ print("PASS: north-up home and all shop interiors, bounded follow, visible north furnishings and south entry at desktop/phone sizes, upright farmer, real touch movement/release and south-door exits")
  quit()

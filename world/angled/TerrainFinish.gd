@@ -297,10 +297,11 @@ static func timber(canvas:CanvasItem,a:Vector2,b:Vector2,width:float,origin:Vect
   var wear=.5+.5*sin((p.x+origin.x)*.19+(p.y+origin.y)*.37)
   var edge_distance=minf(i,count-1-i)
   var half=width*.5+wear*7-maxf(0,2-edge_distance)*4
-  var span=maxf(2.0,step-2)
+  if length<100:half=width*.5-i*3+wear*2
+  var span=maxf(2.0,step-1.2)
   var shape=PackedVector2Array([p-side*(half-2-wear*3),p+side*half,p+direction*span+side*(half-1-wear*2),p+direction*(span-wear)-side*(half-1)])
   canvas.draw_colored_polygon(PackedVector2Array([p-side*half,p+side*half,p+direction*span+side*half+Vector2(0,5),p+direction*span-side*half+Vector2(0,5)]),Color(.28,.25,.18,.18))
-  preload("res://world/painted/PaintedArt.gd").fill(canvas,shape,"material-wood-floor",320.0,Color(.84,.80,.72),origin)
+  preload("res://world/painted/PaintedArt.gd").fill(canvas,shape,"material-wood-floor",320.0,Color(.91,.84,.72),origin)
   canvas.draw_line(p-side*(half-2),p+side*(half-2),Color(.89,.78,.57,.6),1.2,true)
   canvas.draw_line(p-direction*1+side*(half-4),p-direction*1-side*(half-4),Color(.32,.25,.17,.35),1.4,true)
   for edge in [-1,1]:
@@ -311,11 +312,14 @@ static func timber(canvas:CanvasItem,a:Vector2,b:Vector2,width:float,origin:Vect
   # central timber lane crisp. It is a surface detail, never a new collider.
   for edge_side in [-1,1]:
    var end=p+side*edge_side*half
-   for band in range(4):
-    var reach=3.0+wear*11+band*3
-    var center=end+side*edge_side*(band*3-2)
-    var dust=PackedVector2Array([center-direction*2-side*edge_side*reach*.35,center+direction*(span+2)-side*edge_side*reach*.55,center+direction*(span+3)+side*edge_side*5,center-direction*3+side*edge_side*6])
-    canvas.draw_colored_polygon(dust,Color(.84,.76,.55,.09+band*.035))
+   # Staggered flecks avoid the repeating translucent triangles of a solid overlay.
+   for grain in range(9):
+    var scatter=sin((i*79+grain*41+edge_side*17)*.713)
+    var across=(grain+.5)*span/9.0
+    var depth=(scatter+wear-.5)*7.0
+    var spot=end+direction*across-side*edge_side*depth
+    var tone=Color(.95,.78,.48,.45) if grain%2 else Color(.71,.49,.28,.38)
+    canvas.draw_circle(spot,1.0+wear*.8+scatter*.55,tone)
   if i==0 or i==count-1:
    var end_direction=-direction if i==0 else direction
    var end=p if i==0 else p+direction*span

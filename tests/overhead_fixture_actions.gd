@@ -33,13 +33,15 @@ func run():
   check(f.interior.is_walkable(point) and f.interaction_action()=="sleep","Bed is usable from its visible side and front")
  f.player.position=f.ROOM_ORIGIN+Vector2(500,650);check(f.interaction_action()!="sleep","Bed prompt stays local to the bed")
  f.enter_shop("Onsen Resort",true);f.close_dialogue();await physics_frame
- var slot=Rect2()
- for r:Rect2 in f.shops["Onsen Resort"].solids:
-  if r.intersects(Rect2(760,400,220,260)):slot=r
- var approach=Vector2(slot.get_center().x,slot.end.y+45)
- f.player.position=f.SHOP_ORIGIN+approach
- check(f.shops["Onsen Resort"].is_walkable(approach),"Painted bath approach is body-clear")
- check(f.interaction_action()=="onsen_bath","Soak action follows the visible bath instead of an empty floor point")
+ var pool:Rect2=preload("res://FarmBuildings.gd").ONSEN_POOL
+ var room=f.shops["Onsen Resort"]
+ check(not room.is_walkable(pool.get_center()),"Filled bath is solid for walking")
+ for point in [Vector2(pool.get_center().x,pool.end.y+34),Vector2(pool.end.x+35,pool.get_center().y)]:
+  f.player.position=f.SHOP_ORIGIN+point
+  check(room.is_walkable(point) and f.interaction_action()=="onsen_bath","Approach the same large bath from the promenade or side aisle")
+ f.player.position=f.SHOP_ORIGIN+room.counter_point
+ check(room.is_walkable(room.counter_point) and f.interaction_action()=="counter","Ticket counter has its own dry landing")
+ f.player.position=f.SHOP_ORIGIN+Vector2(pool.get_center().x,pool.end.y+34)
  if f.interaction_action()=="onsen_bath":
   f.health=50;f.coins=100;var clock=f.clock_minutes;f.refresh_hud();f.action_button.pressed.emit()
   var choices=[];buttons(f.dialogue_panel,choices);var found=false

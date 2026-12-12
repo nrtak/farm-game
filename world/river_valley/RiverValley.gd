@@ -140,7 +140,7 @@ func _ready():
 	actor.setup(character,preload("res://CharacterArt.gd").walk(character))
 	actor.label.hide()
 	ground_character(actor)
-	actor.scale = Vector2.ONE*.185
+	actor.scale = Vector2.ONE*.13
 	actor.position = start_point
 	add_child(camera)
 	camera.make_current()
@@ -268,7 +268,7 @@ func sync_farm(progress:Dictionary,plots:Array,day:int,minute:float):
 	var dog=progress.get("dog",{})
 	companion.visible=dog is Dictionary and dog.get("adopted",false) and DOG.home_area(day,minute)=="farm"
 	if companion.visible:
-		companion.scale=Vector2.ONE*(.23*DOG.art_scale(DOG.grown(dog,day)))
+		companion.scale=Vector2.ONE*(.17 if DOG.grown(dog,day) else .13)
 		companion.update_shiba()
 	field.sync(self,plots,int(progress.get("restoration",0)))
 
@@ -279,7 +279,7 @@ func build_residents():
 		var person=preload("res://Npc.gd").new()
 		terrain.add_child(person)
 		person.setup(spec[0],preload("res://CharacterArt.gd").walk(spec[0]))
-		person.scale=Vector2.ONE*.155
+		person.scale=Vector2.ONE*.109
 		person.label.hide()
 		ground_character(person)
 		person.position=from_plan(spec[1])
@@ -596,7 +596,7 @@ func update_map_view():
 
 func update_camera():
 	var display=get_viewport_rect().size
-	var zoom_level=minf(display.x/(world_extent.x+20),display.y/(world_extent.y+14)) if viewing else clampf(display.y/92.0,4.5,8.8)
+	var zoom_level=minf(display.x/(world_extent.x+20),display.y/(world_extent.y+14)) if viewing else clampf(display.y/112.0,3.7,7.2)
 	camera.zoom=Vector2.ONE*zoom_level
 	var half=display/(2*zoom_level)
 	if viewing:camera.position=world_extent*.5

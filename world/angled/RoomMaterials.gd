@@ -1,24 +1,48 @@
 extends RefCounted
 # Painted materials use the established room geometry and open center aisle.
 const ART=preload("res://world/painted/PaintedArt.gd")
+const WALLS=preload("res://world/painted/room-walls.jpg")
+static var walls:Dictionary={}
+
+static func north_wall(canvas:CanvasItem,room:String,a:Vector2,b:Vector2):
+ if walls.is_empty():walls=JSON.parse_string(FileAccess.get_file_as_string("res://world/painted/room-wall-sources.json"))
+ var width:float=b.x-a.x
+ var bay_width=minf(width,820.0 if room=="Home" else 880.0)
+ var height:float=bay_width*canvas.B.x.x/canvas.B.y.y*90.0/768.0
+ var x=a.x
+ while x<b.x:
+  var bay=minf(bay_width,b.x-x)
+  var slot:int=walls["Upper Floor" if room=="Home" and x>a.x else room].slot
+  var src=Rect2((slot%2)*768,floori(slot/2.0)*90,768*bay/bay_width,90)
+  canvas.draw_texture_rect_region(WALLS,Rect2(x,a.y-height,bay,height),src)
+  x+=bay
+
+# Fit the painted rug in screen proportions while keeping its floor anchor.
+static func rug_bounds(canvas:CanvasItem,area:Rect2)->Rect2:
+ var texture=ART.texture("interior-special",6)
+ var projected:Vector2=canvas.B.basis_xform(area.size)
+ var scale_factor=minf(projected.x/texture.get_width(),projected.y/texture.get_height())
+ var size:Vector2=canvas.B.affine_inverse().basis_xform(texture.get_size()*scale_factor)
+ return Rect2(area.get_center()-size*.5,size)
+
 static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
  var rng=RandomNumberGenerator.new();rng.seed=217
  ART.draw_floor(canvas,room,r)
  if room=="Tea Farmhouse":
-  canvas.draw_texture_rect(ART.texture("interior-special",6),Rect2(747,312,223,155),false,Color(.82,.90,.74))
- elif room in ["Shrine Residence","Onsen Resort"]:
+  canvas.draw_texture_rect(ART.texture("interior-special",6),rug_bounds(canvas,Rect2(747,312,223,155)),false,Color(.82,.90,.74))
+ elif room=="Shrine Residence":
   for x in [195,650]:
    var mat=Rect2(x,355,245,270)
    canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color(.80,.93,.67))
    for y in range(365,615,7):canvas.draw_line(Vector2(x+10,y),Vector2(x+235,y),Color(.84,.82,.57,.35),1)
  elif room in ["Home","Mountain Lodge","Hiro Cabin","Harbor Homes","Inn"]:
-  var mat=Rect2(380,385,340,220)
+  var mat=rug_bounds(canvas,Rect2(380,385,340,220))
   var tone=Color("8d665b") if room!="Harbor Homes" else Color("668e99")
   canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color(.80,.94,1.0) if room=="Harbor Homes" else Color.WHITE)
   canvas.draw_rect(mat.grow(-21),Color("b8a477"),false,2)
  elif room in ["Café","Restaurant","Clinic","Veterinarian"]:
   var warm=room in ["Café","Restaurant"]
-  var centers=[Vector2(399,610),Vector2(714,520)] if warm else [Vector2(399,610)]
+  var centers=[Vector2(365,524),Vector2(735,564)] if warm else [Vector2(399,610)]
   for center:Vector2 in centers:
    var tile=Rect2(center-Vector2(79,68),Vector2(158,136))
    var border=Color("a47650") if warm else Color("7ea59b")
@@ -32,9 +56,9 @@ static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
     for x in [tile.position.x+2,tile.end.x-6]:
      var glaze=border if k%3==1 else border.lightened(.42)
      canvas.draw_rect(Rect2(x,tile.position.y+6+k*12.5,4,11.4),Color(glaze,.72))
- elif room in ["Police Box","Town Hall","Archive","School","General Store","Upper Floor"]:
+ elif room in ["Police Box","Town Hall","Archive","General Store","Upper Floor"]:
   var tint=Color("90abc5") if room in ["Police Box","Town Hall"] else (Color("8ca27a") if room=="Archive" else Color("d6bc97"))
-  canvas.draw_texture_rect(ART.texture("interior-special",6),Rect2(307,505,190,175),false,tint)
+  canvas.draw_texture_rect(ART.texture("interior-special",6),rug_bounds(canvas,Rect2(307,505,190,175)),false,tint)
  elif room in ["Barn","Ranch"]:
   for i in range(650):
    var p=Vector2(rng.randf_range(r.position.x+12,r.end.x-12),rng.randf_range(r.position.y+12,r.end.y-12))
@@ -48,7 +72,7 @@ static func floor_detail(canvas:CanvasItem,room:String,r:Rect2):
   for x in [117,374]:canvas.draw_line(Vector2(x,332),Vector2(x,716),Color("d8c55a"),5,true)
 
 static func sales_counter(canvas:CanvasItem,room):
- var mat:Rect2=room.SALES_MAT
+ var mat:Rect2=room.sales_mat
  var teal=Color("37615a")
  canvas.draw_texture_rect(ART.texture("interior-special",6),mat,false,Color("b1c7ab"))
  canvas.draw_rect(mat.grow(-5),Color(teal,.92))
@@ -62,7 +86,7 @@ static func sales_counter(canvas:CanvasItem,room):
  var width=mat.size.x-24
  var font_size=22
  while font_size>12 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width:font_size-=1
- canvas.draw_set_transform(mat.position+Vector2(12,44),0,Vector2(1,1.45))
+ canvas.draw_set_transform(mat.position+Vector2(12,44),0,Vector2(1,canvas.B.x.x/canvas.B.y.y))
  canvas.draw_string(font,Vector2.ZERO,title,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,Color("fff1d3"))
  canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -98,30 +122,9 @@ static func wall_detail(canvas:CanvasItem,room:String,a:Vector2,b:Vector2,d:Vect
    canvas.draw_line(center-direction*18,center+direction*18,Color("a85f52"),9,true)
    canvas.draw_line(center-rise*.14,center+rise*.14,Color("a85f52"),9,true)
 
-static func back_windows(canvas:CanvasItem,room:String,start:Vector2,finish:Vector2,minute:int):
- var accent=Color("977451")
- if room in ["Police Box","Town Hall","Archive"]:accent=Color("577580")
- if room in ["Café","Tea Farmhouse","Restaurant"]:accent=Color("6b8358")
- for fraction in [.24,.72]:
-  var sill=start.lerp(finish,fraction)
-  var frame=Rect2(sill-Vector2(43,57),Vector2(86,44))
-  var pane=frame.grow(-4)
-  canvas.draw_rect(frame.grow(2),Color("826243"))
-  canvas.draw_rect(frame,Color("c7a279"))
-  canvas.draw_rect(pane,Color("9dbbb7"))
-  canvas.draw_rect(Rect2(pane.position,Vector2(pane.size.x,13)),Color("91afb0"))
-  for offset in [9,16,51]:
-   var point=pane.position+Vector2(offset,26)
-   canvas.draw_line(point,point+Vector2(12,-17),Color(1,.98,.84,.26),3,true)
-  canvas.draw_line(sill-Vector2(0,53),sill-Vector2(0,16),Color("ede0bd"),3,true)
-  canvas.draw_line(sill-Vector2(39,37),sill+Vector2(39,-37),Color("e1d2b0"),2,true)
-  canvas.draw_rect(Rect2(sill-Vector2(48,13),Vector2(96,5)),accent)
-  if room in ["Café","Restaurant","Inn","Tea Farmhouse"]:
-   for i in range(8):
-    var strip=Rect2(frame.position+Vector2(i*10.75,-1),Vector2(10.75,11))
-    canvas.draw_rect(strip,accent if i%2==0 else Color("efdfb8"))
+static func wall_clock(canvas:CanvasItem,room:String,start:Vector2,finish:Vector2,minute:int):
  if room in ["Police Box","Town Hall","School","Archive","Clinic","Veterinarian"]:
-  var center=start.lerp(finish,.395)+Vector2(0,-37)
+  var center=start.lerp(finish,.335)+Vector2(0,-75)
   # The wall is drawn in ground coordinates. Keep the dial round on screen.
   canvas.draw_set_transform(center,0,Vector2(.82,1.39))
   var at=Vector2.ZERO

@@ -17,8 +17,13 @@ func run():
   root.size=size;await process_frame
   for level in [0,1,2]:
    f.interior_progress.home=level;f.interior.apply_upgrade(level);f.set_location(true,f.ROOM_ORIGIN+Vector2(850,580));await process_frame;f.perspective._process(0)
-   var view=f.get_canvas_transform();var r=f.interior.FLOOR;var visible=Rect2(Vector2.ZERO,f.get_viewport_rect().size)
-   for corner in [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]:check(visible.has_point(view*(f.ROOM_ORIGIN+corner)),"Expanded home remains visible at "+str(size)+" level "+str(level))
+   var r=f.interior.FLOOR;var visible=Rect2(Vector2.ZERO,f.get_viewport_rect().size)
+   for corner in [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]:
+    var pos=corner.lerp(r.get_center(),.12)
+    f.player.position=f.ROOM_ORIGIN+pos
+    f.perspective._process(.016)
+    var bounds=f.farmer.get_global_transform_with_canvas()*f.farmer.get_rect()
+    check(visible.encloses(bounds),"Expanded home follows farmer to each corner at "+str(size)+" level "+str(level))
  var expansion=preload("res://HomeExpansion.gd")
  var roles=[[expansion.STORAGE,"interior-special",4],[expansion.LINEN,"interior-special",5],[expansion.PANTRY,"interior-north",5],[expansion.STOVE,"interior-special",2]]
  var home=layer_for(f,f.interior)

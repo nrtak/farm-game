@@ -12,6 +12,8 @@ const SALES = {
 }
 const SALES_MAT = Rect2(465,321,170,80)
 const WALLET := Vector2(360,450)
+var counter_point:=COUNTER
+var sales_mat:=SALES_MAT
 var kind := ""
 var depleted := [false, false, false, false]
 var solids: Array[Rect2] = []
@@ -41,10 +43,13 @@ func setup(service: String) -> void:
 	if preload("res://InteriorArtwork.gd").ROOMS.has(kind): solids=preload("res://InteriorArtwork.gd").furnishings(kind)
 	if kind in preload("res://InteriorPlan.gd").ROOMS and not preload("res://InteriorArtwork.gd").ROOMS.has(kind): solids=preload("res://InteriorPlan.gd").furnishings(kind)
 	if kind=="Restaurant": solids.assign(preload("res://world/town/RestaurantLayout.gd").SOLIDS)
-	if kind=="School": solids=[Rect2(150,185,160,90),Rect2(790,185,160,90),Rect2(330,330,120,70),Rect2(650,330,120,70),Rect2(330,480,120,70),Rect2(650,480,120,70)]
 	solids=preload("res://WallFurniture.gd").arrange(kind,solids)
 	# Some residential and converted shop layouts have only side furniture.
-	if SALES.has(kind):
+	if kind=="Onsen Resort":
+		solids=[preload("res://FarmBuildings.gd").ONSEN_POOL,Rect2(737,185,219,112)]
+		sales_mat=Rect2(757,321,170,80)
+		counter_point=sales_mat.get_center()
+	elif SALES.has(kind):
 		var has_till=false
 		for piece in solids:
 			if piece.get_center().x>360 and piece.get_center().x<750 and piece.position.y<300:has_till=true
@@ -63,8 +68,16 @@ func setup(service: String) -> void:
 		add_child(keeper)
 		keeper.setup(person, preload("res://CharacterArt.gd").walk(person))
 		keeper.position = Vector2(550, 410) if i == 0 else Vector2(730, 540 + (i-1)*110)
-		if kind in preload("res://InteriorPlan.gd").ROOMS: keeper.position=Vector2(650,410+i*150)
+		if kind in preload("res://InteriorPlan.gd").ROOMS:
+			# Keep the greeting spot and guest on opposite sides of the aisle.
+			keeper.position=Vector2(695,415) if i==0 else Vector2(390,555)
 		if preload("res://TownInteriorLayout.gd").FURNITURE.has(kind): keeper.position=[Vector2(730,410),Vector2(375,480),Vector2(710,650)][i%3]
+		if kind=="Inn" and i==1:
+			keeper.position=Vector2(365,480)
+		if kind=="Fishing Shop" and i==0:
+			keeper.position=Vector2(680,415)
+		if kind in ["Café","Restaurant"] and i<regular_count:
+			keeper.position=[Vector2(694,410),Vector2(382,397),Vector2(618,650)][i]
 		keeper.position=safe_point(keeper.position)
 		if i>=regular_count: keeper.position=extra_resident_point()
 		keeper.paused = i == 0

@@ -229,9 +229,6 @@ func build_props():
 		for y in range(150,850,150):
 			for x in [-70,1070]:prop(landmarks,11,3,Vector2(x,y),120)
 	elif kind in ["home","room"]:
-		if kind=="room" and host.kind=="Onsen Resort":
-			var slot=preload("res://FarmBuildings.gd").onsen_slot(host)
-			if slot.has_area():fresh_prop("interior-special",13,Vector2(slot.get_center().x,slot.end.y),125)
 		if kind=="room" and host.kind=="Greenhouse":
 			var buildings=preload("res://FarmBuildings.gd")
 			fresh_prop("interior-overhead-special-east",4,buildings.CISTERN_BODY.get_center()+Vector2(0,buildings.CISTERN_BODY.size.y*.5),47)
@@ -259,6 +256,16 @@ func build_props():
 			if kind=="home" and i<5:continue
 			var r: Rect2=solid_list[i]
 			var foot=Vector2(r.get_center().x,r.end.y)
+			if kind=="room" and host.kind=="Onsen Resort":
+				if r==preload("res://FarmBuildings.gd").ONSEN_POOL:
+					var pool=ColorRect.new()
+					pool.position=r.position;pool.size=r.size
+					pool.mouse_filter=Control.MOUSE_FILTER_IGNORE
+					pool.material=preload("res://world/angled/OnsenWater.tres")
+					add_child(pool)
+				else:
+					fresh_prop("interior-north",2,foot,120)
+				continue
 			if kind=="room" and host.kind=="Mine":
 				var ore=fresh_prop("coastal-painted",3,foot,64)
 				ore.modulate=Color("e4ac87") if i%2==0 else Color("b2c9cd")
@@ -277,18 +284,26 @@ func build_props():
 				var expansion=preload("res://HomeExpansion.gd")
 				var role={host.READING_CHAIR:["interior-special",3],host.LINEN_CABINET:["interior-special",5],expansion.STORAGE:["interior-special",4],expansion.LINEN:["interior-special",5],expansion.PANTRY:["interior-north",5],expansion.STOVE:["interior-special",2]}
 				if role.has(r):fresh_prop(role[r][0],role[r][1],foot,width);continue
+			if kind=="room" and host.kind in ["Café","Restaurant"] and i>=3:
+				fresh_prop("interior-special",1,foot,132)
+				continue
 			if kind=="room" and r.get_center().x<360:
 				var west_count=0
 				for other in solid_list:
 					if other.get_center().x<360:west_count+=1
 				width=minf(width,140.0 if west_count<3 else 78.0)
 			if kind=="room":
+				if foot.x>360 and foot.x<750 and r.position.y<300:
+					var centerpiece=preload("res://RoomFurnishings.gd").CENTERPIECES.get(host.kind,[])
+					if not centerpiece.is_empty():
+						fresh_prop(centerpiece[0],centerpiece[1],foot,width)
+						continue
 				var feature=-1
 				if host.kind=="Ranch" and (foot.x<360 or foot.x>750):feature=1 if foot.x<360 else 3
 				if host.kind=="Fire Station" and foot.x<360 and r.size.y>=300:feature=0
 				if host.kind=="Archive" and foot.x>360 and foot.x<750:feature=2
 				if feature>=0:
-					fresh_prop("interior-landmarks",feature,foot,width,foot.x>750)
+					fresh_prop("interior-landmarks",feature,foot,r.size.x*.73,foot.x>750)
 					continue
 				if preload("res://ShopInterior.gd").SALES.has(host.kind) and foot.x>360 and foot.x<750 and r.position.y<300:
 					var till:Array=host.counter_art()
@@ -302,7 +317,6 @@ func build_props():
 					var east=foot.x>750
 					fresh_prop("interior-east" if east and item[0]=="interior-north" else item[0],item[1],foot,width,east)
 					continue
-			if kind=="room" and host.kind=="Onsen Resort" and r==preload("res://FarmBuildings.gd").onsen_slot(host):continue
 			if kind=="room" and foot.x>360 and foot.x<750 and r.position.y<300:
 				if host.kind=="Fire Station":fresh_prop("interior-special",9,foot,width);continue
 			if kind=="room" and foot.x>750 and not (host.kind=="School" and i>=2):
@@ -316,7 +330,7 @@ func build_props():
 				var items={"Police Box":[0,1,4,2,5],"Fire Station":[4,3,3,2,5],"Town Hall":[4,5,4,2,5]}
 				service_prop(items[host.kind][i%5],foot,width)
 			elif kind=="room" and host.kind=="Barn":
-				var stall=prop(furniture,2 if i==0 else 12,4,foot,90 if i==0 else 58)
+				var stall=fresh_prop("interior-special",4,foot,100) if i==0 else prop(furniture,12,4,foot,78)
 				if i>0:stall.flip_h=false
 			elif kind=="room" and host.kind=="Fishing Shop" and i>0:
 				fresh_prop("interior-special",14,foot,width,foot.x>750)
@@ -395,7 +409,7 @@ func wide_waterfall(foot:Vector2,width:float):
 	sprite.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,B*foot-Vector2(width*.5,texture.get_height()*ratio*.90))
 	sprite.z_as_relative=false;sprite.z_index=1000+int((B*(foot+position)).y*.1);add_child(sprite);props.append(sprite)
 func school_desk(foot:Vector2):
-	return fresh_prop("interior-special",11,foot,68,foot.x>750)
+	return fresh_prop("interior-special",11,foot,59)
 func build_yards():
 	# The regional building paintings already include pots, lights and shop details.
 	if kind=="tea":
@@ -421,10 +435,15 @@ func build_horizon():
 		var width=850.0;var scale=width/hills.texture.get_width();var foot=Vector2(2500,860)
 		hills.transform=B.affine_inverse()*Transform2D(0,Vector2.ONE*scale,0,B*foot-Vector2(width*.5,hills.texture.get_height()*scale*.93))
 		hills.z_as_relative=false;hills.z_index=-950;add_child(hills)
-	if kind=="tea":
+		# Hide the cut edge of the distant valley beyond the walkable tea slope.
+		for ridge in [Vector2(1658,268),Vector2(1725,187),Vector2(1810,112),Vector2(1910,72),Vector2(2010,25)]:
+			if ridge.x>host.tea_east_edge(ridge.y) and horizon_clear(ridge):
+				painted_prop(0,ridge,121+9*sin(ridge.x))
+				painted_prop(3,ridge+Vector2(8,20),80)
+				painted_prop(4,ridge+Vector2(-29,28),43)
 		for y in range(130,int(host.land_size().y)+1,160):
-			var foot=Vector2(host.tea_east_edge(y)+48+15*sin(y*.02),y)
-			if horizon_clear(foot):prop(landmarks,11,3,foot,120+10*cos(y*.03))
+			var edge_foot=Vector2(host.tea_east_edge(y)+48+15*sin(y*.02),y)
+			if horizon_clear(edge_foot):prop(landmarks,11,3,edge_foot,120+10*cos(y*.03))
 	elif kind=="mountain":
 		for y in range(140,1180,170):
 			var foot=Vector2(-180,y)
@@ -660,25 +679,20 @@ func draw_room():
 	for x in range(int(floor_rect.position.x),int(floor_rect.end.x),105):draw_line(Vector2(x,floor_rect.position.y),Vector2(x,floor_rect.end.y),Color(0.3,.25,.20,.10),1)
 	preload("res://world/angled/RoomMaterials.gd").floor_detail(self,name,floor_rect)
 	if kind=="home":
-		var rug=Rect2(host.BED.position+Vector2(-25,20),host.BED.size+Vector2(50,45))
+		var rug=preload("res://world/angled/RoomMaterials.gd").rug_bounds(self,host.BED.grow(12))
 		draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),rug,false,Color(.8,.94,1))
-		var mat=host.TABLE.grow(8)
+		var mat=preload("res://world/angled/RoomMaterials.gd").rug_bounds(self,host.TABLE.grow(8))
 		draw_texture_rect(preload("res://world/painted/PaintedArt.gd").texture("interior-special",6),mat,false)
 	# North-up cutaway: the back wall is shallow; side trim remains outside
 	# the floor so it cannot cover the furniture, central aisle or south exit.
 	var art=preload("res://world/painted/PaintedArt.gd")
 	var a=floor_rect.position;var b=Vector2(floor_rect.end.x,a.y)
-	var rise=Vector2(0,-70)
-	var timber=name in ["Home","Ranch","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]
-	if name=="Mine":art.fill(self,PackedVector2Array([a,b,b+rise,a+rise]),"material-stone-floor",320.0,Color(.45,.48,.42))
-	else:art.draw_wall(self,a,b,rise,timber,Color("eee4cf"))
-	draw_line(a+rise,b+rise,Color("8c7354"),6,true)
-	draw_line(a,b,Color("a58b65"),5,true)
+	preload("res://world/angled/RoomMaterials.gd").north_wall(self,name,a,b)
+	draw_line(a,b,Color("87623e"),4,true)
 	for x in [floor_rect.position.x-12,floor_rect.end.x]:
 		var trim=Rect2(x,floor_rect.position.y,12,floor_rect.size.y)
 		art.fill(self,PackedVector2Array([trim.position,Vector2(trim.end.x,trim.position.y),trim.end,Vector2(trim.position.x,trim.end.y)]),"material-timber-wall",320.0,Color(.84,.80,.72))
-	if name!="Mine":
-		preload("res://world/angled/RoomMaterials.gd").back_windows(self,name,a,b,int(farm.clock_minutes/30)*30)
+	preload("res://world/angled/RoomMaterials.gd").wall_clock(self,name,a,b,int(farm.clock_minutes/30)*30)
 	if name in ["Clinic","Veterinarian"]:
 		var mark=a.lerp(b,.5)+Vector2(0,-35)
 		draw_line(mark-Vector2(15,0),mark+Vector2(15,0),Color("a85f52"),8,true)
@@ -739,7 +753,9 @@ func draw_beach_details():
 		if i%71==0:draw_line(p,p+Vector2(18,-5),Color("aa8c62"),4,true)
 	# Wooden boardwalk along the north-side shops.
 	preload("res://world/angled/TerrainFinish.gd").timber(self,Vector2(470,307),Vector2(1420,307),124,position)
-	for landing in [Vector2(660,350),Vector2(1080,350)]:preload("res://world/angled/TerrainFinish.gd").timber(self,landing,landing+Vector2(0,52),88,position)
+	for x in [660,1080]:
+		# The access planks start flush with the promenade and taper into sand.
+		preload("res://world/angled/TerrainFinish.gd").timber(self,Vector2(x,370),Vector2(x,425),96,position)
 	# Pier rails, lamps and flags sit outside its open central walking lane.
 	for x in [host.pier_area.position.x+8,host.pier_area.end.x-8]:
 		for y in range(740,1000,72):
@@ -846,7 +862,7 @@ func fresh_prop(sheet:String,index:int,foot:Vector2,width:float,east:bool=false)
 		if kind=="home":slots.append_array(preload("res://HomeExpansion.gd").solids(host.home_level))
 		for slot:Rect2 in slots:
 			if Vector2(slot.get_center().x,slot.end.y).distance_to(foot)<24:
-				width=minf(width,slot.size.x*(.81 if kind=="room" and host.furnishings.has(slot) else .48))
+				width=minf(width,slot.size.x*(.81 if kind=="room" and host.furnishings.has(slot) else .73))
 	if kind in ["home","room"] and (foot.x<360 or foot.x>750):
 		var nearest=INF
 		var rects:Array=host.SOLIDS.duplicate() if kind=="home" else host.solids+host.furnishings.keys()
@@ -863,8 +879,7 @@ func fresh_prop(sheet:String,index:int,foot:Vector2,width:float,east:bool=false)
 	if kind in ["home","room"]:
 		var floor_top=host.FLOOR.position.y if kind=="home" else 170.0
 		var texture=preload("res://world/painted/PaintedArt.gd").texture(sheet,index,east)
-		var headroom=100.0 if sheet=="interior-overhead-utilities" else 50.0
-		var available_height=minf(maxf(35.0,(foot.y-floor_top+headroom)*.5),spacing_height)
+		var available_height=minf(maxf(35.0,(foot.y-floor_top)*B.y.y+54.0),spacing_height)
 		width=minf(width,available_height*texture.get_width()/texture.get_height())
 	var sprite=preload("res://world/painted/PaintedArt.gd").create(sheet,index,foot,B,origin,width,east)
 	add_child(sprite);props.append(sprite);return sprite

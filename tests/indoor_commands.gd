@@ -34,6 +34,10 @@ func run():
 	farm.clock_minutes=780;farm.interior_progress.story={"intro":true}
 	commands=farm.phone_ui.indoor_commands
 	await enter("General Store")
+	assert(commands.people.get_global_rect().position.x==commands.primary.get_global_rect().position.x)
+	assert(commands.get_global_rect().position.x>farm.get_viewport_rect().size.x*.75,"Actions stay in the thumb margin")
+	assert(not commands.get_global_rect().intersects(farm.phone_ui.character_panel.get_global_rect()))
+	assert(not commands.get_global_rect().intersects(farm.hud.get_node("CharacterButton").get_global_rect()))
 	var doorway:Vector2=farm.player.position
 	var coins:int=farm.coins
 	assert(commands.primary.text=="Shop" and commands.activities.text=="Seed guide")

@@ -1,4 +1,4 @@
-extends VBoxContainer
+extends GridContainer
 ## Indoor actions share their handlers with the counter, furniture and residents.
 const Rooms = preload("res://InteriorLife.gd")
 const Buildings = preload("res://FarmBuildings.gd")
@@ -28,9 +28,14 @@ func setup(owner_farm):
 	farm=owner_farm
 	name="IndoorCommands"
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation",6)
+	columns=2
+	add_theme_constant_override("h_separation",6)
+	add_theme_constant_override("v_separation",6)
 	primary=tab(primary_action)
 	preload("res://ButtonArt.gd").apply(primary,true)
+	# The primary tab uses a dark green background. Lift the ink on its small icons.
+	for state in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:
+		primary.add_theme_color_override(state,Color(2.1,2.35,2.7))
 	people=tab(people_action)
 	activities=tab(activity_action)
 	exit_button=tab(leave_room)
@@ -38,7 +43,7 @@ func setup(owner_farm):
 
 func tab(action:Callable)->Button:
 	var button=farm.make_button("",action)
-	button.custom_minimum_size=Vector2(166,59)
+	button.custom_minimum_size=Vector2(148,59)
 	button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_font_size_override("font_size",18)
 	button.add_theme_constant_override("icon_max_width",25)
@@ -93,6 +98,14 @@ func refresh():
 	var view=farm.get_viewport_rect().size
 	var inset=farm.hud_insets(view)
 	var mirrored=preload("res://PlayerComfort.gd").settings(farm).get("right_stick",false)
+	# Reserve clearance for the top status panel and the Bag/Menu row.
+	var action_count=int(primary.visible)+int(people.visible)+int(activities.visible)+1
+	var available_height=view.y-inset.y-inset.w-152
+	# Keep the bath ticket sign visible beside the pool.
+	var over_counter=room=="Onsen Resort" and not mirrored and action_count==4
+	var layout_columns=1 if action_count*65<=available_height and not over_counter else 2
+	if columns!=layout_columns:
+		columns=layout_columns
 	size=get_combined_minimum_size()
 	position=Vector2(inset.x if mirrored else view.x-inset.z-size.x,view.y-inset.w-70-size.y)
 

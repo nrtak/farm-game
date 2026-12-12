@@ -198,14 +198,14 @@ func run() -> void:
 		farm.interact()
 		assert(farm.location == "shop" and farm.shop_name == service,"Door interaction: "+service+" action "+farm.interaction_action()+" location "+farm.location)
 		var room = farm.shops[service]
-		assert(room.visible and room.is_walkable(room.ENTRY) and room.is_walkable(room.COUNTER))
+		assert(room.visible and room.is_walkable(room.ENTRY) and room.is_walkable(room.counter_point))
 		farm.player.position = farm.SHOP_ORIGIN + room.residents[0].position + Vector2(0, 65)
 		if room.residents[0].visible:
 			assert(farm.interaction_action() == "talk_shop")
 			farm.interact()
 			assert(farm.dialogue_open)
 			farm.close_dialogue()
-		farm.player.position = farm.SHOP_ORIGIN + room.COUNTER
+		farm.player.position = farm.SHOP_ORIGIN + room.counter_point
 		await physics_frame
 		assert(farm.player.move_and_collide(Vector2(0, -100), true) != null, "Solid counter")
 		assert(farm.interaction_action() == "counter")

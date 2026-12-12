@@ -132,10 +132,14 @@ static func area_at(f,world:Vector2)->String:
    for vertex in poly:center+=vertex/float(poly.size())
    var inset=nearest.move_toward(center,22)
    var sample=inset-origin_for(f,area)
-   if node.is_walkable(sample) or (area!="farm" and node.is_walkable(sample,true)):nearby.append([area,distance])
- # Fill only short joins between existing pieces of land, never the outer world.
+   if node.is_walkable(sample) or (area!="farm" and node.is_walkable(sample,true)):nearby.append([area,distance,nearest-world])
+ # Bridge a gap only when walkable banks face the point from opposite sides.
+ # Outside a shared corner both closest banks point back into the world.
  if not inside and nearby.size()>1:
-  nearby.sort_custom(func(a,b):return a[1]<b[1]);return nearby[0][0]
+  nearby.sort_custom(func(a,b):return a[1]<b[1])
+  for i in range(nearby.size()-1):
+   for j in range(i+1,nearby.size()):
+    if nearby[i][2].dot(nearby[j][2])<0.0:return nearby[i][0]
  return ""
 static func walkable(f,world:Vector2)->bool:
  return not area_at(f,world).is_empty()
