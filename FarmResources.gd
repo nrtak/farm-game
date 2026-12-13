@@ -1,8 +1,10 @@
 extends Node2D
 
-const WELL := Vector2(1230, 490)
+const YARD := preload("res://FarmYard.gd")
+const WELL := YARD.WELL
+const WELL_BASE := YARD.WELL_BASE
 const WATER_CAPACITY := 24
-const WOOD_SPOTS := {"farm": [Vector2(350,1400),Vector2(650,1640),Vector2(1950,1640),Vector2(850,700)], "mountain": [Vector2(620,670),Vector2(1030,740),Vector2(880,970)]}
+const WOOD_SPOTS := {"farm": [Vector2(280,1100),Vector2(630,1710),Vector2(1980,1680),Vector2(380,795)], "mountain": [Vector2(620,670),Vector2(1030,740),Vector2(880,970)]}
 var farm
 var action_time := 0.0
 var action_kind := ""
@@ -37,7 +39,7 @@ func wood_index() -> int:
 		if farm.player.position.distance_to(origin+WOOD_SPOTS[farm.location][i]) < 90: return i
 	return -1
 func interaction() -> String:
-	if farm.location == "farm" and not farm.inside_house and farm.player.position.distance_to(WELL) < 95 and farm.player.position.y<745: return "refill_water"
+	if farm.location == "farm" and not farm.inside_house and farm.player.position.y<=YARD.FIELD_EDGE and farm.player.position.distance_to(WELL) < 135: return "refill_water"
 	return "chop_wood" if wood_index() >= 0 else ""
 func refill() -> void:
 	state().water = WATER_CAPACITY
@@ -57,6 +59,8 @@ func chop() -> void:
 	farm.say("Collected 3 lumber. Stored in your materials supply for construction.")
 	farm.save_game(false)
 func play(kind: String, point: Vector2) -> void:
+	if kind in ["water","seed","harvest"] and not farm.item_moment.visible:
+		farm.update_walk(0,false,point-farm.player.position)
 	action_kind = kind
 	target = point
 	action_time = 0.65
@@ -78,7 +82,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if action_time > 0:
 		action_time = maxf(0,action_time-delta)
-		queue_redraw()
+		# Player-local gestures redraw separately from static field decorations.
+		if action_kind not in ["water","seed","harvest"]:queue_redraw()
 func _draw() -> void:
 	if farm == null or farm.inside_house: return
 	if WOOD_SPOTS.has(farm.location):
@@ -96,6 +101,7 @@ func _draw() -> void:
 			draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	if farm.location == "farm" and farm.interior_progress.get("greenhouse",false) and not farm.has_meta("overhead_review"):
+		draw_set_transform(YARD.GREENHOUSE_DOOR-Vector2(650,1580))
 		draw_rect(Rect2(400,1310,500,250),Color("88714d"))
 		draw_colored_polygon(PackedVector2Array([Vector2(400,1370),Vector2(650,1245),Vector2(900,1370)]),Color("9bbcaf"))
 		for x in range(420,880,85):
@@ -103,13 +109,14 @@ func _draw() -> void:
 			draw_rect(Rect2(x,1380,70,150),Color("6c887c"),false,5)
 		draw_rect(Rect2(610,1470,80,90),Color("718d80"))
 		draw_string(ThemeDB.fallback_font,Vector2(578,1615),"Greenhouse",HORIZONTAL_ALIGNMENT_LEFT,-1,23,Color("493b2d"))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 	if farm.location == "farm" and state().irrigation > 0:
 		for i in range(farm.plots.size()):
 			if i%5 != 0 or (state().irrigation == 1 and i>=15): continue
 			var p: Vector2 = farm.plots[i].position+Vector2(-45,-30)
 			draw_line(p+Vector2(0,10),p-Vector2(0,10),Color("6b7c7b"),5)
 			draw_line(p-Vector2(12,10),p+Vector2(12,-10),Color("879b97"),5)
-	if action_time <= 0: return
+	if action_time <= 0 or action_kind in ["water","seed","harvest"]: return
 	var p: Vector2 = farm.player.position+Vector2(45,-65)
 	var phase := (0.65-action_time)/0.65
 	var side := -1.0 if target.x<farm.player.position.x else 1.0
@@ -119,33 +126,12 @@ func _draw() -> void:
 		draw_circle(heart+Vector2(-7,-5),9,Color("d9968c"))
 		draw_circle(heart+Vector2(7,-5),9,Color("d9968c"))
 		draw_colored_polygon(PackedVector2Array([heart+Vector2(-15,0),heart+Vector2(15,0),heart+Vector2(0,18)]),Color("d9968c"))
-	elif action_kind == "water":
-		draw_style_box(tool_box(Color("829ca3")),Rect2(p-Vector2(18,20),Vector2(36,30)))
-		draw_arc(p+Vector2(-20,-8),12,PI/2,PI*1.5,12,Color("526f79"),5)
-		draw_line(p+Vector2(15,0),p+Vector2(40*side,-12),Color("829ca3"),9)
-		for i in range(6):
-			var fall := fmod(phase*2.0+i/6.0,1.0)
-			draw_circle((p+Vector2(40*side,-12)).lerp(target+Vector2((i-3)*7,0),fall),3,Color("9ecbd2"))
-		draw_arc(target,12+phase*20,0,PI,12,Color("9ecbd2",1-phase),3)
 	elif action_kind in ["axe","mine"]:
 		var end := p+Vector2(cos(phase*PI)*35*side,-sin(phase*PI)*55)
 		draw_line(p,end,Color("98734c"),9)
 		if action_kind == "axe": draw_colored_polygon(PackedVector2Array([end+Vector2(-8,-15),end+Vector2(20,-12),end+Vector2(24,12),end+Vector2(-8,10)]),Color("a6b4b2"))
 		else: draw_arc(end+Vector2(0,15),25,PI,TAU,12,Color("9cadad"),9)
 		for i in range(4): draw_circle(target+Vector2((i-2)*12,-phase*35),3,Color("d6bc8b"))
-	elif action_kind == "seed":
-		draw_style_box(tool_box(Color("b49864")),Rect2(p-Vector2(16,5),Vector2(32,36)))
-		for i in range(5):
-			var scatter := p.lerp(target+Vector2((i-2)*9,0),phase)
-			scatter.y -= sin(phase*PI)*22
-			draw_circle(scatter,3,Color("e6cb84"))
 	else:
 		draw_arc(target,25,PI,TAU,12,Color("eee2b3"),4)
 		draw_line(p,target.lerp(p,1-phase),Color("edbd8f"),10)
-func tool_box(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.border_color = Color("554a39")
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(5)
-	return box

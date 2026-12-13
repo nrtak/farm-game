@@ -49,7 +49,7 @@ const SCENES := {
 	],
 	"A Place to Rest": [
 		["Emi", "Hiro, you've been out since sunrise. Sit down before that soup gets cold."],
-		["Hiro", "There were new shoots near the lake. I lost track of time."],
+		["Hiro", "There were new shoots near the hot spring. I lost track of time."],
 		["Emi", "The shoots will still be there after lunch."],
 		["Hiro", "You're right. Farmer, there's a seat here if you want it."]
 	],

@@ -6,7 +6,12 @@ func run():
  f.set_physics_process(false);f.choose_character("boy");f.interior_progress.story={"intro":true};f.coins=2000;f.clock_minutes=800
  f.produce.Turnip=5;f.produce.Potato=2
  Life.state(f).protected.Turnip=true
- f.open_shipping();f.ship_produce()
+ f.tea_leaves=3
+ f.open_shipping()
+ assert(f.dialogue_text.text.contains("Ready to ship  2  ·  ¥70"),"Skip protected stock and loose tea when quoting the shipment")
+ f.ship_produce()
+ assert(f.tea_leaves==3 and f.dialogue_text.text.begins_with("Sent 2 "),"Receipt counts only goods actually sent")
+ f.tea_leaves=0
  assert(f.produce.Turnip==5 and f.shipping_queue.Turnip==0 and f.shipping_queue.Potato==2)
  f.day=2;f.settle_farm_day();assert(Life.state(f).receipt.total==2*f.CROPS.Potato.sale)
  f.settle_farm_day();assert(Life.state(f).receipt.total==2*f.CROPS.Potato.sale)
@@ -32,7 +37,7 @@ func run():
  f.interact();f.BarnLife.care(f,0,"pet");assert(f.BarnLife.state(f).animals[0].petted==f.day)
  assert(not f.is_walkable(yard.FENCES[0].get_center()))
  assert(f.is_walkable(yard.GATE),"Pasture gate stays open")
- assert(yard.GATE.distance_to(f.BARN_DOOR)<200 and yard.GATE.x>f.BARN_DOOR.x and yard.GATE.y>f.BARN_DOOR.y,"Pasture gate beside barn")
+ assert(yard.GATE.distance_to(f.BARN_DOOR)<200 and yard.GATE.x==f.BARN_DOOR.x and yard.GATE.y>f.BARN_DOOR.y,"Pasture gate beside barn")
  for step in range(0,101,10): assert(f.is_walkable(f.BARN_DOOR+Vector2(0,step)),"Clear barn-to-pasture route")
  for plot in f.plots: assert(not yard.BOUNDS.grow(20).has_point(plot.position),"Pasture does not cover crops")
  f.BarnLife.state(f).pasture=false

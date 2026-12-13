@@ -8,14 +8,17 @@ const REGIONS = {
 }
 var item := ""
 var show_caption := true
+var crop_art:Texture2D
+func _notification(what:int):
+	if what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():crop_art=null
 func show_item(value: String) -> void:
 	item = value
 	visible = true
 	queue_redraw()
 func _draw() -> void:
 	if preload("res://CropCatalog.gd").CROPS.has(item) and not REGIONS.has(item):
-		var art=preload("res://world/angled/seasonal-crops.png");var cell=art.get_size()/Vector2(4,5);var index=preload("res://CropCatalog.gd").CROPS.keys().find(item)
-		draw_texture_rect_region(art,Rect2(-27,-34,54,68),Rect2(Vector2(index%4,int(index/4))*cell,cell));caption();return
+		crop_art=load("res://world/angled/seasonal-crops.png");var cell=crop_art.get_size()/Vector2(4,5);var index=preload("res://CropCatalog.gd").CROPS.keys().find(item)
+		draw_texture_rect_region(crop_art,Rect2(-27,-34,54,68),Rect2(Vector2(index%4,int(index/4))*cell,cell));caption();return
 	if REGIONS.has(item):
 		var source:Rect2=REGIONS[item]
 		var dimensions:Vector2=source.size*(62.0/maxf(source.size.x,source.size.y))

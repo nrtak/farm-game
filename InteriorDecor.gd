@@ -105,16 +105,3 @@ static func draw_service(room) -> void:
 			folded_towels(room,Vector2(180,365))
 			room.draw_rect(Rect2(260,578,48,32),CREAM)
 			room.draw_line(Vector2(284,578),Vector2(284,610),WOOD,2)
-static func draw_home(room) -> void:
-	clock(room,Vector2(375,148))
-	for x in [126,166,206]: bottle(room,Vector2(x,228))
-	for x in [510,549,588]: drawer(room,Rect2(x,250,35,12))
-	room.draw_rect(Rect2(307,357,47,30),CREAM)
-	room.draw_line(Vector2(330,357),Vector2(330,387),WOOD,2)
-	if room.home_level>0:
-		for x in [948,995,1042]: drawer(room,Rect2(x,283,40,30))
-	if room.home_level>1:
-		room.draw_rect(Rect2(1160,380,140,31),Color("c5c1a7"))
-		for x in [1180,1206]: room.draw_circle(Vector2(x,390),9,WOOD)
-		room.draw_rect(Rect2(1242,380,46,25),SLATE)
-		room.draw_arc(Vector2(1265,378),12,PI,TAU,10,SLATE,4)

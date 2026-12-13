@@ -37,8 +37,17 @@ static func daylight(minute: float) -> Color:
 	for i in range(times.size()-1):
 		if minute <= times[i+1]: return colors[i].lerp(colors[i+1],clampf((minute-times[i])/(times[i+1]-times[i]),0,1))
 	return colors[-1]
+func _notification(what:int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		path.clear()
+		crossing_target=null
+		harvest_target=-1
+		greenhouse_target=false
+		marker_time=0.0
+		queue_redraw()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if farm == null or farm.choosing_character or farm.dialogue_open or farm.confirming_sleep or farm.sleep_in_progress or farm.paused_by_player: return
+	if farm == null or not farm.window_focused or farm.choosing_character or farm.dialogue_open or farm.confirming_sleep or farm.sleep_in_progress or farm.paused_by_player: return
 	# Native touch and mouse events are handled once. Their emulated counterparts
 	# can arrive after the stick releases and must not create a second walk target.
 	if event.device==InputEvent.DEVICE_ID_EMULATION:return

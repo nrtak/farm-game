@@ -1,16 +1,24 @@
 extends Node2D
 var farm
+var mountains:Node2D
 var grass=preload("res://world/overhead/painted-grass.png")
 func _ready():
+ process_priority=1001
+ texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  z_index=-4090
  texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
  var seasonal=ShaderMaterial.new();seasonal.shader=preload("res://SeasonScenery.gdshader");material=seasonal
  farm.season_scenery.materials.append(seasonal)
  seasonal.set_shader_parameter("season",float(int((farm.day-1)/28)%4))
- var crests=[[Vector2(-415,-3130),1550.0,true],[Vector2(520,-3115),1530.0,false],[Vector2(1610,-3068),1720.0,true]]
- preload("res://world/overhead/MountainRange.gd").plant(self,crests,-825)
 func _process(_delta):
  visible=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS
+ var north=visible and farm.perspective.near_area(Vector2(-1450,-6000),Vector2(4050,3000))
+ if north and mountains==null:
+  mountains=Node2D.new();add_child(mountains)
+  var crests=[[Vector2(-415,-3130),1550.0,true],[Vector2(520,-3115),1530.0,false],[Vector2(1610,-3068),1720.0,true]]
+  preload("res://world/overhead/MountainRange.gd").plant(mountains,crests,-825)
+ elif not north and mountains!=null:
+  mountains.free();mountains=null
 # One coast continues under the cove and around the harbor, then turns west before the farm.
 # Its offshore edges are outside every outdoor camera view.
 static func western_water(f)->PackedVector2Array:

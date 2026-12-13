@@ -1,7 +1,25 @@
 extends Node2D
-const BOUNDS:=Rect2(1940,470,220,290)
-const GATE:=Vector2(1940,555)
-const FENCES:=[Rect2(1940,470,220,8),Rect2(1940,470,8,30),Rect2(1940,630,8,130),Rect2(2152,470,8,290),Rect2(1940,752,50,8),Rect2(2110,752,50,8)]
+const YARD=preload("res://FarmYard.gd")
+const ORIGIN:=Vector2(2250,650)
+const BOUNDS:=Rect2(ORIGIN,Vector2(550,1040))
+const GATE:=Vector2(YARD.BARN_DOOR.x,ORIGIN.y)
+const FIELD_GATE:=ORIGIN+Vector2(0,520)
+const HALF_OPENING:=100
+const RAIL:=8
+const FENCES:=[
+ Rect2(ORIGIN,Vector2(GATE.x-HALF_OPENING-ORIGIN.x,RAIL)),
+ Rect2(GATE+Vector2(HALF_OPENING,0),Vector2(BOUNDS.end.x-GATE.x-HALF_OPENING,RAIL)),
+ Rect2(ORIGIN,Vector2(RAIL,FIELD_GATE.y-HALF_OPENING-ORIGIN.y)),
+ Rect2(FIELD_GATE+Vector2(0,HALF_OPENING),Vector2(RAIL,BOUNDS.end.y-FIELD_GATE.y-HALF_OPENING)),
+ Rect2(Vector2(BOUNDS.end.x-RAIL,ORIGIN.y),Vector2(RAIL,BOUNDS.size.y)),
+ Rect2(Vector2(ORIGIN.x,BOUNDS.end.y-RAIL),Vector2(BOUNDS.size.x,RAIL))]
+# Spread the first four animals through the whole paddock. The four
+# expansion slots leave the approaches and the central lane clear.
+const ANIMAL_SCALE:={"Cow":.65,"Sheep":.58,"Goat":.56,"Chicken":.39}
+const GRAZING:=[Vector2(112,215),Vector2(420,398),Vector2(145,752),Vector2(410,900),
+ Vector2(414,142),Vector2(135,420),Vector2(390,650),Vector2(196,915)]
+static func closest_gate(p:Vector2)->Vector2:
+ return GATE if p.distance_squared_to(GATE)<p.distance_squared_to(FIELD_GATE) else FIELD_GATE
 var farm
 var elapsed:=0.0
 var redraw_clock:=0.0
@@ -11,7 +29,7 @@ func setup(f):
 static func outside(f) -> bool:
  return bool(f.BarnLife.state(f).get("pasture",false)) and f.clock_minutes>=540 and f.clock_minutes<1020 and preload("res://WeatherLife.gd").forecast(f.day)=="Normal"
 static func point(index:int) -> Vector2:
- return Vector2(1990+(index%3)*60,525+int(index/3)*90)
+ return ORIGIN+GRAZING[index%GRAZING.size()]
 static func nearest(f) -> int:
  if f.location!="farm" or f.inside_house or not outside(f): return -1
  var index:=-1;var distance:=78.0
@@ -23,7 +41,7 @@ static func toggle(f) -> void:
  var data:Dictionary=f.BarnLife.state(f);data.pasture=not data.get("pasture",false)
  f.save_game(false);f.BarnLife.open_manager(f)
 func _process(delta:float):
- visible=farm.location=="farm" and not farm.inside_house
+ visible=not farm.inside_house and (farm.location=="farm" or (farm.location=="town" and farm.player.position.y>-1000))
  if not visible or not farm.window_focused or farm.paused_by_player: return
  elapsed+=delta;redraw_clock+=delta
  if redraw_clock>.15: redraw_clock=0;queue_redraw()
@@ -48,10 +66,13 @@ func _draw():
   elif personality=="Curious": p.x+=sin(elapsed*.7+i)*7
   var region:Rect2=farm.BarnLife.art_regions[farm.BarnLife.SPECIES.keys().find(a.species)]
   var size:Vector2=region.size*(100.0/region.size.y)
-  draw_circle(point(i)+Vector2(0,4),16,Color(0.2,.25,.15,.18))
+  var animal_scale:float=ANIMAL_SCALE[a.species]
+  draw_set_transform(point(i)+Vector2(0,4),0,Vector2(1,.36))
+  draw_circle(Vector2.ZERO,54*animal_scale,Color(0.2,.25,.15,.18))
+  draw_set_transform_matrix(Transform2D.IDENTITY)
   if is_instance_valid(farm.perspective):
    var b=farm.perspective.BASIS
-   draw_set_transform_matrix(b.affine_inverse()*Transform2D(0,Vector2.ONE*.65,0,b*p));p=Vector2.ZERO
+   draw_set_transform_matrix(b.affine_inverse()*Transform2D(0,Vector2.ONE*animal_scale,0,b*p));p=Vector2.ZERO
   draw_texture_rect_region(farm.BarnLife.art,Rect2(p-Vector2(size.x/2,size.y-10),size),region)
   if farm.player.position.distance_to(point(i))<110:
    draw_string(ThemeDB.fallback_font,p+Vector2(-38,-65),a.get("name",a.species),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("493b2d"))

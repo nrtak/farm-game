@@ -6,6 +6,7 @@ const FINISH=preload("res://world/angled/TerrainFinish.gd")
 const ROADS=preload("res://WideRoads.gd")
 const LAYOUT=preload("res://ApprovedMapLayout.gd")
 func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  z_index=-900;texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
  var seasonal=ShaderMaterial.new();seasonal.shader=preload("res://SeasonScenery.gdshader");material=seasonal
  farm.season_scenery.materials.append(seasonal)
@@ -37,6 +38,14 @@ func build():
     var nearest=Geometry2D.get_closest_point_to_segment(door,route[0],route[1])
     if nearest.distance_to(door)<distance:best=nearest;distance=nearest.distance_to(door)
    lane(origin+door,origin+best,95)
+ # A narrow shared apron along the grass margin, clear of the first beds.
+ var well=preload("res://FarmResources.gd").WELL
+ lane(Vector2(1485,well.y),farm.SHIPPING_BOX+Vector2(90,0),66)
+ var pasture=preload("res://AnimalPasture.gd")
+ lane(farm.BARN_DOOR+Vector2(0,70),pasture.GATE+Vector2(0,96),105)
+ lane(pasture.FIELD_GATE-Vector2(72,0),pasture.FIELD_GATE+Vector2(105,-12),80)
+ lane(well-Vector2(0,70),well,114)
+ lane(farm.SHIPPING_BOX-Vector2(0,78),farm.SHIPPING_BOX,218)
  var t=farm.TOWN_ORIGIN;var g=farm.town.G
  # Paths meet paving well inside town, where scattered intact stones replace a dissolve.
  lane(t+g.project(Vector2(1300,420)),farm.REGION_ORIGINS.mountain+Vector2(800,1080),180)

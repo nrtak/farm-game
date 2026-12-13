@@ -1,11 +1,9 @@
 extends Node2D
 # Local art study. Geometry, exits and building entry points are unchanged.
 var farm
-var host
-const FINISH=preload("res://world/angled/TerrainFinish.gd")
-const WATER=preload("res://world/overhead/painted-water.png")
 var paint:ShaderMaterial
 func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  z_as_relative=false;z_index=-850;texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
  var seasonal=ShaderMaterial.new();seasonal.shader=preload("res://SeasonScenery.gdshader");material=seasonal
  farm.season_scenery.materials.append(seasonal)
@@ -27,13 +25,6 @@ func _ready():
  paint.set_shader_parameter("count",routes.size());segments.resize(16);widths.resize(16)
  paint.set_shader_parameter("routes",segments);paint.set_shader_parameter("widths",widths)
  ground.material=paint;ground.z_index=-1;add_child(ground)
- queue_redraw()
 func _process(_delta):
  visible=not farm.inside_house and farm.location in preload("res://OutdoorContinuity.gd").AREAS
  paint.set_shader_parameter("season",float(int((farm.day-1)/28)%4))
-func _draw():
- for poly in host.water_polygons:
-  var uv=PackedVector2Array()
-  for p in poly:uv.append(p/700.0)
-  draw_polygon(poly,PackedColorArray([Color.WHITE]),uv,WATER)
-  FINISH.shoreline(self,poly,get_parent().position,false)

@@ -39,15 +39,15 @@ func run():
  for d in [Vector2.RIGHT,Vector2.DOWN]:
   assert((f.perspective.presentation_basis()*f.perspective.manual_direction(d)).normalized().dot(d)>.999,"Indoor controls stay screen-aligned")
  f.close_dialogue();f.travel_to("farm",Vector2(1300,750),false)
- assert(f.BARN_DOOR.distance_to(f.farmhouse.DOOR_POSITION)<1100,"Barn closer to the farmyard")
+ assert(f.BARN_DOOR.x>f.SHIPPING_BASE.end.x and f.polish.segment_clear(Vector2(1485,550),f.BARN_DOOR+Vector2(0,80)),"East barn has a clear lane from town")
  assert(f.polish.clear_position(f.BARN_DOOR+Vector2(0,40)),"Barn landing is body-clear")
  assert(f.polish.clear_position(f.farmhouse.DOOR_POSITION+Vector2(0,40)),"Home landing is body-clear")
  var yard=preload("res://AnimalPasture.gd")
  assert(yard.GATE.distance_to(f.BARN_DOOR)<200,"Pasture gate follows the relocated barn")
  assert(f.polish.clear_position(f.resources.WELL),"Well approach remains clear")
- assert(f.is_walkable(Vector2(1380,500)),"Former utility footprint has no invisible obstacle")
+ assert(f.is_walkable(Vector2(1220,430)),"Former utility footprint has no invisible obstacle")
  f.joystick.finger=3;f.joystick.direction=Vector2.RIGHT
  f.joystick._notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
  assert(f.joystick.direction==Vector2.ZERO and f.joystick.finger==-1,"No held control after focus loss")
- print("PASS: overhead camera and phone scaling, broad intentional entrances, visible thresholds aligned to live doors, screen-aligned indoor/outdoor controls, closer barn and joystick release")
+ print("PASS: overhead camera and phone scaling, broad intentional entrances, visible thresholds aligned to live doors, screen-aligned indoor/outdoor controls, east barn and joystick release")
  quit()

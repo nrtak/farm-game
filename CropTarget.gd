@@ -26,3 +26,23 @@ static func find(f) -> int:
   if distance<fallback_distance: fallback=i;fallback_distance=distance
   if int(f.plots[i].stage)==desired and distance<best_distance: best=i;best_distance=distance
  return best if best>=0 else fallback
+
+# A manual tool takes precedence until the player leaves the current bed.
+static func auto_select(f):
+ f.nearest=-1
+ if f.location!="farm" or f.inside_house:return
+ var best=INF
+ var tool=-1
+ for i in range(f.plots.size()):
+  var plot=f.plots[i]
+  var gap=f.player.position.distance_squared_to(plot.position)
+  if gap>=(13225 if plot.stage==3 else 6084):continue
+  if plot.stage==2:gap+=15000
+  if gap<best:
+   best=gap;f.nearest=i
+   tool=[0,1,-1,2][int(plot.stage)]
+ if tool>=0 and tool!=f.selected_tool:
+  f.selected_tool=tool
+  for i in range(f.tool_buttons.size()):
+   f.tool_buttons[i].modulate=Color("ffdb89") if tool==i else Color.WHITE
+  f.refresh_hud()

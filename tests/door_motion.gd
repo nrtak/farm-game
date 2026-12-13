@@ -11,6 +11,13 @@ func run():
   var origin=preload("res://OutdoorContinuity.gd").origin_for(f,area)
   f.travel_to(area,door.point+door.out*100-origin,false);f.close_dialogue();f.door_retry=0
   await physics_frame
+  var sign_found=false
+  for marker in get_nodes_in_group(&"door_nameboards"):
+   if marker.global_position.distance_to(door.point)>4:continue
+   var tap=marker.to_global(marker.sign_area.get_center()+Vector2(marker.sign_area.size.x*.42,0))
+   assert(rules.tap_target(f,tap)==door.point,"Nameboard tap: "+door.name)
+   sign_found=true
+  assert(sign_found,"Missing sign: "+door.name)
   f.polish.plan(door.point)
   assert(not f.polish.path.is_empty(),"Current route exists: "+door.name)
   var entered=false

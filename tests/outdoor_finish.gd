@@ -7,6 +7,13 @@ func run():
   preload("res://FarmPlots.gd").fill(f,level)
   for plot in f.plots:assert(f.is_walkable(plot.position),"Every restored crop bed stays outside the pond and fences")
  f.travel_to("harbor",Vector2(430,555),false);await physics_frame
+ for layer in f.perspective.layers:
+  if layer.kind!="harbor":continue
+  for boat in ["FishingBoat","Rowboat"]:
+   var sprite=layer.get_node(boat)
+   var rect=sprite.transform*sprite.get_rect()
+   assert(not rect.intersects(Rect2(130,510,330,90).grow(15)) and not rect.intersects(layer.host.pier_area),"Separate berths keep both piers clear")
+   assert(not f.regions.harbor.is_walkable(rect.get_center()),"Boats float over water")
  for p in [Vector2(400,555),Vector2(300,555),Vector2(150,555)]:
   assert(f.regions.harbor.is_walkable(p),"Extended marina deck has a clear walking center")
   f.polish.plan(f.REGION_ORIGINS.harbor+p);assert(not f.polish.path.is_empty(),"Marina deck joins the land")

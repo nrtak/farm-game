@@ -85,31 +85,6 @@ func return_point(service:String)->Vector2:
 func arrival(area:String)->Vector2:
  return G.project({"farm":Vector2(1300,1480),"mountain":Vector2(1300,365),"tea":Vector2(1300,365),"harbor":Vector2(260,910),"historic":Vector2(360,470)}.get(area,Vector2(1300,910)))
 
-func add_obstacle(rect: Rect2) -> void:
-    var body := StaticBody2D.new()
-    body.collision_layer = 4
-    body.collision_mask = 0
-    body.position = rect.get_center()
-    var collision := CollisionShape2D.new()
-    var shape := RectangleShape2D.new()
-    shape.size = rect.size
-    collision.shape = shape
-    body.add_child(collision)
-    add_child(body)
-
-func add_label(text: String, where: Vector2, dimensions: Vector2) -> void:
-    var label := Label.new()
-    label.text = text
-    label.position = where
-    label.size = dimensions
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", 22)
-    label.add_theme_color_override("font_color", Color("403a2c"))
-    label.add_theme_color_override("font_shadow_color", Color("f4e3bb"))
-    label.add_theme_constant_override("shadow_offset_x", 2)
-    label.add_theme_constant_override("shadow_offset_y", 2)
-    add_child(label)
-
 func update_schedules(minute:float)->void:
  var period=int(minute/180)
  for npc in npcs:
@@ -259,16 +234,6 @@ func nearest_npc(point: Vector2) -> Node2D:
 
 func on_festival_green(local_point:Vector2)->bool:
  return G.rect(data.plaza).has_point(G.unproject(local_point))
-
-func nearest_service(point: Vector2) -> String:
-    var result=""
-    var distance=110.0
-    for building in BUILDINGS:
-        var candidate=point.distance_to(building.door*ART_SCALE)
-        if candidate<distance:
-            distance=candidate
-            result=building.name
-    return result
 
 func update_label_visibility(point:Vector2)->void:visuals.follow_player(point)
 

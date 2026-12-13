@@ -1,8 +1,8 @@
 extends RefCounted
-const GREENHOUSE_DOOR := Vector2(650,1580)
+const GREENHOUSE_DOOR := preload("res://FarmYard.gd").GREENHOUSE_DOOR
 # The purchased building occupies the former southern lane. Approach its south
 # threshold around its east side and rejoin the main lane above the foundation.
-const GREENHOUSE_APPROACH := [GREENHOUSE_DOOR,Vector2(650,1660),Vector2(1000,1660),Vector2(1000,1250),Vector2(850,1250)]
+const GREENHOUSE_APPROACH := [GREENHOUSE_DOOR,Vector2(415,1660),Vector2(715,1660),Vector2(715,1250)]
 const STAIRS := Vector2(610,600)
 const CISTERN_BODY := Rect2(150,210,95,45)
 const CISTERN := Vector2(197.5,232.5)
@@ -10,12 +10,16 @@ const CISTERN_APPROACH := Vector2(280,232.5)
 static func distance_to_furniture(point:Vector2,body:Rect2)->float:
 	var closest=Vector2(clampf(point.x,body.position.x,body.end.x),clampf(point.y,body.position.y,body.end.y))
 	return point.distance_to(closest)
-const ONSEN_POOL = Rect2(125,185,530,355)
+const ONSEN_GARDEN = Rect2(110,170,346,355)
+const ONSEN_GATE = Vector2(530, 510)
+
+static func inside_onsen(farm)->bool:
+	return farm.location=="shop" and farm.shop_name=="Onsen Resort"
 
 static func near_onsen_bath(farm)->bool:
-	if farm.location!="shop" or farm.shop_name!="Onsen Resort":return false
+	if not inside_onsen(farm):return false
 	var point:Vector2=farm.player.position-farm.SHOP_ORIGIN
-	return distance_to_furniture(point,ONSEN_POOL)<85
+	return point.distance_to(ONSEN_GATE)<90
 
 static func near_cistern(farm)->bool:
 	return farm.location=="shop" and farm.shop_name=="Greenhouse" and (farm.player.position-farm.SHOP_ORIGIN).distance_to(CISTERN)<100
@@ -64,7 +68,7 @@ static func show_bed(farm,index: int) -> void:
 	var bed: Dictionary = greenhouse(farm)[index]
 	var column = farm.make_modal("Greenhouse bed %d" % (index+1))
 	farm.dialogue_panel.get_child(0).offset_top=-minf(440,farm.get_viewport_rect().size.y-32)
-	farm.dialogue_text.text="%s Ã‚Â· %s" % [bed.crop,["Empty","Needs water","Watered","Ready to harvest"][bed.stage]]
+	farm.dialogue_text.text="%s · %s" % [bed.crop,["Empty","Needs water","Watered","Ready to harvest"][bed.stage]]
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size=Vector2(0,170)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -136,4 +140,4 @@ static func draw_room(room) -> void:
 		preload("res://InteriorDecor.gd").clock(room,Vector2(550,125))
 		for x in [170,710]: preload("res://InteriorDecor.gd").folded_towels(room,Vector2(x+45,385))
 		room.draw_string(ThemeDB.fallback_font,Vector2(420,500),"Upstairs family rooms",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))
-	room.draw_string(ThemeDB.fallback_font,Vector2(475,780),"Exit Ã¢â€ â€œ",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))
+	room.draw_string(ThemeDB.fallback_font,Vector2(475,780),"Exit ↓",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("584631"))

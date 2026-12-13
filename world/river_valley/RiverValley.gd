@@ -12,7 +12,7 @@ const DOG_CARE="Dog care"
 const MENU_ACTIVITIES=["Ship goods","Town Notices","Conversation",DOG_CARE]
 const AUDIO=preload("res://GameAudio.gd")
 var music=AudioStreamPlayer.new()
-var music_focused=true
+var window_focused=true
 var field=preload("res://world/river_valley/ValleyField.gd").new()
 var companion=preload("res://AmbientPet.gd").new()
 var pending_door=""
@@ -650,7 +650,7 @@ func pointer_target(target:Vector2):
 	pending_door=front_door
 
 func _unhandled_input(event):
-	if not playing or visitor_layer.visible:return
+	if not playing or not window_focused or visitor_layer.visible:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_M:toggle_map()
@@ -662,8 +662,8 @@ func _unhandled_input(event):
 		get_viewport().set_input_as_handled()
 
 func _physics_process(dt):
-	music.stream_paused=not music_focused or (visitor_layer.visible and is_instance_valid(game) and game.paused_by_player)
-	if not playing:return
+	music.stream_paused=not window_focused or (visitor_layer.visible and is_instance_valid(game) and game.paused_by_player)
+	if not playing or not window_focused:return
 	if visitor_layer.visible:
 		activity_return.visible=not activity.is_empty() and activity not in MENU_ACTIVITIES and not game.dialogue_open
 		if (ready_to_return and game.location!="shop" and not game.inside_house) or (activity in MENU_ACTIVITIES and not game.dialogue_open):leave_place()
@@ -851,8 +851,8 @@ func leave_place():
 	refresh()
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_IN:music_focused=true
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		music_focused=false
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN:window_focused=true
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:window_focused=false
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		path.clear()
 		clear_intent()

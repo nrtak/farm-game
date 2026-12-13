@@ -3,8 +3,11 @@ extends Node2D
 const WORLD := Vector2(3000, 2000)
 const GROW_SECONDS := 12.0 # Legacy save compatibility only.
 const CROPS = preload("res://CropCatalog.gd").CROPS
-const SHIPPING_BOX := Vector2(1560, 640)
-const BARN_DOOR := Vector2(1800, 470)
+const Yard = preload("res://FarmYard.gd")
+const SHIPPING_BOX := Yard.SHIPPING
+const ResourceSites = preload("res://FarmResources.gd")
+const SHIPPING_BASE := Yard.SHIPPING_BASE
+const BARN_DOOR := Yard.BARN_DOOR
 var resources: Node2D
 var selected_crop := "Turnip"
 var extra_seeds := preload("res://CropCatalog.gd").empty_stock()
@@ -132,17 +135,15 @@ var sleep_prompt: Control
 var confirming_sleep := false
 var sleep_in_progress := false
 var sleep_sequence: Node2D
+var onsen_sequence: Control
 var recovering_launch := false
 var game_ready := false
 # Coordinates follow the visible silhouettes on the 1536 x 1024 map.
 const FARM_BOUNDS := Rect2(100, 0, 2800, 2000)
-const HOUSE_OUTLINE := [Vector2(266.24,112.64),Vector2(527.36,112.64),Vector2(527.36,266.24),Vector2(266.24,266.24)]
 const RIVER_NORTH_BANK := [Vector2(0,935),Vector2(220,925),Vector2(480,940),Vector2(740,930),Vector2(1000,925),Vector2(1250,940),Vector2(1536,930)]
 const RIVER_SOUTH_BANK := [Vector2(1536,1002),Vector2(1390,1010),Vector2(1240,1024),Vector2(1100,1016),Vector2(970,1002),Vector2(780,1018),Vector2(630,1030),Vector2(480,1015),Vector2(360,1005),Vector2(210,1019),Vector2(0,1012)]
 const RIVER_OUTLINE := RIVER_NORTH_BANK + RIVER_SOUTH_BANK
-const YARD_SOLIDS := [
-    [Vector2(824.32,107.52),Vector2(1018.88,107.52),Vector2(1018.88,225.28),Vector2(824.32,225.28)],
-    [Vector2(604.16,199.68),Vector2(655.36,199.68),Vector2(655.36,230.4),Vector2(604.16,230.4)],
+var yard_solids := [
     RIVER_OUTLINE
 ]
 const JoystickScript = preload("res://Joystick.gd")
@@ -182,6 +183,9 @@ var tool_bar: HBoxContainer
 var plots: Array[Dictionary] = []
 var grass: Array[Vector2] = []
 var selected_tool := 0
+var tool_origin := Vector2.INF
+var repeating_tool := -1
+var consumed_hold := false
 var coins := 500
 var harvests := 0
 var toast := "Welcome home. Plant a seed, then water it."
@@ -213,7 +217,6 @@ func _ready() -> void:
 	outdoor_world = Node2D.new()
 	outdoor_world.name = "OutdoorWorld"
 	add_child(outdoor_world)
-	$Environment.reparent(outdoor_world)
 	farmhouse = FarmhouseScene.instantiate()
 	outdoor_world.add_child(farmhouse)
 	interior = InteriorScene.instantiate()
@@ -251,14 +254,19 @@ func _ready() -> void:
 	preload("res://FarmPlots.gd").fill(self,0)
 	# The joined terrain owns the farm perimeter, including the open village edge.
 	# The separate farmhouse scene owns its facade collision.
-	for outline in YARD_SOLIDS:
+	# The original outlines are drawn in map pixels, utility bases are in world units.
+	for base in [Yard.BARN_BASE, SHIPPING_BASE, ResourceSites.WELL_BASE]:
+		var a:Vector2=base.position/MAP_SCALE
+		var b:Vector2=base.end/MAP_SCALE
+		yard_solids.append([a,Vector2(b.x,a.y),b,Vector2(a.x,b.y)])
+	for outline in yard_solids:
 		var body := StaticBody2D.new()
 		var collision := CollisionPolygon2D.new()
 		collision.polygon = world_outline(outline)
 		body.add_child(collision)
 		outdoor_world.add_child(body)
 	player = CharacterBody2D.new()
-	player.position = Vector2(775, 590)
+	player.position = Yard.HOME_DOOR + Vector2(0, 40)
 	player.z_index = 5
 	add_child(player)
 	var collider := CollisionShape2D.new()
@@ -267,12 +275,7 @@ func _ready() -> void:
 	collider.shape = shape
 	player.add_child(collider)
 	farmer = Sprite2D.new()
-	farmer.texture = preload("res://assets/farmer-v2.png")
 	farmer.region_enabled = true
-	var initial_image := preload("res://RuntimeArt.gd").readable_image(farmer.texture)
-	farmer.region_rect = initial_image.get_used_rect() if initial_image!=null else Rect2(Vector2.ZERO,farmer.texture.get_size())
-	farmer.scale = Vector2.ONE * (180.0 / farmer.region_rect.size.y)
-	farmer.position.y = -90
 	player.add_child(farmer)
 	item_moment = preload("res://ItemMoment.gd").new()
 	player.add_child(item_moment)
@@ -294,7 +297,7 @@ func _ready() -> void:
 	polish = preload("res://WorldPolish.gd").new()
 	add_child(polish)
 	polish.setup(self)
-	resources = preload("res://FarmResources.gd").new()
+	resources = ResourceSites.new()
 	add_child(resources)
 	resources.setup(self)
 	season_scenery.setup(self)
@@ -322,6 +325,8 @@ func _ready() -> void:
 	var equipment=preload("res://FarmEquipmentVisual.gd").new();add_child(equipment);equipment.setup(self)
 	var school=preload("res://SchoolLife.gd").new();school.name="SchoolLife";add_child(school);school.setup(self)
 	phone_ui=preload("res://PhonePresentation.gd").new();add_child(phone_ui);phone_ui.setup(self)
+	var details=preload("res://VillageDetails.gd").new()
+	add_child(details);details.setup(self)
 	if "--preview-painted-highlands" in OS.get_cmdline_user_args():preload("res://world/overhead/HighlandsPreview.gd").open(self)
 
 func finish_launch() -> void:
@@ -376,13 +381,27 @@ func safe_npc_point(preferred:Vector2)->Vector2:
 func farm_visitor_point()->Vector2:
 	return safe_npc_point(farmhouse.DOOR_POSITION+Vector2(180,100))
 
+# Recover a saved position covered by a relocated farm structure.
+func yard_arrival(point:Vector2)->Vector2:
+	if Yard.HOME_BASE.grow(PLAYER_RADIUS).has_point(point):return Yard.HOME_DOOR+Vector2(0,110)
+	if interior_progress.get("greenhouse",false) and Yard.GREENHOUSE_BASE.grow(PLAYER_RADIUS).has_point(point):
+		return Yard.GREENHOUSE_DOOR+Vector2(0,100)
+	if SHIPPING_BASE.grow(PLAYER_RADIUS).has_point(point):return SHIPPING_BOX
+	if ResourceSites.WELL_BASE.grow(PLAYER_RADIUS).has_point(point):return ResourceSites.WELL
+	if Yard.BARN_BASE.grow(PLAYER_RADIUS).has_point(point):return BARN_DOOR+Vector2(0,110)
+	var pasture=preload("res://AnimalPasture.gd")
+	for fence in pasture.FENCES:
+		if fence.grow(PLAYER_RADIUS).has_point(point):return pasture.closest_gate(point)
+	return point
+
 func is_walkable(position: Vector2) -> bool:
 	for fence in preload("res://AnimalPasture.gd").FENCES:
 		if fence.grow(PLAYER_RADIUS).has_point(position): return false
-	if interior_progress.get("greenhouse",false) and Rect2(400,1310,500,250).grow(PLAYER_RADIUS).has_point(position): return false
+	if interior_progress.get("greenhouse",false) and Yard.GREENHOUSE_BASE.grow(PLAYER_RADIUS).has_point(position): return false
 	if not FARM_BOUNDS.grow(-PLAYER_RADIUS).has_point(position):
 		return false
-	for outline in [HOUSE_OUTLINE] + YARD_SOLIDS:
+	if Yard.HOME_BASE.grow(PLAYER_RADIUS).has_point(position):return false
+	for outline in yard_solids:
 		var points := world_outline(outline)
 		if Geometry2D.is_point_in_polygon(position, points):
 			return false
@@ -530,6 +549,7 @@ func make_ui() -> void:
 	festival_button.visible = false
 	hud.add_child(festival_button)
 	select_tool(0)
+	tool_origin=Vector2.INF
 
 static func hud_insets(view:Vector2)->Vector4:
 	var margin := Vector2(28, 24)
@@ -627,6 +647,7 @@ func advance_clock(seconds: float) -> void:
 			settle_farm_day()
 
 func select_tool(index: int) -> void:
+	tool_origin=player.position
 	selected_tool = index
 	nearest = preload("res://CropTarget.gd").find(self)
 	queue_redraw()
@@ -665,7 +686,6 @@ func _physics_process(delta: float) -> void:
 		fishing_elapsed += delta
 		player.velocity = Vector2.ZERO
 		regions.harbor.fishing_state = 2 if fishing_elapsed >= 2.0 else 1
-		regions.harbor.queue_redraw()
 		if fishing_elapsed > 4.0:
 			stop_fishing()
 			say("The fish slipped away. Cast again when ready.")
@@ -709,7 +729,12 @@ func _physics_process(delta: float) -> void:
 	check_walk_exits(manual_approach)
 	check_scheduled_gathering()
 	var previous_nearest := nearest
-	nearest = preload("res://CropTarget.gd").find(self)
+	if repeating_tool<0:
+		if location!="farm" or player.position.distance_to(tool_origin)>80: tool_origin=Vector2.INF
+		if tool_origin==Vector2.INF and not preload("res://PlayerComfort.gd").settings(self).get("manual_tools",false):
+			preload("res://CropTarget.gd").auto_select(self)
+		else:
+			nearest=preload("res://CropTarget.gd").find(self)
 	var growing := false
 	if location == "farm" and nearest != previous_nearest: queue_redraw()
 	toast_time -= delta
@@ -731,6 +756,9 @@ func fit_action_button() -> void:
 	action_button.position.x=action_right_edge-action_button.size.x
 
 func press_action_button() -> void:
+	if consumed_hold:
+		consumed_hold=false
+		return
 	if not shown_entrance.is_empty() and shown_entrance!=preload("res://DoorEntry.gd").offered(self):
 		refresh_hud()
 		return
@@ -742,7 +770,9 @@ func interaction_action(entrance:String="@lookup") -> String:
 	if preload("res://AnimalPasture.gd").nearest(self)>=0: return "pasture_care"
 	if location=="farm" and not inside_house and preload("res://AnimalPasture.gd").BOUNDS.has_point(player.position): return "pasture_board"
 	if preload("res://ShrineFalls.gd").nearby(self): return "falls"
-	if location=="farm" and not inside_house and player.position.distance_to(SHIPPING_BOX)<125 and player.position.y<745: return "shipping"
+	if location=="farm" and not inside_house:
+		var counter=Geometry2D.get_closest_point_to_segment(player.position, SHIPPING_BOX-Vector2(90,0), SHIPPING_BOX+Vector2(90,0))
+		if player.position.y<=Yard.FIELD_EDGE and player.position.distance_to(counter)<103: return "shipping"
 
 	if inside_house and interior_progress.get("second_story",false) and (player.position-ROOM_ORIGIN).distance_to(FarmBuildings.STAIRS)<75: return "stairs"
 	if location == "shop" and shop_name=="Greenhouse": return "greenhouse_bed"
@@ -753,14 +783,12 @@ func interaction_action(entrance:String="@lookup") -> String:
 	if fishing_active: return "catch_fish"
 	if regions.has(location) and has_node("VillagePlaces") and get_node("VillagePlaces").at_seat():return "village_place"
 	if is_instance_valid(polish) and polish.nearest_pet() != null: return "pet_animal"
-	if location == "mountain" and (player.position-REGION_ORIGINS.mountain).distance_to(Vector2(520,550)) < 90: return "onsen_bath"
 	if FarmBuildings.near_onsen_bath(self): return "onsen_bath"
 	if inside_house and int(interior_progress.get("home",0)) >= 2 and (player.position-ROOM_ORIGIN).distance_to(Vector2(1230,450)) < 85: return "cook"
 	if location == "tea" and nearby_tea_row() >= 0:return "pick_tea"
 	if location == "harbor":
 		for spot in FISHING_SPOTS:
 			if (player.position - REGION_ORIGINS.harbor).distance_to(spot) < 70: return "fish"
-	if location == "farm" and player.position.distance_to(SHIPPING_BOX) < 125 and player.position.y<745: return "shipping"
 	if location == "shop":
 		if shop_name == "Mine":
 			for spot in MINE_SPOTS:
@@ -795,6 +823,7 @@ func interaction_action(entrance:String="@lookup") -> String:
 		if local_position.distance_to(interior.CHEST_APPROACH) < 80 or (int(interior_progress.get("home",0)) > 0 and local_position.distance_to(Vector2(1010,340)) < 80): return "storage"
 		if local_position.distance_to(interior.BED_APPROACH) < 100.0 or FarmBuildings.distance_to_furniture(local_position,interior.BED)<85: return "sleep"
 		if local_position.distance_to(interior.EXIT) < 90.0: return "leave"
+	if location=="farm" and nearest>=0 and nearest<plots.size() and player.position.distance_to(plots[nearest].position)<145:return ""
 	if preload("res://FarmDog.gd").nearby(self): return "farm_dog"
 	return ambient_action()
 
@@ -901,7 +930,7 @@ func refresh_hud() -> void:
 		"pick_tea": hint = "Pick fresh leaves, then pack them at the tea farmhouse."
 		"fish": hint = "Fishing spot · Cast, wait for a bite, then Catch."
 		"catch_fish": hint = "Bite! Press Catch now." if fishing_elapsed >= 2.0 else "Watch the float. Wait for a bite…"
-		"shipping": hint = "Shipping box · Ship harvests for payment next morning."
+		"shipping": hint = "Shipping station · Get paid tomorrow morning."
 		"collect_wallet": hint = "Pick up the lost wallet."
 		"talk_shop": hint = "Talk to %s." % shops[shop_name].nearest_resident(player.position - SHOP_ORIGIN).first_name
 		"cook": hint = "Kitchen · Browse recipes, ingredients and health benefits."
@@ -957,6 +986,7 @@ func set_location(indoors: bool, destination: Vector2) -> void:
 	outdoor_world.visible = not indoors
 	interior.visible = indoors
 	player.collision_mask = 2 if indoors else 1
+	if not indoors:destination=yard_arrival(destination)
 	player.position = destination
 	player.velocity = Vector2.ZERO
 	joystick.reset_stick()
@@ -994,7 +1024,7 @@ func offer_sleep() -> void:
 	player.velocity = Vector2.ZERO
 	joystick.reset_stick()
 	sleep_prompt = ColorRect.new()
-	sleep_prompt.color = Color(0.08, 0.13, 0.10, 0.85)
+	sleep_prompt.color = Color(0.06, 0.13, 0.10, 0.48)
 	hud.add_child(sleep_prompt)
 	sleep_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -1002,18 +1032,33 @@ func offer_sleep() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	panel.add_theme_stylebox_override("panel", parchment())
+	panel.add_theme_stylebox_override("panel", preload("res://ButtonArt.gd").panel())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
+	column.add_theme_constant_override("separation", 14)
+	column.custom_minimum_size.x=minf(570,get_viewport_rect().size.x-72)
 	panel.add_child(column)
 	var title := Label.new()
 	title.text = "Sleep until tomorrow?"
-	title.add_theme_color_override("font_color", Color("493b2d"))
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color",Color("244b3e"))
+	title.add_theme_font_size_override("font_size",26)
+	preload("res://MenuTiles.gd").heading(title,title.text)
 	column.add_child(title)
-	column.add_child(make_button("Sleep until morning", sleep_until_morning))
-	column.add_child(make_button("Stay awake", cancel_sleep))
+	var status=Label.new()
+	status.text="HP %d / 100   ·   Items ready for pickup  %d" % [health,shipment_count()]
+	status.add_theme_color_override("font_color",Color("425843"))
+	status.add_theme_font_size_override("font_size",20)
+	column.add_child(status)
+	var actions=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",10)
+	column.add_child(actions)
+	var yes=make_button("Sleep until morning",sleep_until_morning)
+	preload("res://ButtonArt.gd").apply(yes,true)
+	actions.add_child(make_button("Stay awake",cancel_sleep))
+	actions.add_child(yes)
+	for button in actions.get_children():
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y=60
 
 func cancel_sleep() -> void:
 	confirming_sleep = false
@@ -1045,13 +1090,13 @@ func crop_hint() -> String:
 	var plot: Dictionary = plots[nearest]
 	match int(plot.stage):
 		0:
-			return "Empty bed. Tap Seed to choose a crop, then Plant." if seeds > 0 else "No seeds. Buy some at the General Store in town."
+			return "Tap to plant one seed. Hold to plant nearby beds." if seed_count(selected_crop)>0 else "No seeds. Buy some at the General Store in town."
 		1:
 			return "%s · Needs water today. %d growing nights remaining." % [plot.crop, maxi(0, CROPS[plot.crop].days - int(plot.growth))]
 		2:
 			return "%s · Watered. %d growing nights remaining." % [plot.crop, maxi(0, CROPS[plot.crop].days - int(plot.growth))]
 		3:
-			return "%s is ready. Harvest, then put it in the shipping box." % plot.crop
+			return "%s is ready. Harvest, then take it to the shipping station." % plot.crop
 	return "Choose a tool, then use it beside a crop bed."
 
 func say(text: String) -> void:
@@ -1210,6 +1255,7 @@ func work_plot(index:int,tool:int) -> void:
 		say("Too tired to work. Rest in bed to restore Health.")
 		return
 	var plot: Dictionary = plots[index]
+	var before=int(plot.stage)
 	match tool:
 		0:
 			if plot.stage != 0: say("This bed is already planted.")
@@ -1224,7 +1270,7 @@ func work_plot(index:int,tool:int) -> void:
 				plot.stage = 1
 				plot.growth = 0.0
 				resources.irrigate()
-				say("Planted! Water daily. Premium crops planted after day 4 will not mature outdoors this season." if CROPS[selected_crop].days==24 else "Planted! Select Water to help it grow.")
+				say("Planted! Water daily. Premium crops planted after day 4 will not mature outdoors this season." if CROPS[selected_crop].days==24 else "Planted! Water the seed to help it grow.")
 		1:
 			if plot.stage == 1:
 				if resources.state().water <= 0:
@@ -1249,16 +1295,19 @@ func work_plot(index:int,tool:int) -> void:
 				produce[plot.crop] += 1
 				show_item_moment(plot.crop)
 				harvests += 1
-				say("%s harvested. Take it to the shipping box." % plot.crop)
+				say("%s harvested. Take it to the shipping station." % plot.crop)
 			else: say("Harvest crops with golden leaves when ready.")
-	save_game(false)
+	if before!=int(plot.stage):
+		if is_instance_valid(phone_ui):phone_ui.confirm_work()
+		if repeating_tool>=0:pickup_time=minf(pickup_time,.34)
+		save_game(false)
 
 func save_game(show_message: bool = true, overnight_checkpoint: bool = false) -> void:
 	if is_instance_valid(relationship_moment): return
 	if choosing_character or not game_ready or (sleep_in_progress and not overnight_checkpoint): return
 	if FileAccess.file_exists(SAVE_FILE):
 		var previous = read_saved_json(SAVE_FILE)
-		if previous is Dictionary:
+		if usable_farm_save(previous):
 			if int(previous.get("day",day)) != day:
 				DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_FILE),ProjectSettings.globalize_path(SAVE_FILE+".daily"))
 			DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_FILE), ProjectSettings.globalize_path(SAVE_FILE + ".bak"))
@@ -1277,11 +1326,34 @@ func save_game(show_message: bool = true, overnight_checkpoint: bool = false) ->
 		if show_message and is_instance_valid(sound): sound.play_effect("save")
 	elif show_message: say("Could not save. Check storage permissions.")
 
+# Use the same check when loading and rotating backups. A parseable object
+# can still be empty or contain invalid numbers. Early farms lacked a day.
+static func valid_save_numbers(data:Dictionary,fields:Array)->bool:
+	for field in fields:
+		if not data.has(field):continue
+		var value=data[field]
+		if not (value is float or value is int or (value is String and value.is_valid_float())):return false
+		if not is_finite(float(value)):return false
+	return true
+
+static func usable_farm_save(data:Variant)->bool:
+	if not data is Dictionary:return false
+	if not valid_save_numbers(data,["day","coins","version","x","y","clock_minutes","health","harvests","seeds","backpack_level","pick_level","harvest_level","tool_level","tea_leaves","packed_tea","tea_shipping","fish_catches","fishing_quest_stage","lost_item_stage","tea_delivery_stage"]):return false
+	var progress=data.get("interior_progress")
+	if progress is Dictionary and not valid_save_numbers(progress,["home","restoration"]):return false
+	for field in ["stored_items","extra_seeds","produce","shipping_queue","friendship","talked_on_day","fish_basket","fish_shipping","ore_basket","ore_shipping"]:
+		var counts=data.get(field)
+		if counts is Dictionary and not valid_save_numbers(counts,counts.keys()):return false
+	if data.get("plots") is Array:
+		for plot in data.plots:
+			if plot is Dictionary and not valid_save_numbers(plot,["stage","growth","last_growth_day"]):return false
+	return data.has("day") or data.has("coins") or data.get("plots") is Array
+
 static func read_farm_save(path:String)->Dictionary:
 	for suffix in ["",".bak",".daily"]:
 		if FileAccess.file_exists(path+suffix):
 			var data=read_saved_json(path+suffix)
-			if data is Dictionary:return data
+			if usable_farm_save(data):return data
 	return {}
 
 func load_game() -> void:
@@ -1367,19 +1439,23 @@ func load_game() -> void:
 		for i in range(mini(TEA_SPOTS.size(), picked.size())): tea_picked_days[i] = maxi(0, int(picked[i]))
 	fish_catches = maxi(0, int(parsed.get("fish_catches", 0)))
 	fishing_quest_stage = clampi(int(parsed.get("fishing_quest_stage", 0)), 0, 3)
-	var destination := Vector2(775, 590)
+	# Validate the saved position against the restored rooms, including the kitchen.
+	if interior.home_level != interior_progress.home:
+		interior.apply_upgrade(interior_progress.home)
+	var destination := Yard.HOME_DOOR + Vector2(0, 40)
 	if OS.has_feature("ios") and int(parsed.get("version",1))<=17 and str(parsed.get("location","farm"))=="house": recovering_launch=true
 	var indoors := str(parsed.get("location", "farm")) == "house" and not recovering_launch
 	if indoors: destination = ROOM_ORIGIN + interior.ENTRY
 	if int(parsed.get("version", 1)) >= 2 and not recovering_launch:
 		var saved_position := Vector2(float(parsed.get("x", 450)), float(parsed.get("y", 1120)))
+		if not indoors and str(parsed.get("location","farm"))=="farm":
+			saved_position=yard_arrival(saved_position)
 		if (indoors and interior.is_walkable(saved_position - ROOM_ORIGIN)) or (not indoors and is_walkable(saved_position)):
 			destination = saved_position
 		elif str(parsed.get("location","farm")) == "farm" and Rect2(Vector2.ZERO, WORLD).has_point(saved_position):
 			var inset := FARM_BOUNDS.grow(-PLAYER_RADIUS - 1)
 			var nearby := saved_position.clamp(inset.position, inset.end)
 			if is_walkable(nearby): destination = nearby
-	interior.apply_upgrade(int(interior_progress.get("home",0)))
 	var crops = parsed.get("plots", [])
 	# Reload replaces crop state, including beds absent from older save formats.
 	for plot in plots:
@@ -1434,26 +1510,13 @@ func update_walk(delta: float, moving: bool, direction: Vector2 = Vector2.ZERO, 
 	if key==walk_frame: return
 	walk_frame=key
 	farmer.texture=active_texture
+	farmer.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	farmer.flip_h=mirror
 	farmer.region_rect=walk_regions[index]
 	var world_scale:=0.35 if location=="town" else 1.0
 	farmer.scale=Vector2.ONE*front_scale*world_scale
 	farmer.position=side_offsets[index]*front_scale*world_scale
 	if mirror: farmer.position.x*=-1
-func sprite_bounds(image: Image) -> Rect2i:
-	# Ignore nearly transparent export noise when measuring a stride.
-	var first := image.get_size()
-	var last := Vector2i(-1, -1)
-	for y in range(image.get_height()):
-		for x in range(image.get_width()):
-			if image.get_pixel(x, y).a < 0.1:
-				continue
-			first.x = mini(first.x, x)
-			first.y = mini(first.y, y)
-			last.x = maxi(last.x, x)
-			last.y = maxi(last.y, y)
-	return Rect2i(first, last - first + Vector2i.ONE) if last.x >= 0 else Rect2i(Vector2i.ZERO, image.get_size())
-
 func set_character(choice: String) -> void:
 	character_choice="girl" if choice=="girl" else "boy"
 	active_texture=preload("res://CharacterArt.gd").walk(character_choice)
@@ -1479,15 +1542,14 @@ func show_character_picker() -> void:
 	player.velocity = Vector2.ZERO
 	joystick.reset_stick()
 	character_picker = ColorRect.new()
-	character_picker.color = Color(0.08, 0.13, 0.10, 0.85)
+	character_picker.color = Color(0.08, 0.18, 0.14, 0.56)
 	hud.add_child(character_picker)
 	character_picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	character_picker.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	panel.add_theme_stylebox_override("panel", parchment())
+	panel.add_theme_stylebox_override("panel", preload("res://ButtonArt.gd").panel())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
@@ -1495,62 +1557,39 @@ func show_character_picker() -> void:
 	var title := Label.new()
 	title.text = "Choose your farmer"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("493b2d"))
+	title.add_theme_color_override("font_color", Color("224b3e"))
 	title.add_theme_font_size_override("font_size", 24)
 	column.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	column.add_child(row)
 	for choice in ["boy", "girl"]:
-		var option := VBoxContainer.new()
-		row.add_child(option)
 		var texture: Texture2D = preload("res://CharacterArt.gd").walk(choice)
-		if texture==null: continue
-		var atlas := AtlasTexture.new()
-		atlas.atlas = texture
-		atlas.region = Rect2(Vector2(texture.get_width()/4.0,0), texture.get_size() / 4.0)
-		var preview := TextureRect.new()
-		preview.texture = atlas
-		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		preview.custom_minimum_size = Vector2(150, 180)
-		option.add_child(preview)
 		var button := make_button("Girl" if choice == "girl" else "Boy", choose_character.bind(choice))
-		button.custom_minimum_size = Vector2(150, 58)
-		option.add_child(button)
-	if preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,character_picker,panel)
+		button.custom_minimum_size = Vector2(186, 222)
+		button.icon = null
+		if texture:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = texture
+			atlas.region = Rect2(Vector2(texture.get_width()/4.0,0), texture.get_size() / 4.0)
+			button.icon = atlas
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", 162)
+			button.add_theme_font_size_override("font_size", 21)
+			button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		row.add_child(button)
 
 func _draw() -> void:
-	if location=="farm" and not inside_house and not has_meta("angled_world"): preload("res://WideRoads.gd").draw(self,"farm")
 	if location != "farm": return
 	if interior_progress.get("greenhouse",false):
 		preload("res://EntrancePaths.gd").draw_path(self,PackedVector2Array(FarmBuildings.GREENHOUSE_APPROACH),110)
-	if not has_meta("angled_world"):
-		draw_set_transform(SHIPPING_BOX,0,Vector2.ONE*2.4)
-		crop_oval(Vector2.ZERO + Vector2(0, 32), Vector2(48, 12), Color(0.15, 0.18, 0.12, 0.25))
-		draw_rect(Rect2(Vector2.ZERO + Vector2(-42, -16), Vector2(84, 48)), Color("896748"))
-		draw_colored_polygon(PackedVector2Array([Vector2.ZERO + Vector2(-42, -16), Vector2.ZERO + Vector2(-30, -36), Vector2.ZERO + Vector2(52, -36), Vector2.ZERO + Vector2(42, -16)]), Color("c1a16e"))
-		draw_rect(Rect2(Vector2.ZERO + Vector2(-30, -26), Vector2(58, 7)), Color("594b38"))
-		for x in [-33, 31]: draw_rect(Rect2(Vector2.ZERO + Vector2(x, -15), Vector2(6, 46)), Color("c1a16e"))
-		draw_rect(Rect2(Vector2.ZERO + Vector2(-14, -6), Vector2(28, 26)), Color("e6dac0"))
-		draw_line(Vector2.ZERO + Vector2(-7, 8), Vector2.ZERO + Vector2(7, 8), Color("687e56"), 4)
-		draw_line(Vector2.ZERO + Vector2(2, 2), Vector2.ZERO + Vector2(8, 8), Color("687e56"), 4)
-		var queued := 0
-		for count in shipping_queue.values(): queued += int(count)
-		for count in fish_shipping.values(): queued += int(count)
-		queued += tea_shipping
-		for count in ore_shipping.values(): queued += int(count)
-		if queued > 0: draw_circle(Vector2.ZERO + Vector2(43, -30), 7, Color("e5cb85"))
-		for y in [-3,10,24]: draw_line(Vector2(-30,y),Vector2(30,y),Color("705239"),1.5)
-		draw_style_box(parchment(),Rect2(-42,42,92,22))
-		draw_string(ThemeDB.fallback_font,Vector2(-34,59),"Shipping",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("493b2d"))
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	if interior_progress.has("construction"):
 		draw_rect(Rect2(650,1020,150,65),Color("ead8af"))
 		draw_string(ThemeDB.fallback_font,Vector2(660,1048),"Kenta's work",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("614b36"))
 		draw_string(ThemeDB.fallback_font,Vector2(660,1075),"Ready tomorrow",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("614b36"))
-	# The natural town lane is painted into the environment asset.
-	# Dynamic beds and crops sit over the static environment, never baked into it.
+	# CropPlant owns the crop sprites. Only soil and selection cues are drawn here.
 	for i in range(plots.size()):
 		var plot: Dictionary = plots[i]
 		var pos: Vector2 = plot.position
@@ -1561,7 +1600,6 @@ func _draw() -> void:
 			draw_line(pos + Vector2(-22, y), pos + Vector2(22, y + 1), Color(0.28, 0.18, 0.10, 0.3), 2)
 		if i == nearest:
 			draw_rect(Rect2(pos - Vector2(29, 29), Vector2(58, 58)), Color("8ec9de") if selected_tool==1 else Color(1.0, 0.89, 0.55, 0.8), false, 3)
-		if plot.stage > 0 and not has_meta("angled_world"): crop(pos + Vector2(0, -2), plot.stage, plot.crop, plot.growth)
 		if i == nearest and plot.stage > 0:
 			var nights: int = CROPS[plot.crop].days
 			for n in range(nights):
@@ -1569,39 +1607,6 @@ func _draw() -> void:
 			if plot.stage == 2:
 				draw_colored_polygon(PackedVector2Array([pos + Vector2(24, -28), pos + Vector2(19, -18), pos + Vector2(29, -18)]), Color("86aeb1"))
 
-func crop_oval(center: Vector2, radius: Vector2, color: Color) -> void:
-	var points := PackedVector2Array()
-	for n in range(16): points.append(center + Vector2(cos(n * TAU / 16), sin(n * TAU / 16)) * radius)
-	draw_colored_polygon(points, color)
-
-func crop(pos: Vector2, stage: int, crop_name: String = "Turnip", growth: float = 0) -> void:
-	var ripe := stage == 3
-	var size := 1.0 if ripe else (0.65 if growth > 0 else 0.45)
-	var green := Color("789456")
-	crop_oval(pos + Vector2(0, 6), Vector2(22, 7), Color(0.15, 0.22, 0.12, 0.22))
-	match crop_name:
-		"Turnip":
-			for side in [-1, 1]:
-				crop_oval(pos + Vector2(side * 10, -19) * size, Vector2(8, 15) * size, green)
-			if ripe:
-				crop_oval(pos, Vector2(17, 14), Color("e6dac0"))
-				draw_colored_polygon(PackedVector2Array([pos + Vector2(-5, 9), pos + Vector2(0, 20), pos + Vector2(5, 9)]), Color("e6dac0"))
-		"Potato":
-			for offset in [Vector2(-12, -10), Vector2(12, -10), Vector2(0, -22)]:
-				crop_oval(pos + offset * size, Vector2(11, 8) * size, green)
-			if ripe:
-				crop_oval(pos + Vector2(-8, 3), Vector2(13, 9), Color("c39e72"))
-				crop_oval(pos + Vector2(10, -1), Vector2(10, 8), Color("c39e72"))
-				draw_circle(pos + Vector2(-10, 1), 2, Color("96764f"))
-		"Strawberry":
-			for offset in [Vector2(-13, -10), Vector2(13, -10), Vector2(0, -21)]:
-				crop_oval(pos + offset * size, Vector2(11, 9) * size, green)
-			if ripe:
-				for offset in [Vector2(-9, 0), Vector2(10, 3)]:
-					var berry: Vector2 = pos + offset
-					draw_colored_polygon(PackedVector2Array([berry + Vector2(-8, -6), berry + Vector2(8, -6), berry + Vector2(7, 3), berry + Vector2(0, 12), berry + Vector2(-7, 3)]), Color("bf7868"))
-					draw_line(berry + Vector2(-5, -6), berry + Vector2(5, -6), green, 4)
-					draw_circle(berry, 1.8, Color("e7cf95"))
 func travel_to(area: String, point: Vector2, persist: bool = true) -> void:
 	if is_instance_valid(perspective): perspective.cancel_outdoor_pan()
 	if is_instance_valid(polish):polish.path.clear()
@@ -1678,6 +1683,7 @@ func start_conversation(npc: Node2D) -> void:
 		c.add_child(make_button("Close",close_dialogue))
 		return
 	if not friendship.has(person): friendship[person] = 0
+	dialogue_lines.clear()
 	if town.EXTRA_DIALOGUE.has(person): dialogue_lines.assign(town.EXTRA_DIALOGUE[person])
 	if preload("res://SchoolLife.gd").DIALOGUE.has(person): dialogue_lines.assign(preload("res://SchoolLife.gd").DIALOGUE[person])
 	if int(talked_on_day.get(person, -1)) != day:
@@ -1695,6 +1701,7 @@ func start_conversation(npc: Node2D) -> void:
 			dialogue_lines = ["Welcome! I'm Akira, the mayor. It's good to see someone back on your family's land.", "The store sells seeds, the café has a hot meal, and the forge can help with your tools. Take your time settling in."] if first else ["Every restored field makes this place feel a little more alive.", "The roads lead to tea country, the harbor, and the mountains. We'll have more to explore as the town grows."]
 		"Taro":
 			dialogue_lines = ["Taro. I'm the town police officer. Let me know if you need a hand finding your way.", "My younger brother Jiro runs the fire station. He's the loud one. You'll hear him before you meet him."] if first else ["Keeping well? Don't work yourself into the ground. Even an ambitious farmer needs sleep.", "I make a few rounds each day. If I'm not at the police box, try the main road or plaza."]
+	var ordinary_lines=dialogue_lines.duplicate()
 	if person == "Taro":
 		if lost_item_stage == 0:
 			pending_request = "wallet"
@@ -1706,22 +1713,18 @@ func start_conversation(npc: Node2D) -> void:
 			coins += 75
 			friendship.Taro = mini(100, int(friendship.Taro) + 5)
 			dialogue_lines = ["That's the missing wallet! Thank you. I'll get it back to its owner.", "Here's ¥75 for your help. It's good to have you looking out for the town."]
-		else:
-			dialogue_lines = ["The wallet is safely back with its owner. Thanks again for helping."]
 	if person == "Hiro" and not mine_lesson_seen:
 		mine_lesson_seen = true
-		dialogue_lines = ["The old mine entrance is north of the lodge road. Walk through the dark opening to enter; there's a spare pick inside.", "Each rock takes four Health to work. Copper and iron go in your basket, then into the farm shipping box.", "Take breaks at Emi's lodge. Fresh ore can be gathered the next day. This first chamber is enough to get started."]
+		dialogue_lines = ["The mine is north of the lodge road. There's a spare pick inside.", "Each rock costs 4 HP. Ship copper and iron from your basket.", "Rest at Emi's lodge. The ore returns each morning."]
 	if person == "Sachiko" and not tea_lesson_seen:
 		tea_lesson_seen = true
-		dialogue_lines = ["Mika and I set aside six rows for picking. Three are by the main path. The other three are on the hillside west of the farmhouse.", "Pick the tender leaves once each day. Two handfuls make one packet at the tea farmhouse counter.", "Put the packets in your farm shipping box. Each sells for ¥45 the next morning. Leave the bushes to rest until tomorrow."]
+		dialogue_lines = ["Pick three rows by the path and three west of the farmhouse.", "At the farmhouse counter, two handfuls make one packet.", "Ship each for ¥45. Pick again tomorrow."]
 	if person == "Mika":
 		if tea_delivery_stage == 0:
 			pending_request = "tea"
-			dialogue_lines = ["Could you take this small tea parcel to Naomi at the café? She wants to try our latest batch.", "If you accept, I'll give you the parcel. Take it to Naomi at the café for ¥40. There is no deadline."]
+			dialogue_lines = ["Could you take this tea parcel to Naomi at the café?", "I'll pay you ¥40. There's no rush."]
 		elif tea_delivery_stage == 1:
 			dialogue_lines = ["The tea parcel is for Naomi at the café. Thank you for taking it over."]
-		else:
-			dialogue_lines = ["Naomi loved the tea. Thanks for helping us share a little of the farm with town."]
 	if person == "Naomi" and tea_delivery_stage == 1:
 		tea_delivery_stage = 2
 		coins += 40
@@ -1730,7 +1733,7 @@ func start_conversation(npc: Node2D) -> void:
 		dialogue_lines = ["Tea from Mika? Lovely! I'll brew some for the café.", "Here's ¥40 for bringing it over. Tell Mika I'll put a pot on tomorrow."]
 	if person == "Ken" and fishing_quest_stage == 0:
 		pending_request = "fishing"
-		dialogue_lines = ["Want to try fishing? Use either marked fishing spot at the harbor. I've left a spare rod there.", "Cast, wait until the float dips and Catch lights up, then press Catch. Catch one fish and tell Masao about it."]
+		dialogue_lines = ["Borrow my rod at either fishing spot in the harbor.", "Cast, then tap Catch when the float dips. Tell Masao about your first fish."]
 	if person == "Masao":
 		if fishing_quest_stage == 1:
 			dialogue_lines = ["Try the marked harbor spots. Wait for the bite before pressing Catch. Then come back and tell me."]
@@ -1739,15 +1742,19 @@ func start_conversation(npc: Node2D) -> void:
 			coins += 50
 			friendship.Masao = mini(100, int(friendship.Masao) + 3)
 			friendship.Ken = mini(100, int(friendship.Ken) + 3)
-			dialogue_lines = ["Your first catch! Nicely done. Here's ¥50 to help you get started.", "Fish go into your basket. Put them in the farm shipping box to sell them next day."]
+			dialogue_lines = ["Your first catch! Nicely done. Here's ¥50 to help you get started.", "Fish go into your basket. Drop them at the shipping station to get paid tomorrow."]
 	var delivery_message: String = preload("res://TownActivities.gd").deliver_to(self,person)
 	if not delivery_message.is_empty(): dialogue_lines.append(delivery_message)
-	if not first and pending_request.is_empty(): preload("res://VillageDepth.gd").conversation(self,person)
+	# Only casual visits rotate topics. Never displace a lesson, delivery or reward.
+	var casual=dialogue_lines==ordinary_lines and pending_request.is_empty()
+	if casual and not first:preload("res://VillageDepth.gd").conversation(self,person)
 	dialogue_index = 0
 	make_modal(person, true)
-	dialogue_text.text = "\n\n".join(dialogue_lines)
+	dialogue_text.text = "\n".join(dialogue_lines)
+	if casual and not first and preload("res://VillageDepth.gd").LIKES.has(person):
+		dialogue_panel.get_child(0).get_node("ConversationPages").favorite(preload("res://VillageDepth.gd").LIKES[person])
 	if pending_request != "":
-		dialogue_text.text = "Request · " + "\n".join(dialogue_lines)
+		dialogue_panel.get_child(0).get_node("ConversationPages").set_role("Request")
 		dialogue_text.get_parent().add_child(make_button("Accept request", accept_story_request))
 		dialogue_text.get_parent().add_child(make_button("Not now", close_dialogue))
 	else:
@@ -1766,7 +1773,7 @@ func accept_story_request() -> void:
 	save_game(false)
 	say("Request accepted. Open Bag > Requests to review your objective.")
 
-func make_modal(title: String, portrait: bool = false, narrative: bool = false) -> VBoxContainer:
+func make_modal(title: String, portrait: bool = false, narrative: bool = false, thumb_bar: bool = true) -> VBoxContainer:
 	# Replace only the panel, preserving an active conversation and its request.
 	discard_dialogue_panel()
 	dialogue_open = true
@@ -1774,7 +1781,8 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 	player.velocity = Vector2.ZERO
 	joystick.reset_stick()
 	dialogue_panel = ColorRect.new()
-	dialogue_panel.color = Color.TRANSPARENT if portrait or narrative else Color(.06,.13,.10,.41)
+	# Keep a touch blocker without painting a seam above the thumb controls.
+	dialogue_panel.color = Color.TRANSPARENT
 	hud.add_child(dialogue_panel)
 	dialogue_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
@@ -1808,12 +1816,15 @@ func make_modal(title: String, portrait: bool = false, narrative: bool = false) 
 		name_label.add_theme_font_size_override("font_size",23)
 		var compact=preload("res://CompactConversation.gd").new()
 		panel.add_child(compact)
-		compact.setup(panel,column,preload("res://CharacterArt.gd").portrait(title) if portrait else null,close_dialogue)
+		compact.setup(self,panel,column,preload("res://CharacterArt.gd").portrait(title,true) if portrait else null,close_dialogue)
 		if portrait and Cast.is_love_interest(title,character_choice):
 			preload("res://Relationships.gd").name_heart(self,title,name_label)
 			preload("res://Relationships.gd").style_portrait(self,title,compact.picture)
-	if not portrait and not narrative: preload("res://MenuTiles.gd").arrange.call_deferred(self,column)
-	if preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,dialogue_panel,panel)
+		if portrait:compact.animate_face(title)
+	if not portrait and not narrative:
+		preload("res://MenuTiles.gd").heading(name_label,title)
+		preload("res://MenuTiles.gd").arrange.call_deferred(self,column)
+	if thumb_bar and not portrait and not narrative and preload("res://ThumbMenu.gd").enabled():preload("res://ThumbMenu.gd").new().install(self,dialogue_panel,panel)
 	refresh_hud()
 	return column
 
@@ -1872,6 +1883,10 @@ func close_dialogue() -> void:
 	joystick.reset_stick()
 	refresh_hud()
 
+# Service cards already put all actions in reach. A thumb bar would repeat the purchase.
+func make_service_card(title: String) -> VBoxContainer:
+	return make_modal(title, false, false, false)
+
 func open_service(service: String) -> void:
 	if service=="Tea Processing Shed":service="Tea Farmhouse" # Older saves and route bookmarks.
 	if service=="School":
@@ -1879,10 +1894,11 @@ func open_service(service: String) -> void:
 		dialogue_text.text="Lessons: weekdays, 9 AM to 2 PM. The playground is beside the library. Nao teaches the children about the valley, reading and growing things."
 		c.add_child(make_button("Close",close_dialogue));return
 	if service=="Restaurant":
-		var menu=make_modal("Restaurant · seasonal kitchen")
-		dialogue_text.text="A warm seasonal meal restores 30 Health for ¥30."
+		var menu=make_service_card("Restaurant")
+		dialogue_text.text="A warm meal made with seasonal produce."
 		menu.add_child(make_button("Enjoy a meal · ¥30",purchase_meal))
 		menu.add_child(make_button("Back",close_dialogue))
+		preload("res://MenuTiles.gd").service(self,menu,"Restaurant",30)
 		return
 	if service=="Ranch":
 		BarnLife.open_manager(self);return
@@ -1904,15 +1920,18 @@ func open_service(service: String) -> void:
 		preload("res://TownActivities.gd").hall(self)
 		return
 	if REGIONAL_ROOMS.has(service):
-		var column := make_modal(service)
+		var column := make_service_card(service) if service == "Mountain Lodge" else make_modal(service)
 		dialogue_text.text = {"Archive": "Old maps and family records preserve the town's history. Talk to Haruka to learn more.", "Shrine Residence": "Rei prepares tea and festival plans here. Walk over to talk.", "Mountain Lodge": "Emi welcomes walkers here. Rest at the lodge for ¥30 to recover 30 Health.", "Tea Farmhouse": "Sachiko and Mika welcome you to their farmhouse. A sitting area and family rooms overlook the tea fields.", "Harbor Homes": "Ken and Masao have rooms near the harbor. Talk to them about life on the coast.", "Fishing Shop": "Masao keeps tackle and repairs gear here. Fishing equipment purchases will come in a later draft.", "Hiro Cabin": "Hiro keeps field notes and trail supplies in his cabin. Walk over to talk about the mountains."}[service]
 		if service == "Tea Farmhouse":
 			dialogue_text.text = "Fresh leaves: %d · Packed tea: %d\nTwo handfuls make one packet. Ship packets for ¥45 each." % [tea_leaves, packed_tea]
 			column.add_child(make_button("Pack tea · 2 leaves", process_tea))
 			column.add_child(make_button("Brew tea with today's guest", preload("res://TeaTasting.gd").open.bind(self)))
 			column.add_child(make_button("Tasting notebook", preload("res://TeaTasting.gd").notebook.bind(self)))
-		if service == "Mountain Lodge": column.add_child(make_button("Rest · ¥30", purchase_meal.bind(true)))
+		if service == "Mountain Lodge":
+			dialogue_text.text="Rest by the fire before the next trail."
+			column.add_child(make_button("Rest · ¥30", purchase_meal.bind(true)))
 		column.add_child(make_button("Close", close_dialogue))
+		if service=="Mountain Lodge":preload("res://MenuTiles.gd").service(self,column,"Mountain Lodge",30)
 		return
 	if service in ["Town Hall", "Police Box", "Fire Station"]:
 		var column := make_modal(service)
@@ -1920,10 +1939,11 @@ func open_service(service: String) -> void:
 		column.add_child(make_button("Close", close_dialogue))
 		return
 	if service == "Clinic":
-		var column := make_modal("Clinic · Dr. Kenji")
-		dialogue_text.text = "Treatment restores Health fully for ¥50.\nHealth: %d / 100   ·   Money: ¥%d" % [int(health), coins]
+		var column := make_service_card("Clinic · Dr. Kenji")
+		dialogue_text.text = "Dr. Kenji can restore your health in full."
 		column.add_child(make_button("Treatment · ¥50", clinic_treatment))
 		column.add_child(make_button("Close", close_dialogue))
+		preload("res://MenuTiles.gd").service(self,column,"Hospital",100)
 		return
 	if service == "Inn":
 		preload("res://TownActivities.gd").inn(self)
@@ -2000,6 +2020,8 @@ func purchase_crop_seeds(crop_name: String, packs:int=1) -> void:
 	refresh_hud()
 
 func purchase_meal(resting: bool = false) -> void:
+	# A queued second press can arrive after the meal has closed its card.
+	if not dialogue_open or not is_instance_valid(dialogue_text): return
 	if health >= MAX_HEALTH:
 		dialogue_text.text = "You already feel fully rested." if resting else "You already have full Health."
 		return
@@ -2009,9 +2031,13 @@ func purchase_meal(resting: bool = false) -> void:
 	coins -= 30
 	if is_instance_valid(sound): sound.play_effect("purchase")
 	health = minf(MAX_HEALTH, health + 30)
+	if not resting:perspective.gestures.meal(self)
 	dialogue_text.text = "%s · Health %d / 100 · Money ¥%d" % ["Rested" if resting else "Meal enjoyed", int(health), coins]
 	save_game(false)
 	refresh_hud()
+	if not resting:
+		close_dialogue()
+		say("Meal enjoyed · HP %d / 100" % health)
 
 func purchase_upgrade() -> void:
 	purchase_ore_upgrade("water")
@@ -2330,7 +2356,7 @@ func open_guide() -> void:
 	if choosing_character or confirming_sleep or sleep_in_progress or dialogue_open: return
 	var column := make_modal("Field guide")
 	dialogue_panel.get_child(0).offset_top = -370
-	dialogue_text.text = "Walking\nUse the joystick or tap a clear spot. Approach a resident and press Talk.\n\nFarming\nPlant in season, water daily, pick ripe crops and ship them. The shipping box pays the next morning.\n\nAround town\nHead north for the Highlands, west for the harbor, northwest for the shrine or south for the farm."
+	dialogue_text.text = "Walking\nUse the joystick or tap a clear spot. Approach a resident and press Talk.\n\nFarming\nPlant in season, water daily, pick ripe crops and ship them. The shipping station pays the next morning.\n\nAround town\nHead north for the Highlands, west for the harbor, northwest for the shrine or south for the farm."
 	dialogue_text.add_theme_font_size_override("font_size", 18)
 	preload("res://PlayerComfort.gd").scroll_text(self,column)
 	column.add_child(make_button("Back to menu",preload("res://PlayerComfort.gd").open_settings.bind(self)))
@@ -2372,34 +2398,34 @@ func choose_crop(crop_name: String) -> void:
 	say("Selected %s seeds." % crop_name)
 	save_game(false)
 
+func shipment_count() -> int:
+	var total:int=tea_shipping
+	for goods in [shipping_queue,ore_shipping,fish_shipping,BarnLife.state(self).shipping]:
+		for amount in goods.values():total+=int(amount)
+	return total
+
 func open_shipping() -> void:
 	if dialogue_open: close_dialogue()
-	var column := make_modal("Shipping Box")
-	var value: int = BarnLife.shipping_value(self)
-	var basket: int = packed_tea + BarnLife.product_count(self)
-	for mineral in ORE:
-		value += int(ore_shipping[mineral]) * ORE[mineral]
-		basket += int(ore_basket[mineral])
-	value += tea_shipping * 45
-	for crop_name in CROPS:
-		value += int(shipping_queue[crop_name]) * CROPS[crop_name].sale
-		basket += int(produce[crop_name])
-	for fish_name in FISH:
-		value += int(fish_shipping[fish_name]) * FISH[fish_name]
-		basket += int(fish_basket[fish_name])
-	dialogue_text.text = "Carrying: %d goods. Queued payment: ¥%d.\nShipped crops, fish, ore, tea packets and animal products are paid for next morning." % [basket, value]
-	preload("res://ItemArtwork.gd").list_goods(self,column)
-	var ship_button := make_button("Ship all carried goods" if basket>0 else "Nothing to ship — harvest or gather first",ship_produce)
-	ship_button.disabled=basket==0
-	column.add_child(ship_button)
-	column.add_child(make_button("Close", close_dialogue))
+	var column := make_modal("Shipping Station")
+	var basket=preload("res://ItemArtwork.gd").list_goods(self,column)
+	var actions=HBoxContainer.new()
+	column.add_child(actions)
+	if basket>0:
+		var ship_button := make_button("Ship %d goods" % basket if basket>1 else "Ship 1 item",ship_produce)
+		preload("res://ButtonArt.gd").apply(ship_button,true)
+		actions.add_child(ship_button)
+	actions.add_child(make_button("Close", close_dialogue))
+	for button in actions.get_children():
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y=58
 
 func ship_produce() -> void:
 	var kept:Dictionary={}
-	for item in preload("res://EverydayLife.gd").state(self).protected:
-		if preload("res://EverydayLife.gd").state(self).protected[item]:
+	var protected_items=preload("res://EverydayLife.gd").state(self).protected
+	for item in protected_items:
+		if protected_items[item]:
 			kept[item]=carried_count(item);change_carried(item,-int(kept[item]))
-	var shipped_count := backpack_count()
+	var shipped_count := backpack_count()-tea_leaves
 	BarnLife.ship(self)
 	for mineral in ORE:
 		ore_shipping[mineral] += ore_basket[mineral]
@@ -2415,7 +2441,7 @@ func ship_produce() -> void:
 	for item in kept: change_carried(item,int(kept[item]))
 	save_game(false)
 	open_shipping()
-	dialogue_text.text = "Shipped %d goods.\n" % (shipped_count-backpack_count()+kept.values().reduce(func(a,b):return a+b,0)) + dialogue_text.text
+	dialogue_text.text = "Sent %d  ·  Payment arrives tomorrow." % shipped_count
 
 func settle_farm_day() -> void:
 	preload("res://EverydayLife.gd").receipt(self)
@@ -2504,12 +2530,12 @@ func begin_fishing() -> void:
 		say("Too tired to cast. Rest first.")
 		return
 	health -= 2*WeatherLife.work_multiplier(self)
+	update_walk(0,false,Vector2.RIGHT)
 	fishing_active = true
 	fishing_elapsed = 0
 	joystick.reset_stick()
 	regions.harbor.fishing_spot = player.position - REGION_ORIGINS.harbor
 	regions.harbor.fishing_state = 1
-	regions.harbor.queue_redraw()
 	save_game(false)
 	refresh_hud()
 
@@ -2517,7 +2543,6 @@ func stop_fishing() -> void:
 	fishing_active = false
 	if regions.has("harbor"):
 		regions.harbor.fishing_state = 0
-		regions.harbor.queue_redraw()
 
 func catch_fish() -> void:
 	if not fishing_active: return
@@ -2531,7 +2556,7 @@ func catch_fish() -> void:
 	var fish_name: String = FISH.keys()[fish_catches % FISH.size()]
 	if not backpack_has_room() or fish_basket[fish_name] >= 999:
 		stop_fishing()
-		say("Backpack full. Use the shipping box or buy a larger bag.")
+		say("Backpack full. Use the shipping station or buy a larger bag.")
 		return
 	fish_basket[fish_name] += 1
 	show_item_moment(fish_name)
@@ -2787,7 +2812,7 @@ func start_scheduled_gathering() -> void:
 	dialogue_lines = ["Welcome to our Spring Gathering! Every year, we meet on Festival Green to celebrate the season.", "Seeing your family's farm come alive again gives us something extra to celebrate. Take a moment to meet everyone.", "When you're ready, choose Finish Gathering. We've set aside a small welcome gift for you."]
 	dialogue_index = 0
 	make_modal("Akira", true)
-	dialogue_text.text = "\n\n".join(dialogue_lines)
+	dialogue_text.text = "\n".join(dialogue_lines)
 
 func open_calendar() -> void:
 	preload("res://VillageCalendar.gd").open(self)
@@ -2814,20 +2839,23 @@ func refit_camera() -> void:
 		camera.offset = Vector2(0,-150) if location=="waterfall" else Vector2.ZERO
 
 func open_onsen() -> void:
-	var column := make_modal("Mountain Onsen")
-	dialogue_text.text = "A quiet hot-spring bath among the mountain gardens. A soak costs ¥40 and restores 35 Health. Chanel welcomes guests; Ren prepares the baths."
+	if not FarmBuildings.inside_onsen(self) or is_instance_valid(onsen_sequence): return
+	var column := make_service_card("Mountain Onsen")
+	dialogue_text.text = "Follow the cedar walkway to the outdoor spring."
 	column.add_child(make_button("Take a soak · ¥40",take_onsen))
 	column.add_child(make_button("Close",close_dialogue))
+	preload("res://MenuTiles.gd").service(self,column,"Onsen Resort",35)
 func take_onsen() -> void:
+	if not FarmBuildings.inside_onsen(self) or is_instance_valid(onsen_sequence): return
 	if health >= 100: dialogue_text.text = "You are already refreshed. Enjoy the view!"; return
 	if coins < 40: dialogue_text.text = "A bath costs ¥40. Come back when you can spare it."; return
 	coins -= 40
 	if is_instance_valid(sound): sound.play_effect("purchase")
-	health = minf(100,health+35)
-	if not inside_house and location!="shop": clock_minutes = minf(LATE_MINUTE,clock_minutes+30)
+	var restored = mini(35, 100 - health)
+	health += restored
 	save_game(false)
-	var sequence=preload("res://OnsenSequence.gd").new()
-	sequence.begin(self)
+	onsen_sequence=preload("res://OnsenSequence.gd").new()
+	onsen_sequence.begin(self,restored)
 
 func movement_speed() -> float:
 	if has_meta("overhead_review") and not inside_house and location in preload("res://OutdoorContinuity.gd").AREAS:

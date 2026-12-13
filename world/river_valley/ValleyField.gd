@@ -9,7 +9,7 @@ var bounds:Rect2
 func sync(valley,data:Array,level:int):
 	beds=data
 	feet.clear()
-	for point in preload("res://FarmPlots.gd").positions_for(level):
+	for point in preload("res://FarmPlots.gd").positions_for(level,true):
 		var foot=valley.from_plan(Vector2(78+(point.x-1120)*.06,611+(point.y-900)*.05))
 		feet.append(foot)
 		bounds=Rect2(foot,Vector2.ZERO) if feet.size()==1 else bounds.expand(foot)

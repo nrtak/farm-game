@@ -28,7 +28,8 @@ func scan(bounds:Rect2,label:String):
  components.sort_custom(func(a,b):return a.cells>b.cells)
  return {"label":label,"walkable_samples":cells.size(),"components":components}
 func run():
- var output=OS.get_cmdline_user_args()[0]
+ var args=OS.get_cmdline_user_args()
+ var output=args[0] if args.size()>0 and not args[0].begins_with("--") else "user://connectivity.json"
  f=load("res://Main.tscn").instantiate();f.SAVE_FILE="user://world_access_scan_"+str(Time.get_ticks_usec())+".json";root.add_child(f);await process_frame
  f.set_physics_process(false);f.choose_character("boy");f.close_dialogue();f.interior_progress.story={"intro":true};f.clock_minutes=780
  f.travel_to("farm",Vector2(1280,680),false);await physics_frame

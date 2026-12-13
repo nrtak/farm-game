@@ -22,7 +22,7 @@ func run():
 	for room in preload("res://InteriorArtwork.gd").ROOMS:
 		f.enter_shop(room,true)
 		await physics_frame
-		# The bath ticket counter moved to the dry aisle beside the enlarged pool.
+		# The ticket counter and exit must remain accessible beside the garden.
 		for destination in [f.shops[room].counter_point,f.shops[room].ENTRY]:
 			var goal:Vector2=f.SHOP_ORIGIN+destination
 			assert(f.polish.clear_position(goal),"Dry destination: "+room)

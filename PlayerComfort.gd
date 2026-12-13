@@ -11,14 +11,39 @@ static func settings(f) -> Dictionary:
 	return f.interior_progress.comfort
 func setup(f) -> void:
 	farm=f;z_index=220
-	f.action_button.button_down.connect(func(): held=0.0)
-	f.action_button.button_up.connect(func(): held=-1.0)
+	f.action_button.button_down.connect(begin_work)
+	f.action_button.button_up.connect(end_work)
+
+func begin_work():
+	farm.consumed_hold=false
+	if farm.location!="farm" or farm.inside_house or farm.nearest<0 or farm.interaction_action()!="":return
+	if farm.plots[farm.nearest].stage!=[0,1,3][farm.selected_tool]:return
+	farm.repeating_tool=farm.selected_tool
+	held=0.0
+
+func end_work():
+	held=-1.0
+	farm.repeating_tool=-1
+
+func _notification(what:int) -> void:
+	# iOS may suspend the app before the next frame or button-up event.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED] and held>=0:
+		farm.consumed_hold=true
+		end_work()
+
 func _process(delta:float) -> void:
-	if farm==null or not farm.window_focused: return
+	if farm==null:return
 	if held>=0:
-		held+=delta
-		if held>.75:
-			held=0.0;preload("res://EverydayLife.gd").repeat_work(farm)
+		if not farm.window_focused or farm.paused_by_player or farm.dialogue_open or farm.sleep_in_progress or farm.location!="farm" or farm.inside_house or farm.interaction_action()!="" or farm.selected_tool!=farm.repeating_tool:
+			farm.consumed_hold=true
+			end_work()
+		else:
+			held+=delta
+			if held>=.38 and farm.resources.action_time<=0 and farm.pickup_time<=0:
+				farm.consumed_hold=true
+				held=0.0
+				if not preload("res://EverydayLife.gd").repeat_work(farm):end_work()
+	if not farm.window_focused:return
 	check_time-=delta
 	if check_time>0: return
 	check_time=0.2;pulse+=0.2
@@ -144,7 +169,7 @@ static func menu_group(list:VBoxContainer,title:String)->GridContainer:
 
 static func open_settings(f) -> void:
 	f.close_dialogue()
-	var c=f.make_modal("Settings & menu")
+	var c=f.make_modal("Field journal")
 	f.limit_modal_width(912)
 	var list=settings_list(f,c)
 	f.dialogue_panel.get_child(0).offset_top=-minf(375,f.get_viewport_rect().size.y-118)
@@ -222,7 +247,7 @@ static func open_controls(f):
 	var c=f.make_modal("Controls & readability")
 	var list=settings_list(f,c)
 	var s=settings(f)
-	var names={"large_stick":"Larger joystick","right_stick":"Right-hand joystick","gentle_stick":"Gentler joystick","large_text":"Larger dialogue text"}
+	var names={"large_stick":"Larger joystick","right_stick":"Right-hand joystick","gentle_stick":"Gentler joystick","large_text":"Larger dialogue text","show_minimap":"Keep the mini-map open","manual_tools":"Manual farm tools","no_haptics":"Turn off vibration","reduce_motion":"Reduce scenery motion"}
 	for key in names:
 		var option=CheckButton.new()
 		preload("res://ButtonArt.gd").apply(option)

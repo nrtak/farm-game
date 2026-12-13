@@ -1,7 +1,6 @@
 extends RefCounted
 # Painted materials use the established room geometry and open center aisle.
 const ART=preload("res://world/painted/PaintedArt.gd")
-const WALLS=preload("res://world/painted/room-walls.jpg")
 static var walls:Dictionary={}
 
 static func north_wall(canvas:CanvasItem,room:String,a:Vector2,b:Vector2):
@@ -14,7 +13,7 @@ static func north_wall(canvas:CanvasItem,room:String,a:Vector2,b:Vector2):
   var bay=minf(bay_width,b.x-x)
   var slot:int=walls["Upper Floor" if room=="Home" and x>a.x else room].slot
   var src=Rect2((slot%2)*768,floori(slot/2.0)*90,768*bay/bay_width,90)
-  canvas.draw_texture_rect_region(WALLS,Rect2(x,a.y-height,bay,height),src)
+  canvas.draw_texture_rect_region(canvas.room_surface,Rect2(x,a.y-height,bay,height),src)
   x+=bay
 
 # Fit the painted rug in screen proportions while keeping its floor anchor.
@@ -89,38 +88,6 @@ static func sales_counter(canvas:CanvasItem,room):
  canvas.draw_set_transform(mat.position+Vector2(12,44),0,Vector2(1,canvas.B.x.x/canvas.B.y.y))
  canvas.draw_string(font,Vector2.ZERO,title,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,Color("fff1d3"))
  canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-static func wall_detail(canvas:CanvasItem,room:String,a:Vector2,b:Vector2,d:Vector2,rise:Vector2):
- var timber=room in ["Home","Barn","Carpentry","Mountain Carpentry","Mountain Lodge","Hiro Cabin","Harbor Homes","Onsen Resort"]
- var temple=room=="Shrine Residence"
- var mine=room=="Mine"
- var color=Color("aa8c64") if timber else (Color("eee4c6") if temple else Color("dae0cf"))
- if mine:color=Color("666f68")
- if room=="Blacksmith":color=Color("9b998a")
- for edge in [[a,b],[b,d]]:
-  var left:Vector2=edge[0];var right:Vector2=edge[1]
-  ART.draw_wall(canvas,left,right,rise,timber,color)
-  var direction=(right-left).normalized()
-  if timber or temple or mine:
-   var beam=Color("775938") if not temple else Color("8a4b36")
-   for f in [0.0,.5,1.0]:
-    var base=left.lerp(right,f);canvas.draw_line(base,base+rise,beam,10,true)
-   canvas.draw_line(left+rise*.93,right+rise*.93,beam,9,true)
-  if room in ["Clinic","Veterinarian","Fire Station"]:
-   canvas.draw_line(left+rise*.35,right+rise*.35,Color("a15e4d") if room=="Fire Station" else Color("6b9990"),10,true)
-  if room in ["School","Restaurant","Café","Tea Farmhouse","Tea Processing Shed"]:
-   var center=left.lerp(right,.5)+rise*.33
-   var half=direction*(120 if room=="School" else 55)
-   var top=rise*.48
-   canvas.draw_colored_polygon(PackedVector2Array([center-half,center+half,center+half+top,center-half+top]),Color("527067"))
-   canvas.draw_polyline(PackedVector2Array([center-half,center+half,center+half+top,center-half+top,center-half]),Color("96724b"),5,true)
-   for n in range(3):
-    var line_start=center-half*.8+top*(.25+n*.23)
-    canvas.draw_line(line_start,line_start+half*(1.15-n*.15),Color("d9dfbb"),2,true)
-  if room in ["Clinic","Veterinarian"]:
-   var center=left.lerp(right,.5)+rise*.58
-   canvas.draw_line(center-direction*18,center+direction*18,Color("a85f52"),9,true)
-   canvas.draw_line(center-rise*.14,center+rise*.14,Color("a85f52"),9,true)
 
 static func wall_clock(canvas:CanvasItem,room:String,start:Vector2,finish:Vector2,minute:int):
  if room in ["Police Box","Town Hall","School","Archive","Clinic","Veterinarian"]:

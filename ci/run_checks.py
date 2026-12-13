@@ -14,6 +14,7 @@ try:
     checks.append("counter_and_conversation")
     checks.append("indoor_commands")
     checks.append("thumb_play")
+    checks.append("valley_daily_loop")
     checks.append("seasonal_crops")
     checks.append("october_feedback")
     checks.append("joined_land")
@@ -22,6 +23,7 @@ try:
     checks.append("door_motion")
     checks.append("tidepool_cove")
     checks.append("world_consistency_audit")
+    checks.append("area_memory")
     only = os.environ.get("FARM_CHECK_ONLY", "")
     if only: checks = only.split(",")
     start = os.environ.get("FARM_CHECK_START", "")
@@ -29,7 +31,7 @@ try:
         checks = checks[checks.index(start):]
     for name in checks:
         override.write_text('[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="CoastalFarmCI/' + name + '-' + uuid.uuid4().hex + '"\n', encoding="utf-8")
-        touch_args = ["--", "--thumb-controls", "--test-session=" + name] if name in ("thumb_play", "indoor_commands") else []
+        touch_args = ["--", "--thumb-controls", "--test-session=" + name] if name in ("thumb_play", "indoor_commands", "valley_daily_loop") else []
         result = subprocess.run([os.environ.get("GODOT_BIN", "godot"), "--headless", "--path", str(root),
                                  "--script", "res://tests/" + name + ".gd", "--quit-after", (str(2400) if name in ["door_motion","overhead_playtest"] else str(600))] + touch_args,
                                 capture_output=True, text=True, timeout=90)

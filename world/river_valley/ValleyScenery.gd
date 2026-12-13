@@ -2,8 +2,8 @@ extends RefCounted
 
 const GARDEN = preload("res://world/overhead/PaintedGarden.gd")
 const PAINT = preload("res://world/painted/PaintedArt.gd")
-const FARM = preload("res://world/angled/farm-props-v2.png")
-const TEA = preload("res://world/angled/tea-production-v1.png")
+const FARM = "res://world/overhead/farm-and-harbor.png"
+const TEA = "res://world/angled/tea-production-v1.png"
 const COAST = preload("res://world/angled/CoastalGardenArt.gd")
 const BARN = preload("res://BarnLife.gd")
 
@@ -11,7 +11,7 @@ const BARN = preload("res://BarnLife.gd")
 const SHIPPING_CRATE=Vector2(180,600)
 const YARDS = [
 	# Farm gate, orchard and grazing meadow
-	["well",76,601,14],["crate",SHIPPING_CRATE.x,SHIPPING_CRATE.y,12],["tractor",207,616,25],
+	["well",76,601,22],["crate",SHIPPING_CRATE.x,SHIPPING_CRATE.y,24],["tractor",207,616,25],
 	["cow",75,457,17],["sheep",93,472,12],["sheep",64,468,11],["trough",84,445,16],
 	# School yard, archive garden and civic forecourt
 	["playground",405,352,31],
@@ -67,6 +67,7 @@ static func cell(sheet:Texture2D,index:int,cols:int,rows:int)->Texture2D:
 static func add_prop(v,texture:Texture2D,p:Vector2,width:float,solid:bool=true):
 	var sprite=Sprite2D.new()
 	sprite.texture=texture
+	if texture is AtlasTexture and texture.atlas.resource_path==FARM:sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.centered=false
 	sprite.scale=Vector2.ONE*(width/texture.get_width())
 	sprite.position=p-Vector2(width*.5,texture.get_height()*sprite.scale.y*.95)
@@ -94,18 +95,18 @@ static func tree(v,p:Vector2,w:float):
 static func dress(v):
 	var yard_art=preload("res://world/river_valley/village-yards.webp")
 	var props={
-		"well":cell(FARM,1,2,2),"crate":cell(FARM,0,2,2),
-		"tractor":preload("res://world/angled/harvest-tractor-v1.png"),
-		"playground":preload("res://world/angled/playground-open-v2.png"),
-		"fish":preload("res://world/angled/fishing-display-v1.png"),
-		"tea_baskets":cell(TEA,3,2,2),"tea_press":cell(TEA,1,2,2),
+		"well":cell(load(FARM),3,2,2),"crate":cell(load(FARM),2,2,2),
+		"tractor":load("res://world/angled/harvest-tractor-v1.png"),
+		"playground":load("res://world/angled/playground-open-v2.png"),
+		"fish":load("res://world/angled/fishing-display-v1.png"),
+		"tea_baskets":cell(load(TEA),3,2,2),"tea_press":cell(load(TEA),1,2,2),
 		"produce":cell(yard_art,0,3,2),"florist":cell(yard_art,3,3,2),
 		"notice":cell(yard_art,1,3,2),"mooring":cell(yard_art,4,3,2),"reeds":cell(yard_art,5,3,2),
 		"tools":PAINT.texture("interior-overhead-north",6),"forge":PAINT.texture("interior-overhead-north",7),
 		"ore_cart":PAINT.texture("interior-overhead-north",14),"cafe_table":cell(yard_art,2,3,2),
 		"trough":PAINT.texture("interior-overhead-north",12),
 		"rock":PAINT.texture("coastal-painted",3),"parasol":COAST.texture(4),
-		"palm":COAST.texture(3),"boat":COAST.texture(5),"lantern":COAST.texture(6)
+		"palm":COAST.texture(3),"boat":cell(load(FARM),0,2,2),"lantern":COAST.texture(6)
 	}
 	BARN.prepare_art()
 	for i in range(2):

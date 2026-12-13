@@ -13,7 +13,12 @@ func run():
 	f.tea_leaves=2
 	var money:int=f.coins
 	var friendship:int=f.friendship.Mika
-	T.open(f);T.choose_brew(f,0);T.confirm(f,0,0)
+	T.open(f);T.choose_brew(f,0)
+	for frame in 4:await process_frame
+	if preload("res://ThumbMenu.gd").enabled():
+		var bar=f.dialogue_panel.get_child(-1)
+		assert(bar.choose.text==T.BREWS[0])
+	T.confirm(f,0,0)
 	f.close_dialogue()
 	assert(f.tea_leaves==2 and f.coins==money,"Cancellation spends nothing")
 	T.open(f);T.choose_brew(f,0);T.confirm(f,0,0);T.serve(f,0,0)
@@ -24,6 +29,18 @@ func run():
 	T.serve(f,0,0)
 	assert(f.tea_leaves==1 and f.coins==money+25,"Save reload preserves daily limit")
 	assert(f.interior_progress.tasting_notes.Mika=="Fresh green","Favorite discovery persists")
+	root.size=Vector2i(874,402)
+	T.notebook(f)
+	for frame in 5:await process_frame
+	var grid=f.dialogue_panel.find_child("GuestCards",true,false)
+	assert(grid.get_child_count()==6 and grid.columns==3)
+	for card in grid.get_children():
+		assert(card.find_children("*","TextureRect",true,false).size()>=1)
+		assert(f.dialogue_panel.get_child(0).get_global_rect().encloses(card.get_global_rect()))
+		for label in card.find_children("*","Label",true,false):
+			if label.text in T.BLENDS:assert(card.name=="Mika" and label.text=="Fresh green")
+	assert(f.dialogue_panel.find_children("*","Button",true,false).size()==1)
+	f.close_dialogue()
 	f.day=2
 	T.open(f);T.serve(f,0,2)
 	assert(f.tea_leaves==0 and f.coins==money+35,"Imperfect brew still earns base reward")

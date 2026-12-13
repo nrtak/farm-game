@@ -84,9 +84,12 @@ func run() -> void:
 	farm.open_service("Café")
 	farm.purchase_meal()
 	assert(farm.health == 80 and farm.coins == 470, "Meal restores Health for yen")
+	farm.purchase_meal()
+	assert(farm.health==80 and farm.coins==470, "A late tap after dismissal cannot buy another meal")
+	farm.open_service("Café")
 	farm.health = 100
 	farm.purchase_meal()
-	assert(farm.coins == 470, "Full Health avoids wasted meal purchase")
+	assert(farm.coins == 470 and farm.dialogue_text.text.contains("full Health"), "Full Health avoids wasted meal purchase")
 	farm.close_dialogue()
 	await process_frame
 	farm.tool_level = 0

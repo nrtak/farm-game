@@ -1,7 +1,7 @@
 extends RefCounted
 const ACTIVITIES := {
 	"Mountain Carpentry":["Forest workshop plans","Kenta keeps his tools and expansion plans at the village workshop."],
-	"Onsen Resort":["Bath etiquette","Rinse before entering the hot spring. Enjoy a quiet soak and leave the bath area tidy."],
+	"Onsen Resort":["Bath etiquette","Buy a ticket here to follow the wooden path to the outdoor bath. A soak restores up to 35 Health."],
 	"Carpentry": ["Expansion plans", "Kenta can restore farmland and expand your home. Review the plans at the counter."],
 	"General Store": ["Seed guide", "Turnips grow quickly; potatoes need more patience. Water each planted crop every day. Visit Keiko's counter for seeds and larger backpacks."],
 	"Blacksmith": ["Tool workshop", "Shohei has left a practice tool here. Spend a little time cleaning its grip and sharpening its edge."],
@@ -21,7 +21,7 @@ const ACTIVITIES := {
 	"Hiro Cabin": ["Field notebook", "Hiro sketches local plants and records changes after rain. Add a note about your farm's first harvest."]
 }
 const PROJECTS := [
-	["Clear the east patch", 150, 3],
+	["Clear the south patch", 150, 3],
 	["Restore the old garden", 250, 8],
 	["Reclaim the ancestral beds", 400, 15]
 ]

@@ -26,7 +26,7 @@ const DIALOGUE := {
 	"Mika": ["Mika. So you're the new farmer? Let's see how those hands handle a real field!", "I'm teasing. Mostly. Sachiko and I grow tea nearby. Farming has a future if we keep trying new ideas."],
 	"Yuta": ["Hey, I'm Yuta! If you need a hand around town, just ask.", "Jiro keeps us busy at the fire station. I try to get a run in whenever I'm off duty."],
 	"Ken": ["I'm Ken. Fishing, beach walks, excellent company... that's my usual schedule.", "Masao says I should think more about the future. Maybe he's right. Don't tell him I said that."],
-	"Hiro": ["Hiro. I guide the mountain trails and study the plants around the lake.", "My plans change with the weather. If you can't find me, try the forest or Emi's lodge."],
+	"Hiro": ["Hiro. I guide the mountain trails and study the plants around the hot spring.", "My plans change with the weather. If you can't find me, try the forest or Emi's lodge."],
 	"Keiko": ["I'm Keiko. Welcome to the General Store. Seira has already told me about our new farmer.", "Seeds and basic supplies are our business. Take care of the farm, and it will take care of you."],
 	"Kenji": ["Kenji. I run the clinic, with considerable help from Aya.", "Working hard is admirable. Sleeping properly is even more admirable when you want to avoid my waiting room."],
 	"Gen": ["Gen. I work the forge. Shohei's learning the trade, though he has no shortage of opinions.", "Show me you're serious about that farm. A good tool deserves a farmer who looks after it."],
@@ -38,7 +38,7 @@ const DIALOGUE := {
 	"Haruka": ["I'm Haruka. Your family's farm has more stories than the weeds would have you believe.", "As you clear the old paths, bring me anything curious. Sometimes a forgotten place has been waiting to be remembered."],
 	"Rei": ["Rei. I look after the shrine. Yes, I do smile. Shrine work doesn't require a permanent serious face.", "Haruka and I exchange stories about this place. Some are even true."],
 	"Masao": ["Masao. I fish the western coast. The sea rewards patience, not noise.", "Ken knows these waters well. I hope he'll see that knowing a place also means taking care of it."],
-	"Emi": ["Emi. I run the mountain lodge. Drop in before you tackle a long trail.", "Hiro passes through often. He notices things most people walk straight past."]
+	"Emi": ["Welcome to the lodge! Stop in for a rest before your next hike.", "Hiro passes through often. He notices things most people walk straight past."]
 }
 
 static func index_of(person: String) -> Vector2i:

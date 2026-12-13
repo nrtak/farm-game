@@ -49,6 +49,9 @@ static func cross(f)->bool:
    if target==f.location:target=""
  if target.is_empty():return false
  if f.festival_active:f.end_festival()
+ if (f.location=="farm" and target=="town") or (f.location=="town" and target=="farm"):
+  var fade=f.perspective.door_transition
+  if fade.elapsed>=fade.DURATION and not f.get_meta("calm_scenery",false):fade.begin()
  f.location=target
  f.player.collision_mask=21
  load("res://DailyErrands.gd").visit(f,target)

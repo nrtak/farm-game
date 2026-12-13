@@ -59,6 +59,18 @@ func run():
 		var view=f.dialogue_panel.get_child(0).get_node("ConversationPages")
 		check(view.picture.material is ShaderMaterial and view.picture.material.get_shader_parameter("warmth")==1.0,person+" has an affectionate expression")
 		f.close_dialogue()
+	root.size=Vector2i(874,402)
+	f.day=8;f.clock_minutes=870;f.friendship.Emi=4
+	f.enter_shop("Mountain Lodge",true)
+	f.start_conversation(f.shops["Mountain Lodge"].residents[0])
+	for frame in 6:await process_frame
+	var emi=f.dialogue_panel.get_child(0).get_node("ConversationPages")
+	check(not emi.next.visible and emi.close.visible and f.dialogue_text.max_lines_visible>=f.dialogue_text.get_line_count(),"Emi's rainy afternoon greeting fits in one view")
+	var art=preload("res://CharacterArt.gd")
+	check(emi.picture.texture==art.portrait("Emi",true) and emi.picture.texture.get_height()>730,"Emi's boots fit in the standing portrait")
+	check(f.dialogue_lines.size()==1 and emi.keepsake.visible and emi.role.visible,"One short greeting, with the role and favorite separate")
+	check(emi.keepsake.get_child(-1).text=="Potato" and not f.dialogue_text.text.contains("potato"),"Favorite appears once as an illustrated note")
+	f.close_dialogue()
 	for dimensions in [Vector2i(568,320),Vector2i(844,390),Vector2i(390,844)]:
 		root.size=dimensions
 		var column=f.make_modal("Seira",true)

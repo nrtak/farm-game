@@ -4,9 +4,9 @@ extends Node2D
 # ridge as a fraction of the cropped artwork. The second value sets its width.
 const MOUNTS={
 	"Inn":[.52,.49], "Restaurant":[.44,.63], "Store":[.44,.65], "Cafe":[.44,.61],
-	"Town Hall":[.34,.50], "Library":[.36,.52], "School":[.40,.48], "Hospital":[.39,.47],
+	"Town Hall":[.29,.50], "Library":[.36,.52], "School":[.40,.48], "Hospital":[.39,.47],
 	"Police":[.38,.46], "Fire":[.38,.47], "Carpenter":[.39,.53], "Blacksmith":[.38,.52],
-	"Ranch":[.38,.48], "Vet":[.36,.62], "Home":[.62,.56], "Barn":[.36,.54],
+	"Ranch":[.38,.48], "Vet":[.36,.62], "Home":[.65,.56], "Barn":[.31,.54],
 	"Tea Farmhouse":[.52,.64], "Tea Processing Shed":[.36,.61], "Fishing Shop":[.52,.56],
 	"Harbor Homes":[.49,.57], "Onsen Resort":[.49,.63], "Mountain Lodge":[.47,.62],
 	"Mine":[.35,.54], "Shrine Residence":[.43,.62], "Greenhouse":[.44,.64]
@@ -19,6 +19,9 @@ var face:Rect2
 var radius:float
 var walker:Node2D
 var nearby:=false
+var sign_area:Rect2
+var scale_factor:float
+var advance:float
 static var lettering:FontVariation
 
 static func attach(sprite:Sprite2D,title:String,player:Node2D,foot:Vector2,reach:float):
@@ -35,7 +38,17 @@ static func attach(sprite:Sprite2D,title:String,player:Node2D,foot:Vector2,reach
 		lettering.variation_embolden=.45
 	sprite.add_child(marker)
 	marker.global_transform=Transform2D(0,foot)
+	marker.layout_sign()
 	return bounds
+
+func layout_sign():
+	var mount:Array=MOUNTS.get(facade,[.40,.56])
+	var bottom=face.position+face.size*Vector2(.5,mount[0])
+	var width:float=face.size.x*clampf(mount[1]+.12,.55,.80)
+	advance=lettering.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x
+	scale_factor=minf(width/(advance+39),face.size.x*.092/32)
+	sign_area=Rect2(bottom-Vector2(width*.5,48*scale_factor),Vector2(width,44*scale_factor))
+	add_to_group(&"door_nameboards")
 
 func _process(_delta):
 	if not is_visible_in_tree() or not is_instance_valid(walker):return
@@ -51,12 +64,8 @@ func _draw():
 		draw_colored_polygon(rim,Color(.98,.85,.48,.22))
 		draw_polyline(rim,Color(.25,.21,.14,.85),radius*.085,true)
 		draw_polyline(rim,Color("ffe2a1"),radius*.045,true)
-	var mount:Array=MOUNTS.get(facade,[.40,.56])
-	var bottom=face.position+face.size*Vector2(.5,mount[0])
-	var width:float=face.size.x*clampf(mount[1]+.12,.55,.80)
-	var advance=lettering.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x
-	var scale_factor=minf(width/(advance+39),face.size.x*.092/32)
-	draw_set_transform(bottom-Vector2(0,26*scale_factor),0,Vector2.ONE*scale_factor)
+	var width=sign_area.size.x
+	draw_set_transform(sign_area.get_center(),0,Vector2.ONE*scale_factor)
 	var half=width/(2*scale_factor)
 	var frame=Rect2(-half,-22,width/scale_factor,44)
 	var timber=Color("714329")

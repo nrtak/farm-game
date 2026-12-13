@@ -10,7 +10,24 @@ static func symbol(index:int)->AtlasTexture:
 		icons[index]=icon
 	return icons[index]
 
+static func service(index:int)->AtlasTexture:
+	var key=100+index
+	if not icons.has(key):
+		var icon=AtlasTexture.new()
+		icon.atlas=preload("res://assets/service-actions.svg")
+		icon.region=Rect2(index*40,0,40,40)
+		icon.filter_clip=true
+		icons[key]=icon
+	return icons[key]
+
 static func icon_for(caption:String)->Texture2D:
+	var label=caption.to_lower()
+	if "onsen" in label or "soak" in label or label.begins_with("bath") or "hot spring" in label:return service(0)
+	if "meal" in label or "lunch" in label or label.begins_with("café") or label.begins_with("restaurant") or label=="order food":return service(1)
+	if label.begins_with("rest ") or label in ["rest","inn","mountain lodge"] or label.begins_with("inn ·") or label.begins_with("sleep"):return service(2)
+	if label.begins_with("clinic") or label.begins_with("treatment"):return service(3)
+	if label in ["catch!","cast","fish","fishing","cast line","reel in"]:return service(4)
+	if label.begins_with("calendar"):return service(5)
 	if caption in ["Town Notices","Read notices"]:return preload("res://assets/ui-town-info.svg")
 	var word=caption.strip_edges().to_lower().get_slice(" ",0).get_slice("\n",0)
 	match word:

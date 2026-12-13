@@ -8,7 +8,7 @@ const SERVICES = {
 	"General Store":"Shop", "Ranch":"Livestock", "Veterinarian":"Animal care",
 	"Blacksmith":"Tool upgrades", "Carpentry":"Farm upgrades", "Mountain Carpentry":"Farm upgrades",
 	"Café":"Order food", "Restaurant":"Order food", "Inn":"Guest services", "Clinic":"Treatment",
-	"Mountain Lodge":"Rest", "Onsen Resort":"Hot spring", "Tea Farmhouse":"Pack & brew",
+	"Mountain Lodge":"Rest", "Onsen Resort":"Bath ticket", "Tea Farmhouse":"Pack & brew",
 	"Town Hall":"Town board", "Archive":"Library", "School":"Lessons"
 }
 const ACTIVITIES = {
@@ -20,7 +20,6 @@ const ACTIVITIES = {
 }
 var farm
 var primary:Button
-var people:Button
 var activities:Button
 var exit_button:Button
 
@@ -36,7 +35,6 @@ func setup(owner_farm):
 	# The primary tab uses a dark green background. Lift the ink on its small icons.
 	for state in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:
 		primary.add_theme_color_override(state,Color(2.1,2.35,2.7))
-	people=tab(people_action)
 	activities=tab(activity_action)
 	exit_button=tab(leave_room)
 	hide()
@@ -60,14 +58,6 @@ func show_tab(button:Button,caption:String,icon:Texture2D):
 func available()->bool:
 	return (farm.inside_house or farm.location=="shop") and not (farm.dialogue_open or farm.paused_by_player or farm.choosing_character or farm.confirming_sleep or farm.sleep_in_progress) and farm.window_focused
 
-func residents()->Array:
-	var list=[]
-	if farm.location=="shop":
-		for npc in farm.shops[farm.shop_name].get_children():
-			if npc.get_script()==preload("res://Npc.gd") and npc.visible:
-				list.append(npc)
-	return list
-
 func refresh():
 	visible=available()
 	if not visible:return
@@ -90,20 +80,15 @@ func refresh():
 	if ACTIVITIES.has(room):extra=ACTIVITIES[room]
 	if room=="Archive" and farm.lost_item_stage==1:extra="Lost wallet"
 	show_tab(primary,caption,icon)
-	var locals=residents()
-	var verb="Talk" if farm.held_gift.is_empty() else "Give gift"
-	show_tab(people,verb if not locals.is_empty() else "",Art.symbol(0 if farm.held_gift.is_empty() else 2))
 	show_tab(activities,extra,Art.icon_for("water") if room=="Greenhouse" else preload("res://assets/ui-guide.svg"))
 	show_tab(exit_button,"Downstairs" if room=="Upper Floor" else "Leave",Art.symbol(6))
 	var view=farm.get_viewport_rect().size
 	var inset=farm.hud_insets(view)
 	var mirrored=preload("res://PlayerComfort.gd").settings(farm).get("right_stick",false)
 	# Reserve clearance for the top status panel and the Bag/Menu row.
-	var action_count=int(primary.visible)+int(people.visible)+int(activities.visible)+1
+	var action_count=int(primary.visible)+int(activities.visible)+1
 	var available_height=view.y-inset.y-inset.w-152
-	# Keep the bath ticket sign visible beside the pool.
-	var over_counter=room=="Onsen Resort" and not mirrored and action_count==4
-	var layout_columns=1 if action_count*65<=available_height and not over_counter else 2
+	var layout_columns=1 if action_count*65<=available_height else 2
 	if columns!=layout_columns:
 		columns=layout_columns
 	size=get_combined_minimum_size()
@@ -126,22 +111,6 @@ func primary_action():
 		"Greenhouse":select_bed()
 		"Mine":select_rock()
 		_:farm.open_service(farm.shop_name)
-
-func people_action():
-	if not can_use():return
-	var locals=residents()
-	if locals.size()==1:
-		farm.start_conversation(locals[0]);return
-	if locals.is_empty():return
-	var column=picker("Talk to" if farm.held_gift.is_empty() else "Give "+str(farm.held_gift)+" to")
-	for resident in locals:
-		column.add_child(farm.make_button(resident.first_name,select_person.bind(resident)))
-	back(column)
-
-func select_person(resident):
-	farm.close_dialogue()
-	if is_instance_valid(resident) and residents().has(resident):farm.start_conversation(resident)
-	else:farm.say("They just stepped out.")
 
 func picker(title:String):
 	var column=farm.make_modal(title)

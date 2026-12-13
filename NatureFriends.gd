@@ -7,10 +7,11 @@ const GARDEN=Vector2(1740,310)
 const KEEPSAKES=["Moss-wrapped wishing stone","Rain-blue river glass","Copper-flecked mountain pebble","Pressed violet leaf"]
 var farm
 var sprites=[]
+var art=preload("res://world/overhead/AreaArt.gd").new()
 var points=[]
 var stamp=""
 var idle_time=0.0
-const VISIT_SPOTS=[Vector2(930,1450),Vector2(1350,1640),Vector2(2700,1050),Vector2(1740,310),Vector2(2600,1550),Vector2(900,620),Vector2(1510,530),Vector2(2050,1600)]
+const VISIT_SPOTS=[Vector2(310,1080),Vector2(1350,1710),Vector2(2020,360),Vector2(1740,310),Vector2(515,950),Vector2(900,620),Vector2(1510,530),Vector2(2050,1600)]
 func visit_point(index:int)->Vector2:
  # Stable within a day and across reloads, with a different circuit on later visits.
  var first=posmod(int(farm.day/3)+index*3,VISIT_SPOTS.size())
@@ -34,9 +35,8 @@ static func state(f)->Dictionary:
  return s
 func setup(f):
  farm=f;name="NatureFriends"
- var texture=load("res://assets/nature-friends-v1.png");var cell=texture.get_size()/2.0
  for i in range(4):
-  var sprite=Sprite2D.new();sprite.texture=texture;sprite.region_enabled=true;sprite.region_filter_clip_enabled=true;sprite.region_rect=[Rect2(730,640,520,605),Rect2(735,25,490,610),Rect2(735,25,490,610),Rect2(730,640,520,605)][i];sprite.centered=false
+  var sprite=Sprite2D.new();art.bind(sprite,"res://assets/nature-friends-v1.png");sprite.region_enabled=true;sprite.region_filter_clip_enabled=true;sprite.region_rect=[Rect2(730,640,520,605),Rect2(735,25,490,610),Rect2(735,25,490,610),Rect2(730,640,520,605)][i];sprite.centered=false
   var tint=ShaderMaterial.new();tint.shader=preload("res://NatureTint.gdshader");tint.set_shader_parameter("hue_shift",[0.23,0.0,0.43,0.0][i]);sprite.material=tint
   sprite.visible=false;add_child(sprite);sprites.append(sprite);points.append(Vector2.ZERO)
 func _process(_delta):
@@ -51,9 +51,10 @@ func _process(_delta):
     points[i]=visit_point(i)
     if not points[i].is_finite():sprites[i].visible=false
    elif farm.location==AREAS[i]:points[i]=farm.REGION_ORIGINS[AREAS[i]]+farm.regions[AREAS[i]].safe_point(HOMES[i])
+   if farm.inside_house:sprites[i].visible=false
+  art.set_loaded(sprites.any(func(sprite):return sprite.visible))
  for i in range(4):
   var s=sprites[i]
-  s.visible=s.visible and not farm.inside_house
   if not s.visible:continue
   var b=farm.perspective.BASIS;var ratio=28.0/s.region_rect.size.y
   s.transform=b.affine_inverse()*Transform2D(0,Vector2.ONE*ratio,0,b*points[i]-Vector2(s.region_rect.size.x*ratio/2,27+sin(idle_time*1.6+i*1.7)*1.5))

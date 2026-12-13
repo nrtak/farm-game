@@ -117,11 +117,21 @@ static func remember(f,title:String,description:String) -> void:
     if shot.save_png(path)==OK: memory.photo=path
  state(f).memories[title]=memory;f.save_game(false)
 static func journal(f) -> void:
- var c=panel(f,"Farm journal","Your animals, neighbors and farm memories.")
- var scroll:=ScrollContainer.new();scroll.custom_minimum_size.y=160;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;c.add_child(scroll)
- var list:=VBoxContainer.new();list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(list)
+ var c=panel(f,"Farm journal","")
+ f.limit_modal_width(984)
+ f.dialogue_text.hide()
+ var list=preload("res://MenuTiles.gd").grid(f,c,260)
+ list.add_theme_constant_override("v_separation",4)
+ var icons=["Lumber","Cake","chat","pet","Milk","give","journal","weather","guide","plant","map","door"]
  for entry in [["Carpenter projects",preload("res://ConstructionJournal.gd").open.bind(f)],["Recipe book",preload("res://RecipeBook.gd").book.bind(f)],["Our village story",preload("res://StoryArc.gd").journal.bind(f)],["Farm dog",preload("res://FarmDog.gd").menu.bind(f)],["Daily animal care",care_board.bind(f)],["Neighbors & gifts",neighbors.bind(f)],["Morning report",morning.bind(f)],["Weather television",forecast.bind(f)],["Farm memories",album.bind(f)],["Seed calendar",seed_calendar.bind(f)],["Town map",town_map.bind(f)],["Home decoration",decorate.bind(f)]]:
-  list.add_child(f.make_button(entry[0],entry[1]))
+  var button=f.make_button(entry[0],entry[1])
+  var key=icons[list.get_child_count()]
+  button.icon=preload("res://MenuTiles.gd").item_texture(key) if key in preload("res://ItemMoment.gd").REGIONS else preload("res://ActionArt.gd").icon_for(key)
+  button.add_theme_constant_override("icon_max_width",30)
+  button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+  button.custom_minimum_size.y=54
+  button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  list.add_child(button)
  c.add_child(f.make_button("Back",f.close_dialogue))
 static func forecast(f) -> void:
  preload("res://HomeWeather.gd").show_forecast(f,true)
@@ -154,12 +164,22 @@ static func seed_calendar(f) -> void:
 static func birthday(f,person:String) -> int:
  return 1+posmod(f.friendship.keys().find(person)*17+6,112)
 static func neighbors(f) -> void:
- var c=panel(f,"Neighbors","Choose a neighbor to see your friendship and progress.")
- var grid=preload("res://MenuTiles.gd").grid(f,c)
+ var c=panel(f,"Neighbors","")
+ f.limit_modal_width(955)
+ f.dialogue_text.hide()
+ var grid=preload("res://MenuTiles.gd").grid(f,c,200)
  var names=f.friendship.keys()
  names.sort()
  for person in names:
-  grid.add_child(f.make_button(person,relationship.bind(f,person)))
+  var button=f.make_button(person,relationship.bind(f,person))
+  button.custom_minimum_size.y=95
+  button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+  button.add_theme_constant_override("icon_max_width",72)
+  button.icon=preload("res://CharacterArt.gd").portrait(person)
+  button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+  button.expand_icon=true
+  grid.add_child(button)
  c.add_child(f.make_button("Back",journal.bind(f)))
 static func relationship(f,person:String) -> void:
  if f.Cast.is_love_interest(person,f.character_choice):
@@ -186,6 +206,7 @@ static func memory_card(f,title:String) -> void:
   var photo:=TextureRect.new();photo.texture=ImageTexture.create_from_image(Image.load_from_file(path));photo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;photo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;photo.custom_minimum_size.y=160;photo.size_flags_vertical=Control.SIZE_EXPAND_FILL;c.add_child(photo)
  c.add_child(f.make_button("Back to memories",album.bind(f)))
 static func cooking_moment(f,title:String,text:String) -> void:
+ f.perspective.gestures.meal(f)
  var c=panel(f,title,text)
  var moment=preload("res://EverydayMoment.gd").new();moment.setup();c.add_child(moment)
  c.add_child(f.make_button("Enjoy your meal",f.close_dialogue))
@@ -303,18 +324,22 @@ static func listen_season(f) -> void:
  f.save_game(false)
  var c=panel(f,"The voice of "+title.to_lower(),text);c.add_child(f.make_button("Return to the path",f.close_dialogue))
 
-static func repeat_work(f) -> void:
- if f.location!="farm" or f.inside_house or f.dialogue_open or f.paused_by_player or f.sleep_in_progress or f.choosing_character or not f.window_focused: return
- if f.interaction_action()!="" or f.resources.action_time>0: return
+static func repeat_work(f) -> bool:
+ if f.location!="farm" or f.inside_house or f.dialogue_open or f.paused_by_player or f.sleep_in_progress or f.choosing_character or not f.window_focused:return false
+ if f.interaction_action()!="" or f.resources.action_time>0 or f.pickup_time>0:return false
  var desired:int=[0,1,3][f.selected_tool]
- var nearest:int=-1;var distance:float=78.0
+ var nearest=-1
+ var distance=145.0
  for i in range(f.plots.size()):
   var plot:Dictionary=f.plots[i]
   var d:float=f.player.position.distance_to(plot.position)
   if int(plot.stage)==desired and d<distance:
    nearest=i;distance=d
- if nearest<0: return
- f.nearest=nearest;f.interact();f.queue_redraw()
+ if nearest<0:return false
+ f.nearest=nearest
+ f.work_plot(nearest,f.selected_tool)
+ f.queue_redraw()
+ return f.plots[nearest].stage!=desired
 
 static func confirm_purchase(f,title:String,cost:String,action:Callable) -> void:
  var c=panel(f,"Confirm "+title,cost+"\nProceed with this purchase?")

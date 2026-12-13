@@ -8,6 +8,12 @@ func run():
 	f.day=1;f.coins=789;f.save_game(false)
 	f.day=2;f.save_game(false)
 	assert(int(f.read_saved_json(f.SAVE_FILE+".daily").coins)==789)
+	for invalid in ["{}",'{"day":null,"coins":0}', '{"unrelated":1}', '{"day":2,"interior_progress":{"home":null}}', '{"day":2,"produce":{"Turnip":[]}}', '{"day":2,"plots":[{"growth":null}]}']:
+		write_file(f.SAVE_FILE,invalid)
+		f.coins=0;f.load_game()
+		assert(f.coins==789 and f.day==1,"Incomplete saves must not mask a valid backup")
+		f.coins=900;f.day=2;f.save_game(false)
+		assert(int(f.read_saved_json(f.SAVE_FILE+".bak").coins)==789,"A repair must preserve the intact backup")
 	write_file(f.SAVE_FILE,"{");write_file(f.SAVE_FILE+".bak","{")
 	f.coins=0;f.load_game();assert(f.coins==789 and f.day==1,"Daily checkpoint recovers two damaged saves")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(f.SAVE_FILE))
@@ -27,7 +33,7 @@ func run():
 		var count:int=int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		if round_index==0: baseline=count
 		else: assert(count<=baseline+5,"Repeated area/menu changes do not accumulate nodes")
-	print("PASS: daily and missing-file recovery; three complete interior/map/menu/save cycles, bounded artwork and node counts; elapsed ms ",Time.get_ticks_msec()-start)
+	print("PASS: invalid object, backup, daily and missing-file recovery; three complete interior/map/menu/save cycles, bounded artwork and node counts; elapsed ms ",Time.get_ticks_msec()-start)
 	f.queue_free()
 	await process_frame
 	await process_frame

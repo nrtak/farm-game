@@ -7,9 +7,9 @@ func run():
 	f.set_physics_process(false)
 	f.choose_character("boy")
 	f.interior_progress.story = {"intro":true}
-	for point in [Vector2(1000,-100),Vector2(100,400),Vector2(1800,300),Vector2(2550,1900)]:
+	for point in [Vector2(1000,-100),Vector2(100,400),f.Yard.BARN_BASE.get_center(),Vector2(2550,1900)]:
 		assert(not f.is_walkable(point),"Distant scenery and tree/water clusters are blocked")
-	assert(f.is_walkable(Vector2(2350,280)),"Former barn site has no invisible obstacle")
+	assert(f.is_walkable(Vector2(1800,300)),"Former barn site has no invisible obstacle")
 	f.travel_to("farm",Vector2(900,1050),false)
 	f.polish.plan(f.FARM_EXIT)
 	assert(not f.polish.path.is_empty())
@@ -31,14 +31,20 @@ func run():
 	assert(f.shops.Carpentry.residents[0].visible)
 	assert(not f.shops["Mountain Carpentry"].residents[0].visible)
 	f.travel_to("mountain",Vector2(520,550),false)
-	assert(f.interaction_action() == "onsen_bath")
+	assert(f.interaction_action() != "onsen_bath")
 	f.coins=100
 	f.health=40
+	f.close_dialogue()
+	var before_bath=f.clock_minutes
+	f.open_onsen()
+	f.take_onsen()
+	assert(not f.dialogue_open and f.health==40 and f.coins==100 and f.clock_minutes==before_bath,"No outdoor bath or payment")
+	f.enter_shop("Onsen Resort",true)
 	f.open_onsen()
 	f.take_onsen()
 	assert(f.health == 75 and f.coins == 60)
+	f.onsen_sequence.finish()
 	f.close_dialogue()
-	f.enter_shop("Onsen Resort",true)
 	assert(f.shops["Onsen Resort"].is_walkable(Vector2(690,500)))
 	f.health=100
 	f.open_onsen()

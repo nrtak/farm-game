@@ -17,7 +17,11 @@ func run():
   if level==2:
    for y in range(450,581,10): assert(f.polish.clear_position(f.ROOM_ORIGIN+Vector2(1230,y)))
    f.player.position=f.ROOM_ORIGIN+Vector2(1230,450);assert(f.interaction_action()=="cook")
- f.save_game(false);f.load_game();assert(f.interior.home_level==2)
+ var kitchen=f.player.position
+ f.save_game(false)
+ f.interior.apply_upgrade(0)
+ f.load_game()
+ assert(f.interior.home_level==2 and f.player.position==kitchen,"Cold load restores the player inside the expanded kitchen")
  assert(not f.interior.is_walkable(art.STOVE.get_center()))
  f.queue_free();await create_timer(.3).timeout
  print("PASS: furnished expansion rooms, clear corridor and service approaches, matching furniture collision and upgraded-save reload")

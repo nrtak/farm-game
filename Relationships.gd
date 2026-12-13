@@ -65,13 +65,17 @@ static func heart_level(f,person:String)->int:
 
 # Mouth centers in each full, uncropped character portrait.
 const MOUTHS={"Seira":Vector2(.48,.244),"Aya":Vector2(.50,.346),"Hana":Vector2(.51,.346),"Mika":Vector2(.49,.325),
- "Shohei":Vector2(.45,.262),"Yuta":Vector2(.43,.326),"Ken":Vector2(.60,.255),"Hiro":Vector2(.46,.322)}
+ "Shohei":Vector2(.45,.262),"Yuta":Vector2(.46,.326),"Ken":Vector2(.60,.255),"Hiro":Vector2(.46,.322)}
 static func style_portrait(f,person:String,picture:TextureRect):
  var level=heart_level(f,person)
  if level==0 or not MOUTHS.has(person):return
  var expression=ShaderMaterial.new()
  expression.shader=preload("res://PortraitExpression.gdshader")
- expression.set_shader_parameter("mouth",MOUTHS[person])
+ var mouths=MOUTHS
+ if picture.name=="SpeakerPortrait":
+  mouths={"Seira":Vector2(.49,.217),"Aya":Vector2(.50,.225),"Hana":Vector2(.51,.22),"Mika":Vector2(.47,.24),
+   "Shohei":Vector2(.45,.177),"Yuta":Vector2(.46,.216),"Ken":Vector2(.60,.169),"Hiro":Vector2(.46,.21)}
+ expression.set_shader_parameter("mouth",mouths[person])
  expression.set_shader_parameter("warmth",float(level)/6.0)
  picture.material=expression
 
@@ -119,7 +123,7 @@ static func show_profile(f,c,person:String):
  var picture=TextureRect.new()
  picture.texture=portrait
  style_portrait(f,person,picture)
- picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  picture.mouse_filter=Control.MOUSE_FILTER_IGNORE

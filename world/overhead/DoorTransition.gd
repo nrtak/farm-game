@@ -20,7 +20,8 @@ func observe(scene:String,allow:bool=true):
  if previous_scene==scene:return
  var change=not previous_scene.is_empty() and (previous_scene.begins_with("inside:") or scene.begins_with("inside:"))
  previous_scene=scene
- if not change or not allow:return
+ if change and allow:begin()
+func begin():
  # On a scene-change process tick, the viewport still holds the last rendered
  # frame. Cover the new scene until that frame has faded completely.
  old_frame=null

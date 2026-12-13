@@ -37,7 +37,14 @@ static func wants(f,door:Dictionary)->bool:
 static func tap_target(f,world:Vector2)->Vector2:
  var basis=preload("res://world/angled/WorldPerspective.gd").BASIS
  var best=world;var distance=INF
- for door in doors(f):
+ var available=doors(f)
+ # A tap on the painted sign uses the same physical landing as its door.
+ for sign in f.get_tree().get_nodes_in_group(&"door_nameboards"):
+  if sign.walker!=f.player or not sign.is_visible_in_tree():continue
+  if not sign.sign_area.grow(8).has_point(sign.to_local(world)):continue
+  for door in available:
+   if sign.global_position.distance_to(door.point)<4:return door.point
+ for door in available:
   var offset=basis*(world-door.point)
   if absf(offset.x)>50 or offset.y< -85 or offset.y>21:continue
   if offset.length_squared()<distance:best=door.point;distance=offset.length_squared()

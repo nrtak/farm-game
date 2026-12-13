@@ -22,17 +22,3 @@ func _ready() -> void:
 		label.add_theme_color_override("font_color", Color("493b2d"))
 		label.add_theme_font_size_override("font_size", 28)
 		add_child(label)
-	queue_redraw()
-
-func _draw() -> void:
-	if get_parent().has_meta("angled_world"):return
-	draw_rect(Rect2(Vector2.ZERO, SIZE), Color("91aa73"))
-	draw_rect(Rect2(350, 0, 300, 1000), Color("d8c393"))
-	for y in range(120, 850, 130):
-		for x in [200, 800]:
-			draw_rect(Rect2(x - 9, y + 25, 18, 55), Color("786246"))
-			draw_circle(Vector2(x, y), 65, Color("607e55"))
-			draw_circle(Vector2(x - 18, y - 20), 43, Color("769362"))
-	for y in range(120, 880, 80):
-		draw_line(Vector2(285, y), Vector2(285, y + 50), Color("806c4d"), 6)
-		draw_line(Vector2(715, y), Vector2(715, y + 50), Color("806c4d"), 6)

@@ -1,18 +1,28 @@
 extends RefCounted
-static func positions_for(level:int)->Array[Vector2]:
-	var positions: Array[Vector2]=[]
-	# Keep the original save indices before adding the remaining soil beds.
-	for row in range(3):
-		for col in range(5): positions.append(Vector2(1120+col*100,900+row*100))
-	for n in range(9): positions.append(Vector2(1620+int(n/3)*100,900+(n%3)*100))
-	for y in range(700,1301,100):
-		for x in range(1020,2521,100):
-			var point:=Vector2(x,y)
-			if not positions.has(point): positions.append(point)
-	for n in range(clampi(level,0,3)*3): positions.append(Vector2(1120+n*100,1450))
-	# Relocate beds by stable index; preserve crops, stages and growth on old saves.
-	# Keep a generous northern lawn without pushing the last row into the pond.
-	for i in range(positions.size()):positions[i]=Vector2(positions[i].x+100,900+(positions[i].y-700)*.8)
+const YARD=preload("res://FarmYard.gd")
+
+static func positions_for(level:int,original_layout:=false)->Array[Vector2]:
+	# Save slots 0–23 are the original starter patch. Preserve the order of
+	# every bed while folding the two eastern columns into a new bottom row.
+	var slots:Array[Vector2i]=[]
+	for row in range(2,5):
+		for col in range(1,6):slots.append(Vector2i(col,row))
+	for col in range(6,9):
+		for row in range(2,5):slots.append(Vector2i(col,row))
+	for row in range(7):
+		for col in range(16):
+			var cell=Vector2i(col,row)
+			if not slots.has(cell):slots.append(cell)
+	for n in range(clampi(level,0,3)*3):slots.append(Vector2i(n+1,YARD.FIELD_ROWS))
+	var positions:Array[Vector2]=[]
+	for cell in slots:
+		# The optional River Valley map and older tractor replays use this layout.
+		if original_layout:
+			positions.append(Vector2(1120+cell.x*100,1500 if cell.y==YARD.FIELD_ROWS else 900+cell.y*80))
+			continue
+		if cell.x>=YARD.FIELD_COLUMNS:
+			cell=Vector2i(2*cell.y+cell.x-YARD.FIELD_COLUMNS,YARD.FIELD_ROWS-1)
+		positions.append(YARD.FIELD_FIRST+Vector2(cell.x*100,cell.y*80))
 	return positions
 
 static func fill(farm,level:int)->void:

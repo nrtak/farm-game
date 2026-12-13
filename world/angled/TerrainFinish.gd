@@ -1,8 +1,6 @@
 extends RefCounted
 # Shared, world-anchored ground tones. Decorative only: routes and collisions stay unchanged.
 static var tones:Texture2D
-static var soil_tones:Texture2D
-static var water_tones:Texture2D
 static func water_texture()->Texture2D:
  return preload("res://world/painted/PaintedArt.gd").material_texture("water")
 static func water(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
@@ -121,18 +119,6 @@ static func shade(canvas:CanvasItem,polygon:PackedVector2Array,origin:Vector2=Ve
  var uv=PackedVector2Array()
  for p in polygon:uv.append((p+origin)/720.0)
  canvas.draw_polygon(polygon,PackedColorArray([Color.WHITE]),uv,texture())
-static func soil_texture() -> Texture2D:
- if soil_tones==null:
-  var image=Image.create(128,128,false,Image.FORMAT_RGBA8)
-  # Broad periodic gradients avoid high-frequency patches and visible tiling seams.
-  var shade=Color("c4aa7e");var light=Color("ddc79f")
-  for y in range(128):
-   for x in range(128):
-    var u=TAU*float(x)/128.0;var v=TAU*float(y)/128.0
-    var blend=.5+.22*sin(u+.5*sin(v))+.16*cos(v+.4*cos(u))+.08*sin(u+v)
-    image.set_pixel(x,y,shade.lerp(light,clampf(blend,0,1)))
-  soil_tones=ImageTexture.create_from_image(image)
- return soil_tones
 static func rounded(poly:PackedVector2Array) -> PackedVector2Array:
  var result=poly
  for iteration in range(3):
@@ -145,31 +131,22 @@ static func rounded(poly:PackedVector2Array) -> PackedVector2Array:
  return result
 # The same world coordinates drive both sides of every former area boundary.
 # Bake each surface once; ordinary redraws only draw the cached texture.
-static var natural_surfaces:Dictionary={}
-static var meadow_tones:Texture2D
+# Each ground layer owns its prepared surfaces. Only generated fallbacks stay
+# cached across visits, since rebuilding one during a walk would stall a frame.
+static var generated:Dictionary={}
+static func surfaces(canvas:CanvasItem)->Dictionary:
+ if not canvas.has_meta(&"terrain_surfaces"):canvas.set_meta(&"terrain_surfaces",{})
+ return canvas.get_meta(&"terrain_surfaces")
+static func unload(canvas:CanvasItem):
+ if canvas.has_meta(&"terrain_surfaces"):
+  RenderingServer.canvas_item_clear(canvas.get_canvas_item())
+  canvas.remove_meta(&"terrain_surfaces")
 const GRAIN=2.0
 const FINISH_REVISION="painted-world-v2"
 static func noise_at(seed_value:int,frequency:float)->FastNoiseLite:
  var noise=FastNoiseLite.new();noise.seed=seed_value;noise.frequency=frequency
  noise.fractal_octaves=3;noise.fractal_gain=.52
  return noise
-static func meadow_texture()->Texture2D:
- if meadow_tones==null:
-  if ResourceLoader.exists("res://world/terrain/meadow-v3.png"):
-   meadow_tones=load("res://world/terrain/meadow-v3.png");return meadow_tones
-  var broad=noise_at(871,.016);var detail=noise_at(129,.11)
-  var source=broad.get_seamless_image(512,512);var grain=detail.get_seamless_image(512,512)
-  var image=Image.create(512,512,false,Image.FORMAT_RGBA8)
-  for y in range(512):
-   for x in range(512):
-    var patch=source.get_pixel(x,y).r;var fleck=grain.get_pixel(x,y).r
-    var dry=smoothstep(.48,.76,patch)
-    var c=Color("799c50").lerp(Color("b5b173"),dry*.72)
-    c=c.lightened((fleck-.5)*.14) if fleck>.5 else c.darkened((.5-fleck)*.12)
-    c.a=.52;image.set_pixel(x,y,c)
-  meadow_tones=ImageTexture.create_from_image(image)
-  if OS.get_environment("FARM_BAKE_TERRAIN")=="1":image.save_png("res://world/terrain/meadow-v3.png")
- return meadow_tones
 static func grass_variation(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
  preload("res://world/painted/PaintedArt.gd").fill(canvas,poly,"grass",400.0,Color.WHITE,origin)
 static func dirt(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO):
@@ -177,11 +154,13 @@ static func dirt(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector
 static func natural(canvas:CanvasItem,poly:PackedVector2Array,origin:Vector2=Vector2.ZERO,kind:String="dirt",coast:PackedVector2Array=PackedVector2Array()):
  if poly.size()<3:return
  var key=(str(hash(poly))+str(origin)+kind+FINISH_REVISION+(str(hash(coast))+"soft-coast-v3" if not coast.is_empty() else "")).sha256_text().substr(0,20)
+ var natural_surfaces=surfaces(canvas)
  if not natural_surfaces.has(key):
   var file="res://world/terrain/ground-"+key+".png"
   if ResourceLoader.exists(file):natural_surfaces[key]={"bounds":surface_bounds(poly,kind),"texture":load(file)}
   else:
-   natural_surfaces[key]=bake_surface(poly,origin,kind,coast)
+   if not generated.has(key):generated[key]=bake_surface(poly,origin,kind,coast)
+   natural_surfaces[key]=generated[key]
    if OS.get_environment("FARM_BAKE_TERRAIN")=="1":natural_surfaces[key].texture.get_image().save_png(file)
  var surface=natural_surfaces[key]
  canvas.draw_texture_rect(surface.texture,surface.bounds,false)

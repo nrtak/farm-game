@@ -4,15 +4,19 @@ const DIALOGUE={"Nao":["I'm Nao, the village teacher. Our school is on the civic
 var farm
 var people=[]
 var stamp=""
+var next_game:=1.0
+var runner:=0
 static func portrait(person:String)->Texture2D:
  var a=AtlasTexture.new();a.atlas=load("res://assets/school-cast-v1.png")
  var cuts=[0,350,655,980,1280];var row=NAMES.find(person)
+ a.filter_clip=true
  a.region=Rect2(70,cuts[row],230,cuts[row+1]-cuts[row]);return a
 func setup(f):
  farm=f
  for i in range(4):
   var n=preload("res://Npc.gd").new();farm.shops.School.add_child(n);n.setup(NAMES[i],null)
   var texture=load("res://assets/school-cast-v1.png");n.sheet=texture;n.sprite.texture=texture
+  n.sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   n.regions.clear();n.offsets.clear()
   var cuts=[0,350,655,980,1280]
   var h=cuts[i+1]-cuts[i]
@@ -44,5 +48,22 @@ func _process(delta):
    n.position=target.safe_npc_point(point) if target.has_method("safe_npc_point") else target.safe_point(point)
    n.set_route([]);n.visible=not farm.festival_active and farm.active_scene==""
    n.scale=Vector2.ONE*(.4 if target==farm.town else .55)
+ if farm.dialogue_open or farm.paused_by_player or not farm.window_focused or farm.festival_active or farm.active_scene!="":return
+ if farm.location=="town" and people[1].get_parent()==farm.town:
+  next_game-=delta
+  if next_game<=0:
+   next_game=2.4
+   runner=runner%3+1
+   var child=people[runner]
+   var start:Vector2=child.position
+   if child.route.is_empty() and child.global_position.distance_to(farm.player.position)>125:
+    for offset in [Vector2(70,0),Vector2(-70,0),Vector2(0,68),Vector2(0,-68)]:
+     var goal=start+offset
+     if not farm.town.route_edge_clear(start,goal):continue
+     var free=true
+     for other in people:
+      if child!=other and Geometry2D.get_closest_point_to_segment(other.position,start,goal).distance_to(other.position)<55:free=false
+     if free:
+      child.speed=86;child.set_route([goal,start]);break
  for n in people:
-  if n.is_visible_in_tree() and not farm.dialogue_open:n.tick(delta)
+  if n.is_visible_in_tree():n.tick(delta)

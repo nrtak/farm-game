@@ -8,22 +8,27 @@ static func state(f) -> Dictionary:
 	return s
 static func conversation(f,person:String) -> void:
 	var greeting=load("res://Relationships.gd").greeting(f,person)
-	if greeting!="":f.dialogue_lines.append(greeting)
-	f.dialogue_lines.append(preload("res://ResidentRoutine.gd").words(f,person))
 	if LIKES.has(person):
 		preload("res://EverydayLife.gd").state(f).learned_gifts[person]=LIKES[person]
-		f.dialogue_lines.append("A little %s always makes my day." % LIKES[person].to_lower())
 	var s:=state(f)
 	if int(f.friendship.get(person,0))>=8 and not s.friend_scenes.has(person):
 		s.friend_scenes[person]=true
 		var memories:Dictionary={"Akira":"I kept the letter your family sent when they first came here. I'd like you to see it one day.","Taro":"My rounds are quieter when I know the neighbors are looking out for one another. You've helped with that.","Keiko":"I used to worry no one would plant those fields again. I saved a space on the shelf for your harvest.","Gen":"Pull up a stool. I'll show you the first hammer I made. The handle's crooked, but I kept it.","Yumi":"Your family always sat beside the window. I still put flowers on that table.","Haruka":"I found your farm on an old village map. There are stories in those field names.","Rei":"The shrine is quiet now. Stay a moment; you don't have to be useful every minute.","Masao":"My first net was a hopeless tangle. Sit down and I'll teach you the knot that finally held.","Emi":"I've put an extra bowl out. Mountain walks are better when someone expects you home.","Kenta":"This offcut came from your farm. Good timber deserves another life.","David":"I know every doorstep here, but yours is one where I can stop for a conversation.","Midori":"I saved some space in my garden for wildflowers. We can watch what comes up together."}
-		f.dialogue_lines.append(memories.get(person,"I'm glad you stayed in our village. These little conversations have become part of my day. Come sit with me whenever you need a break."))
+		f.dialogue_lines.assign([memories.get(person,"I'm glad you stayed in our village. These little conversations have become part of my day. Come sit with me whenever you need a break.")])
+		return
 	# Existing paired scenes are reachable in the noticeboard; this adds a short contextual exchange.
 	var pairs:Dictionary={"Hana":["Yumi","We were choosing flowers for the inn window."],"Shohei":["Gen","We were comparing the balance of the new tools."],"Mika":["Sachiko","We were sorting today's tender leaves together."]}
 	if pairs.has(person):
 		for n in f.polish.area_node().get_children():
 			if n.get_script()==preload("res://Npc.gd") and n.first_name==pairs[person][0] and n.is_visible_in_tree() and n.global_position.distance_to(f.talking_npc.global_position)<250:
-				f.dialogue_lines.append(pairs[person][1]);break
+				f.dialogue_lines.assign([pairs[person][1]])
+				return
+	var remark=preload("res://ResidentRoutine.gd").words(f,person)
+	if greeting!="":
+		remark=greeting
+	elif not f.is_rainy_day() and f.clock_minutes<1260 and f.dialogue_lines.size()>1 and f.day%2==0:
+		remark=f.dialogue_lines[1]
+	f.dialogue_lines.assign([remark])
 static func gifts(f,person:String) -> void:
 	f.close_dialogue()
 	var c=f.make_modal("A gift for "+person)

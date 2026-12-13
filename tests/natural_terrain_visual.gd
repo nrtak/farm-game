@@ -17,5 +17,5 @@ func run():
   await create_timer(.3).timeout;await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_png(output+"/season-"+str(season)+".png")
  if OS.get_environment("FARM_BAKE_TERRAIN")!="1":
-  for surface in preload("res://world/angled/TerrainFinish.gd").natural_surfaces.values():assert(surface.texture is CompressedTexture2D,"Current terrain uses prepared textures")
+  assert(preload("res://world/angled/TerrainFinish.gd").generated.is_empty(),"Current terrain uses prepared textures")
  print("PASS: entire outdoor map and seasonal ground review captured");quit()

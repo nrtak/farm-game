@@ -24,7 +24,7 @@ func run():
  var panel=PanelContainer.new();panel.position=Vector2(12,480);overlay.add_child(panel)
  var style=StyleBoxFlat.new();style.bg_color=Color(.07,.12,.10,.9);style.content_margin_left=10;style.content_margin_right=10;style.content_margin_top=5;style.content_margin_bottom=5;panel.add_theme_stylebox_override("panel",style)
  label=Label.new();label.add_theme_font_size_override("font_size",16);panel.add_child(label)
- for c in [[Vector2(900,600),"Farmhouse approach"],[Vector2(1485,300),"Farm entrance lane"],[Vector2(1930,710),"Field and shipping chest"],[Vector2(2250,710),"Field and well"],[Vector2(2420,505),"Barn approach"],[Vector2(2540,605),"Pasture gate"],[Vector2(2200,1150),"Lower crop fields"],[Vector2(850,1200),"Farm garden lane"]]:await outdoor("farm",c[0],c[1])
+ for c in [[Vector2(900,600),"Farmhouse approach"],[Vector2(1485,300),"Farm entrance lane"],[f.SHIPPING_BOX+Vector2(0,90),"Shipping station"],[f.resources.WELL+Vector2(0,90),"Farm well"],[Vector2(2420,505),"Barn approach"],[Vector2(2540,605),"Pasture gate"],[Vector2(2200,1150),"Lower crop fields"],[Vector2(850,1200),"Farm garden lane"]]:await outdoor("farm",c[0],c[1])
  var g=f.town.G
  for building in g.layout().buildings:
   await outdoor("town",g.project(g.door(building)+g.outward(building)*95),"Town - "+building[0])

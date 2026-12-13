@@ -8,6 +8,10 @@ var pet_area:=""
 var target:=Vector2.ZERO
 var follow:=false
 var poll:=0.0
+var idle:=0.0
+var sniff:=0.0
+var outing:=0.0
+var trail:Array[Vector2]=[]
 static func state(f) -> Dictionary:
  if not f.interior_progress.get("dog") is Dictionary: f.interior_progress.dog={}
  var s:Dictionary=f.interior_progress.dog
@@ -29,8 +33,8 @@ static func home_area(day:int,minute:float)->String:
 
 func setup(f) -> void:
  farm=f;name="FarmDog";z_index=8
- pet=preload("res://AmbientPet.gd").new();pet.kind="shiba";pet.artwork=ART;add_child(pet)
  visible=false
+ pet=preload("res://AmbientPet.gd").new();pet.kind="shiba";pet.artwork=ART;add_child(pet)
 func safe_point(preferred:Vector2) -> Vector2:
  if farm.polish.clear_position(preferred): return preferred
  for radius in range(24,241,24):
@@ -50,13 +54,13 @@ func sync_location() -> void:
  visible=not farm.choosing_character and farm.location==area
  if not visible:
   if area!=pet_area:pet_area=""
-  follow=false;target=pet.position;return
+  follow=false;target=pet.position;trail.clear();return
  # Crossing a doorway leaves the dog where it was. Only a change in its own
  # weather or evening routine places it at the other resting spot.
  if pet_area!=area:
   pet_area=area;follow=false
   home=safe_point(farm.ROOM_ORIGIN+Vector2(610,595) if area=="house" else farm.farmhouse.DOOR_POSITION+Vector2(85,120))
-  pet.position=home;target=home
+  pet.position=home;target=home;idle=0;sniff=0;outing=0;trail.clear()
 func _process(delta:float) -> void:
  if farm==null: return
  sync_location()
@@ -64,21 +68,45 @@ func _process(delta:float) -> void:
  pet.affection_time=maxf(0,pet.affection_time-delta)
  if not farm.window_focused or farm.paused_by_player or farm.dialogue_open or farm.sleep_in_progress:
   pet.wait=1;pet.resting=farm.sleep_in_progress;pet.update_shiba();return
+ # Trail points let the dog round a corner without cutting across the well.
+ var owner:Vector2=farm.player.position
+ var gap:float=pet.position.distance_to(owner)
+ var daytime=farm.clock_minutes<1140
+ if not daytime:follow=false;target=pet.position;trail.clear()
+ if daytime and gap<160 and not follow:follow=true
  poll-=delta
  if poll<=0:
-  poll=.35
-  if not farm.polish.clear_position(pet.position): pet.position=safe_point(home);target=pet.position
-  if follow and pet.position.distance_to(farm.player.position)<300:
-   var goal:Vector2=farm.player.position+Vector2(80,45)
-   if farm.polish.clear_position(goal) and segment_clear(pet.position,goal): target=goal
+  poll=.22
+  if not farm.polish.clear_position(pet.position):pet.position=safe_point(home);target=pet.position;trail.clear()
+  if follow:
+   if trail.is_empty() or trail.back().distance_to(owner)>38:
+    trail.append(owner)
+    if trail.size()>28:trail.pop_front()
+   while not trail.is_empty() and trail.front().distance_to(pet.position)<36:trail.pop_front()
+   if gap>135:
+    var goal=owner+Vector2(80 if pet.position.x>owner.x else -80,44)
+    if segment_clear(pet.position,goal):
+     target=goal;trail.clear()
+    elif not trail.is_empty() and segment_clear(pet.position,trail.front()):target=trail.front()
+   elif gap<95:target=pet.position
+ if gap>270 or not daytime:sniff=0
+ if target.distance_to(pet.position)>6:
+  outing+=delta;idle=0
+  if outing>6.5 and gap<230 and daytime:sniff=1.1;outing=0
+ else:idle+=delta
+ sniff=maxf(0,sniff-delta)
  var direction:Vector2=target-pet.position
- if direction.length()>6:
-  var next:Vector2=pet.position+direction.normalized()*minf(95*delta,direction.length())
-  if farm.polish.clear_position(next):
+ if sniff>0:
+  pet.wait=1;pet.resting=false
+ elif direction.length()>6:
+  var next:Vector2=pet.position+direction.normalized()*minf(clampf(gap*1.3,112,360)*delta,direction.length())
+  if segment_clear(pet.position,next):
    pet.travel+=pet.position.distance_to(next);pet.position=next;pet.wait=0;pet.resting=false
    if absf(direction.x)>1: pet.facing=signf(direction.x)
   else: target=pet.position;pet.wait=1
- else: pet.wait=1;pet.resting=farm.clock_minutes>=1140
+ else: pet.wait=1;pet.resting=not daytime or idle>8
+ if is_instance_valid(pet.shiba_sprite):
+  pet.shiba_sprite.rotation=pet.facing*(.11+.05*sin(sniff*13)) if sniff>0 else 0.0
  pet.update_shiba();pet.queue_redraw();queue_redraw()
 func _draw() -> void:
  if not visible: return

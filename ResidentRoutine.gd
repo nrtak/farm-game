@@ -13,7 +13,12 @@ const STATIONS = {
 
 static func weekend(day:int)->bool:return posmod(day-1,7)>=5
 
+const DINERS=["Jiro","Shohei","Aya"]
 static func room_override(person:String, day:int, minute:float, rainy:bool)->String:
+ if rainy and ((person=="Jiro" and 900<=minute and minute<960) or (person=="Taro" and 630<=minute and minute<660)):return ""
+ if not rainy:
+  if minute>=750 and minute<825 and person in ["Shohei","Jiro"]:return "Restaurant"
+  if minute>=1080 and minute<1170 and person in ["Aya","Jiro"]:return "Restaurant"
  if rainy:
   if person=="Taro":return "Police Box"
   if person=="Kenta":return "Carpentry"
@@ -25,6 +30,7 @@ static func room_override(person:String, day:int, minute:float, rainy:bool)->Str
  return "@default"
 
 static func extra_people(room:String)->Array:
+ if room=="Restaurant":return DINERS.duplicate()
  var people=[]
  for person in LEISURE:
   if LEISURE[person]==room:people.append(person)
@@ -62,6 +68,8 @@ static func street_target(town, person:String, minute:float)->Vector2:
 
 static func words(f,person:String)->String:
  var room:String=f.resident_room(person)
+ if f.is_rainy_day() and person=="Emi" and room=="Mountain Lodge":
+  return "Come warm up by the fire. The trail can wait until the rain lets up."
  if f.is_rainy_day() and not room.is_empty():return "I'm staying at the %s until the rain eases. Come in and keep dry." % room.to_lower()
  if weekend(f.day) and f.clock_minutes>=840 and f.clock_minutes<1020 and LEISURE.has(person):
   return {"Seira":"It's my afternoon reading break. Haruka saved a book for me.","Shohei":"A café break helps me think through the next tool design.","Aya":"I'm spending my afternoon break with a good book.","Haruka":"I like a cup of tea away from the archive on weekends."}[person]

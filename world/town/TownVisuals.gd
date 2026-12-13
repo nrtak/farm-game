@@ -14,12 +14,14 @@ const ART={
  "Blacksmith":["trades",Rect2(0,635,627,619),Vector2(213,515),false],
  "Ranch":["trades",Rect2(627,635,627,619),Vector2(215,520),false],
  "Vet":["garden",Rect2(0,0,682,666),Vector2(475,607),false]}
+var area_art=preload("res://world/overhead/AreaArt.gd").new()
 var art_cache={}
 var building_sprites:Array[Sprite2D]=[]
 var station_board:Sprite2D
 var town_layer:Node2D
 var festival_flags:Line2D
 func _ready():
+ texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  use_parent_material=true
  var basis=Transform2D(Vector2(.5,0),Vector2(0,.5),Vector2.ZERO)
  transform=basis.affine_inverse()*Transform2D(0,-G.ORIGIN)
@@ -42,8 +44,9 @@ func _ready():
   tree.z_as_relative=true;tree.z_index=int(G.project(foot).y/10);add_child(tree)
  place_sign("Festival Green",Vector2(layout.noticeboard[0],layout.noticeboard[1]))
  for segment in [[Vector2(1900,610),Vector2(1900,780)],[Vector2(1900,890),Vector2(1900,1060)],[Vector2(1900,1170),Vector2(1900,1340)]]:add_garden(segment[0],segment[1])
- var texture=load("res://world/angled/village-expansion-v1.png");var cell=texture.get_size()/2.0
- var playground=Sprite2D.new();playground.texture=load("res://world/angled/playground-open-v2.png");playground.centered=false;playground.scale=Vector2.ONE*(195.0/playground.texture.get_width())
+ var playground=Sprite2D.new()
+ area_art.bind(playground,"res://world/angled/playground-open-v2.png")
+ playground.centered=false;playground.scale=Vector2.ONE*(195.0/1433.0)
  var foot=G.project(Vector2(900,350));playground.position=foot-Vector2(97,145);playground.z_index=int(foot.y/10)-1;add_child(playground)
  for child in get_children():
   if child is Sprite2D and child.material==null:child.use_parent_material=true
@@ -100,7 +103,7 @@ func place_building(b:Array,buildings:Array):
  var foot=G.project(G.door(b))
  var width=b[3]*G.AXIS_X.length()
  var height=(b[4]+32.0)*G.AXIS_Y.length()
- var sprite=preload("res://world/overhead/BuildingArt.gd").create(b[0],Vector2.ZERO,Transform2D.IDENTITY,Vector2.ZERO,width,height)
+ var sprite=preload("res://world/overhead/BuildingArt.gd").create(b[0],Vector2.ZERO,Transform2D.IDENTITY,Vector2.ZERO,width,height,area_art)
  # Keep a walkable strip of pavement visible in front of the doorway one row up.
  var available_height:float=sprite.texture.get_height()*sprite.scale.y
  for neighbor in buildings:
@@ -143,19 +146,3 @@ func yard_sprite(texture:Texture2D,point:Vector2,width:float)->Sprite2D:
  sprite.position=foot-Vector2(width*.5,texture.get_height()*sprite.scale.y*.94)
  sprite.z_index=int(foot.y/10);town_layer.add_child(sprite)
  return sprite
-func fill_yard(b:Array):
- var r=Rect2(b[1]+14,b[2]+14,b[3]-28,b[4]-28)
- var corners=[r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)]
- var front={"N":0,"E":1,"S":2,"W":3}[b[5]]
- # Planters belong inside the existing fenced footprint, not in the public street.
- for edge in range(4):
-  if edge==front:continue
-  for fraction in [.25,.75]:
-   yard_sprite(preload("res://world/angled/CoastalGardenArt.gd").texture(2),corners[edge].lerp(corners[(edge+1)%4],fraction),32)
- var back=(front+2)%4
- var center=corners[back].lerp(corners[(back+1)%4],.5)
- var regions={"Carpenter":Rect2(655,325,325,295),"Blacksmith":Rect2(655,325,325,295),"Fire":Rect2(680,610,280,300),"Store":Rect2(330,320,320,290),"Restaurant":Rect2(330,320,320,290),"Cafe":Rect2(990,45,310,270),"Inn":Rect2(990,45,310,270)}
- if regions.has(b[0]):
-  var art=AtlasTexture.new();art.atlas=load("res://world/angled/furniture.png");art.region=regions[b[0]]
-  yard_sprite(art,center,48)
- else:yard_sprite(preload("res://world/angled/CoastalGardenArt.gd").texture(2),center,42)

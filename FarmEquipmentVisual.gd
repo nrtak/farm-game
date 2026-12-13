@@ -1,6 +1,11 @@
 extends Node2D
 # A visual replay of the settled morning job; never mutates crops or inventory.
-const PARK=Vector2(2320,250)
+# Park by the barn and follow the lane above the north fence, then
+# approach the soil through the gap between the pasture and the beds.
+const PARK=Vector2(2740,392)
+const DRIVE=Vector2(PARK.x,550)
+const TURN=Vector2(2180,DRIVE.y)
+const FIELD_TURN=Vector2(TURN.x,900)
 var farm
 var sprite:Sprite2D
 var foot= PARK
@@ -10,18 +15,29 @@ var day=-1
 var elapsed=0.0
 func setup(f):
  farm=f;name="FarmEquipmentVisual"
- sprite=Sprite2D.new();sprite.texture=load("res://world/angled/harvest-tractor-v1.png");add_child(sprite)
+ sprite=Sprite2D.new();add_child(sprite)
 func _process(delta):
  var s=load("res://FarmAutomation.gd").state(farm)
  visible=bool(s.get("tractor",false)) and farm.location=="farm" and not farm.inside_house
- if not visible:return
+ if not visible:
+  if sprite.texture!=null:sprite.texture=null
+  return
+ if sprite.texture==null:sprite.texture=load("res://world/angled/harvest-tractor-v1.png")
  if day!=farm.day:
   day=farm.day;foot=PARK;route.clear();index=0
   if int(s.get("morning",-1))==day and not s.get("harvest_route",[]).is_empty():
-   route.append(Vector2(PARK.x,820))
-   for pair in s.harvest_route:
-    if pair is Array and pair.size()==2:route.append(Vector2(float(pair[0]),float(pair[1])))
-   route.append(Vector2(PARK.x,route.back().y));route.append(Vector2(PARK.x,820));route.append(PARK)
+   route.append(DRIVE);route.append(TURN);route.append(FIELD_TURN)
+   # Replay by bed index even when a save predates the new field layout.
+   var old_positions=[]
+   for entry in s.harvest_route:
+    var slot=-1
+    if entry is Array and entry.size()==2:
+     if old_positions.is_empty():old_positions=preload("res://FarmPlots.gd").positions_for(3,true)
+     slot=old_positions.find(Vector2(entry[0],entry[1]))
+    elif entry is int or entry is float:
+     slot=int(entry)
+    if slot>=0 and slot<farm.plots.size():route.append(farm.plots[slot].position)
+   route.append(Vector2(TURN.x,route.back().y));route.append(TURN);route.append(DRIVE);route.append(PARK)
  var moving=false
  if farm.window_focused and not farm.paused_by_player and not farm.dialogue_open and index<route.size():
   # Yield instead of visually driving through the farmer.

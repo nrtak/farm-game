@@ -53,6 +53,11 @@ func run():
 	check(not v.viewing,"Back button should return to the farm")
 	check(v.map_button.custom_minimum_size.y>=56 and v.action.custom_minimum_size.y>=56,"Phone buttons should have generous touch targets")
 	var foot:Vector2=v.field.feet[0]
+	v.pointer_target(foot-Vector2(0,2))
+	check(v.pending_crop==0 and not v.path.is_empty(),"Crop tap starts a harvest route")
+	v.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+	v.propagate_notification(MainLoop.NOTIFICATION_APPLICATION_RESUMED)
+	check(v.pending_crop==-1 and v.path.is_empty(),"A mobile interruption cancels the pending harvest")
 	mouse_click(v.get_canvas_transform()*(foot-Vector2(0,2)))
 	walk(v)
 	if not is_instance_valid(v.game):
@@ -92,5 +97,6 @@ func run():
 	await process_frame
 	check(absf(v.action.get_global_rect().end.x-v.map_button.get_global_rect().end.x)<1,"Action button must stay at the right edge when hints disappear")
 	await photo("town-phone")
-	print("Phone controls and daily loop: ",errors.size()," failures")
+	if errors.is_empty():print("PASS: River Valley mobile interruption, phone controls, harvest, shipping, casting and morning payout")
+	else:print("Phone controls and daily loop: ",errors.size()," failures")
 	quit(0 if errors.is_empty() else 1)

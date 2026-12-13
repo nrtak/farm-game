@@ -19,15 +19,6 @@ static func show_forecast(f,from_journal:bool=false) -> void:
   row.add_child(card)
  f.dialogue_text.text=advice(preload("res://WeatherLife.gd").forecast(f.day+1))
  c.add_child(f.make_button("Back",preload("res://EverydayLife.gd").journal.bind(f) if from_journal else f.close_dialogue))
-static func draw_tv(room) -> void:
- room.draw_style_box(room.panel(Color("624d3d")),Rect2(115,205,140,83))
- room.draw_style_box(room.panel(Color("364d55")),Rect2(124,213,106,61))
- room.draw_circle(Vector2(241,229),5,Color("d0c7a5"));room.draw_circle(Vector2(241,248),5,Color("d0c7a5"))
- room.draw_line(Vector2(142,288),Vector2(137,299),Color("493e34"),5)
- room.draw_line(Vector2(226,288),Vector2(231,299),Color("493e34"),5)
- room.draw_circle(Vector2(151,233),12,Color("efd078"))
- for point in [Vector2(173,244),Vector2(188,237),Vector2(203,244)]: room.draw_circle(point,12,Color("dde7dd"))
- room.draw_string(ThemeDB.fallback_font,Vector2(153,269),"Weather",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("fff2cd"))
 func _draw() -> void:
  var bg:=StyleBoxFlat.new();bg.bg_color=Color("d9e3d1");bg.set_corner_radius_all(10)
  draw_style_box(bg,Rect2(Vector2.ZERO,size))

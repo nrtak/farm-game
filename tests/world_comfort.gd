@@ -43,8 +43,8 @@ func run():
 	var bust_found:=false
 	for controller in controllers:
 		if controller.get_script()==load("res://CompactConversation.gd"):
-			assert(controller.picture.texture is AtlasTexture)
-			assert(controller.picture.texture.region.size.y<controller.picture.texture.atlas.get_height()*0.6)
+			assert(controller.picture.texture==preload("res://CharacterArt.gd").portrait("Mika",true))
+			assert(controller.picture.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED)
 			bust_found=true
 	assert(bust_found)
 	print("PASS: wider road lanes, waterfall travel/save/pool boundaries, rainy shelter and compact status")

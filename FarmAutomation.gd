@@ -25,10 +25,11 @@ static func morning(f):
   for animal in barn.animals:
    if animal.fed!=f.day and barn.feed>0:animal.fed=f.day;barn.feed-=1;fed+=1
  if s.get("tractor",false):
-  for plot in f.plots:
+  for slot in f.plots.size():
+   var plot=f.plots[slot]
    if harvested>=12:break
    if plot.stage!=3 or int(f.stored_items.get(plot.crop,0))>=f.storage_limit():continue
    f.stored_items[plot.crop]=int(f.stored_items.get(plot.crop,0))+1
-   s.harvest_route.append([plot.position.x,plot.position.y])
+   s.harvest_route.append(slot)
    plot.stage=1 if f.CROPS[plot.crop].regrow>0 else 0;plot.growth=f.CROPS[plot.crop].days-f.CROPS[plot.crop].regrow if f.CROPS[plot.crop].regrow>0 else 0;f.harvests+=1;harvested+=1
  s.report="Farm equipment: %d animals fed; %d crops placed in storage." % [fed,harvested]

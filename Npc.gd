@@ -97,23 +97,29 @@ func setup(person: String, texture: Texture2D) -> void:
 	add_child(label)
 	show_frame(0, 1)
 
+static func walk_entry(person:String)->Dictionary:
+	if new_geometry_cache.is_empty():
+		var parsed=JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/walk-geometry.json"))
+		if parsed is Dictionary:new_geometry_cache=parsed
+	return new_geometry_cache.get(person,{})
+
 func prepare_walk_geometry(person: String, texture: Texture2D) -> void:
 	if texture==null:
 		for i in range(16):
 			regions.append(Rect2(0,0,1,1))
 			offsets.append(Vector2.ZERO)
 		return
-	if texture.resource_path.contains("/characters/"):
-		if new_geometry_cache.is_empty():
-			var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/walk-geometry.json"))
-			if parsed is Dictionary: new_geometry_cache = parsed
-		var data = new_geometry_cache
-		if data is Dictionary and data.has(person):
-			var entry: Dictionary = data[person]
-			var ratio := Vector2(float(texture.get_width())/entry.width,float(texture.get_height())/entry.height)
-			for values in entry.regions: regions.append(Rect2(Vector2(values[0],values[1])*ratio,Vector2(values[2],values[3])*ratio))
-			for values in entry.offsets: offsets.append(Vector2(values[0],values[1])*ratio)
-			height_scale = entry.scale/ratio.y
+	if texture.has_meta("walk_frames") or texture.resource_path.contains("/characters/"):
+		var data=walk_entry(person)
+		if not data.is_empty():
+			var ratio=texture.get_size()/Vector2(data.width,data.height)
+			if texture.has_meta("walk_frames"):
+				ratio=texture.get_meta("walk_ratio")
+				regions.assign(texture.get_meta("walk_frames"))
+			else:
+				for values in data.regions:regions.append(Rect2(Vector2(values[0],values[1])*ratio,Vector2(values[2],values[3])*ratio))
+			for values in data.offsets:offsets.append(Vector2(values[0],values[1])*ratio)
+			height_scale=data.scale/ratio.y
 			return
 	if geometry_cache.is_empty() and FileAccess.file_exists("res://assets/npc-geometry.json"):
 		var cached = JSON.parse_string(FileAccess.get_file_as_string("res://assets/npc-geometry.json"))
@@ -204,7 +210,7 @@ func show_frame(row: int, phase: int) -> void:
 		return
 	# Some generated last left-profile frames face right. Reuse the matching
 	# right-profile passing frame mirrored, rather than showing a direction jump.
-	var mirror := row == 1 and (sheet.resource_path.contains("/characters/") or phase == 3)
+	var mirror := row == 1 and (sheet.has_meta("walk_frames") or sheet.resource_path.contains("/characters/") or phase == 3)
 	var index := (3 if mirror else row) * 4 + phase
 	if index == frame and sprite.flip_h == mirror: return
 	frame = index

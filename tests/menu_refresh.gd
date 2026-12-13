@@ -20,9 +20,9 @@ func run():
  f.close_dialogue();f.enter_shop("Onsen Resort",true);f.health=50;f.coins=100;var clock=f.clock_minutes
  f.open_onsen();f.take_onsen();assert(not f.dialogue_open and f.paused_by_player)
  assert(f.coins==60 and f.health==85 and f.clock_minutes==clock)
- await create_timer(1.5).timeout;await RenderingServer.frame_post_draw
+ await create_timer(3.0).timeout;await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0]+"/onsen-soak.png")
- await create_timer(3.0).timeout
+ await create_timer(5.0).timeout
  assert(not f.paused_by_player and not f.dialogue_open)
  for service in ["Ranch","Veterinarian"]:
   f.enter_shop(service,true);await create_timer(.2).timeout;await RenderingServer.frame_post_draw

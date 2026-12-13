@@ -46,8 +46,8 @@ func setup(service: String) -> void:
 	solids=preload("res://WallFurniture.gd").arrange(kind,solids)
 	# Some residential and converted shop layouts have only side furniture.
 	if kind=="Onsen Resort":
-		solids=[preload("res://FarmBuildings.gd").ONSEN_POOL,Rect2(737,185,219,112)]
-		sales_mat=Rect2(757,321,170,80)
+		solids=[preload("res://FarmBuildings.gd").ONSEN_GARDEN,Rect2(737,185,219,112)]
+		sales_mat=Rect2(757,302,170,80)
 		counter_point=sales_mat.get_center()
 	elif SALES.has(kind):
 		var has_till=false
@@ -79,10 +79,13 @@ func setup(service: String) -> void:
 		if kind in ["Café","Restaurant"] and i<regular_count:
 			keeper.position=[Vector2(694,410),Vector2(382,397),Vector2(618,650)][i]
 		keeper.position=safe_point(keeper.position)
-		if i>=regular_count: keeper.position=extra_resident_point()
+		if i>=regular_count:
+			keeper.position=extra_resident_point()
+			if kind=="Restaurant":
+				keeper.position=safe_point(Vector2(478,600) if person=="Jiro" else Vector2(622,601))
 		keeper.paused = i == 0
 		if i > 0: keeper.set_route([])
-		keeper.show_frame(0, 1)
+		keeper.show_frame((1 if person=="Jiro" else 3) if kind=="Restaurant" and i>0 else 0, 1)
 		keeper.z_index = 4
 		residents.append(keeper)
 	queue_redraw()
@@ -117,7 +120,7 @@ func is_walkable(point: Vector2) -> bool:
 func _draw() -> void:
 	if get_parent().has_meta("angled_world"): return
 	if kind=="Restaurant":
-		draw_texture_rect(preload("res://world/town/restaurant.png"),Rect2(Vector2.ZERO,SIZE),false)
+		draw_texture_rect(load("res://world/town/restaurant.png"),Rect2(Vector2.ZERO,SIZE),false)
 		return
 	if kind in ["Ranch","Veterinarian"]:
 		preload("res://RanchServices.gd").draw_room(self);return
@@ -228,18 +231,18 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(440, 775), "Exit ↓", HORIZONTAL_ALIGNMENT_CENTER, 220, 23, Color("493b2d"))
 
 func nearest_resident(point: Vector2) -> Node2D:
+	var closest:Node2D
+	var reach:=120.0
 	for resident in get_children():
-		if resident.get_script() == preload("res://Npc.gd") and resident.visible and resident.position.distance_to(point) < 110: return resident
-	return null
+		if resident.get_script()!=preload("res://Npc.gd") or not resident.visible:continue
+		var distance=resident.position.distance_to(point)
+		if distance<reach:
+			closest=resident
+			reach=distance
+	return closest
 func tick(delta: float) -> void:
 	for resident in residents:
 		if resident.visible: resident.tick(delta)
-func rock_box() -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("747970")
-	box.set_corner_radius_all(22)
-	return box
-
 # Keep the central aisle and resident route open in every service room.
 func apply_expanded_layout() -> void:
 	match kind:

@@ -16,7 +16,10 @@ func run():
 	column=f.make_modal("Ken",true);assert(column.get_child(0).text=="Ken" and column.get_child(0).has_node("StatusHeart"),"An established relationship has a heart beside the name")
 	for text in ["Turnip seeds","Buy Cow","Buy 10 feed","Enjoy a meal","12-item backpack","Copper pick"]:
 		var button=f.make_button(text,func(): pass)
-		assert(button.has_meta("item_art"),text)
+		if text=="Enjoy a meal":
+			assert(button.icon==preload("res://ActionArt.gd").service(1) and not button.has_node("ItemArtwork"),"Meal has a single service icon")
+		else:
+			assert(button.has_meta("item_art"),text)
 		button.free()
 	f.close_dialogue();f.day=4;f.clock_minutes=900;f.coins=613
 	f.shipping_queue.Turnip=2

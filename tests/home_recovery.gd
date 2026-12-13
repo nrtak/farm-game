@@ -18,7 +18,7 @@ func run() -> void:
 	var buttons=[]
 	collect_buttons(f.dialogue_panel,buttons)
 	for button in buttons:
-		if button.text=="Ship all carried goods": button.pressed.emit()
+		if button.text=="Ship 3 goods": button.pressed.emit()
 	assert(f.shipping_queue.Turnip==2 and f.ore_shipping.Iron==1 and f.produce.Turnip==0)
 	f.close_dialogue()
 	f.day=28
@@ -29,7 +29,12 @@ func run() -> void:
 	f.sleep_sequence.set_process(false)
 	f.sleep_until_morning()
 	var sequence=f.sleep_sequence
-	for stage in range(6): sequence.step(sequence.DURATIONS[stage])
+	for stage in range(6):
+		sequence.step(sequence.DURATIONS[stage])
+		f.perspective._process(0)
+		if stage==1:
+			assert(f.perspective.gestures.mode=="sleep" and f.farmer.region_rect.size.y<f.walk_regions[1].size.y,"Tucked under the quilt")
+	assert(f.farmer.region_rect==f.walk_regions[1] and not f.perspective.gestures.visible,"Wake up with the complete sprite")
 	assert(not f.sleep_in_progress and f.day==29 and f.clock_minutes==f.WAKE_MINUTE)
 	assert(f.farmer.visible and f.player.position==f.ROOM_ORIGIN+f.interior.BED_APPROACH)
 	assert(f.coins>=590,"Queued produce pays on waking")

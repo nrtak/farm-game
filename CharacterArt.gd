@@ -24,14 +24,53 @@ static func walk(person: String) -> Texture2D:
 		path = "res://assets/npc-%s-walk.png" % old
 		if not ResourceLoader.exists(path): path = "res://assets/npc-%s-walk-v1.png" % old
 	var texture: Texture2D = load(path) if ResourceLoader.exists(path) else null
-	walk_cache[person] = texture
+	if texture and texture.resource_path.contains("/characters/") and PORTRAITS.has(person):
+		texture=pack_walk(person,texture)
+	# Picker previews and the active farmer own their original sheets directly.
+	if person not in ["boy","girl"]:walk_cache[person] = texture
 	return texture
 
-static func portrait(person: String) -> Texture2D:
+# Resident sheets are mostly empty. Cache just their animation rectangles,
+# with one pixel on every side for linear sampling. The farmer picker uses
+# the entire original sheet, and GPU-only textures retain their normal path.
+static func pack_walk(person:String,texture:Texture2D)->Texture2D:
+	var entry=preload("res://Npc.gd").walk_entry(person)
+	if entry.is_empty():return texture
+	var image=preload("res://RuntimeArt.gd").readable_image(texture)
+	if image==null:return texture
+	var ratio=texture.get_size()/Vector2(entry.width,entry.height)
+	var frames:Array[Rect2]=[]
+	var pieces:Array[Rect2i]=[]
+	var width=0
+	var packed_width=0
+	var stride=0
+	for i in entry.regions.size():
+		if i%4==0:width=0
+		var v=entry.regions[i]
+		var frame=Rect2(Vector2(v[0],v[1])*ratio,Vector2(v[2],v[3])*ratio)
+		var origin=Vector2i(frame.position.floor())-Vector2i.ONE
+		var extent=Vector2i(frame.end.ceil())+Vector2i.ONE
+		pieces.append(Rect2i(origin,extent-origin))
+		frames.append(Rect2(frame.position-Vector2(origin)+Vector2(width,0),frame.size))
+		width+=extent.x-origin.x
+		packed_width=maxi(packed_width,width)
+		stride=maxi(stride,extent.y-origin.y)
+	var atlas=Image.create(packed_width,stride*4,false,image.get_format())
+	for i in frames.size():
+		frames[i].position.y+=stride*(i/4)
+		var point=Vector2i(frames[i].position.floor())-Vector2i.ONE
+		atlas.blit_rect(image,pieces[i],point)
+	var result=ImageTexture.create_from_image(atlas)
+	result.set_meta("walk_frames",frames)
+	result.set_meta("walk_ratio",ratio)
+	return result
+
+static func portrait(person: String, standing:bool=false) -> Texture2D:
 	if person in ["Nao","Sota","Rin","Jun"]:return preload("res://SchoolLife.gd").portrait(person)
 	person = canonical_name(person)
-	if portrait_cache.has(person): return portrait_cache[person]
-	if person in ["Mika","Seira"]:
+	var key=person+"/standing" if standing else person
+	if portrait_cache.has(key): return portrait_cache[key]
+	if not standing and person in ["Mika","Seira"]:
 		var single:Texture2D=load("res://assets/characters/portrait-"+person.to_lower()+"-v3.png")
 		portrait_cache[person]=single
 		return single
@@ -42,30 +81,50 @@ static func portrait(person: String) -> Texture2D:
 	if source.load_png_from_buffer(bytes)!=OK: return null
 	if source==null: return null
 	var cuts: Array = {
-		"wardrobe":[0.0,0.219,0.35,0.495,0.656,0.787,1.0],
+		"wardrobe":[0.0,0.219,0.35,0.495,0.659,0.787,1.0],
 		"town":[0.0,0.238,0.515,0.716,1.0],
 		"romance":[0.0,0.165,0.319,0.466,0.65,0.824,1.0],
-		"shops":[0.0,0.159,0.317,0.5,0.64,0.84,1.0],
-		"regions":[0.0,0.184,0.35,0.489,0.637,0.826,1.0],
-		"onsen":[0.018,0.23,0.39,0.593,0.793,0.98],
+		"shops":[0.0,0.159,0.317,0.5,0.637,0.839,1.0],
+		"regions":[0.0,0.1775,0.35,0.489,0.637,0.826,1.0],
+		"onsen":[0.018,0.23,0.39,0.593,0.805,0.98],
 		"haruka":[0.0,1.0]
 	}[info[0]]
 	var left:=int(cuts[int(info[1])]*source.get_width())
 	var right:=int(cuts[int(info[1])+1]*source.get_width())
-	if person=="Mika": right=int(source.get_width()*0.478)
-	if person=="Seira": right=int(source.get_width()*0.366)
-	if person=="Yuta": left=int(source.get_width()*0.478)
-	if person=="Gen": left=int(source.get_width()*0.326)
-	# Upper-body framing uses the sheet dimensions, preserving heads and shoulders.
-	var image:=source.get_region(Rect2i(left,0,right-left,int(source.get_height()*0.61)))
+	# Figures on some rows overlap in X. Include their widest point before
+	# removing disconnected pieces of neighbouring artwork.
+	match person:
+		"Midori": left=1339
+		"Yuta": left=775
+		"Kenji": right=544
+		"Gen": left=526
+		"Yumi": left=830
+		"Naomi": left=1389
+		"Keiko": left=578
+	# The journal uses close portraits. Dialogue shows the complete standing
+	# figure, including footwear. The connected-component pass drops captions.
+	if standing:
+		match person:
+			"Mika":right=792
+			"Seira":left=344;right=631
+			"Keiko":right=836
+			"Kenta":right=581
+			"Gen":right=838
+	var height=source.get_height() if standing else int(source.get_height()*.61)
+	var image:=source.get_region(Rect2i(left,0,right-left,height))
 	image.convert(Image.FORMAT_RGBA8)
 	clear_connected_background(image)
-	# Two figures touch their neighbours below the shoulders on the source sheet.
-	if person in ["Gen","Keiko"]:
-		var seam_x:=int(source.get_width()*(0.326 if person=="Gen" else 0.365))-left
-		var seam_y:=int(source.get_height()*(0.47 if person=="Gen" else 0.40))
-		for y in range(seam_y,image.get_height()):
-			for x in range(maxi(0,seam_x)): image.set_pixel(x,y,Color.TRANSPARENT)
+	# Follow the edges of sleeves where adjacent figures actually touch.
+	# Coordinates are measured on the original sheets, before framing.
+	match person:
+		"Kenji","Gen":
+			separate(image,left,[Vector2i(527,308),Vector2i(530,353),Vector2i(536,389),Vector2i(544,414)],person=="Gen")
+		"Keiko","Seira":
+			separate(image,left,[Vector2i(578,330),Vector2i(593,371),Vector2i(606,402),Vector2i(612,425)],person=="Keiko")
+		"Mika":
+			separate(image,left,[Vector2i(775,397),Vector2i(788,425),Vector2i(790,444),Vector2i(780,460)],false)
+		"Yuta":
+			separate(image,left,[Vector2i(775,397),Vector2i(788,425),Vector2i(790,444),Vector2i(780,460)],true)
 	keep_main_figure(image)
 	var bounds := image.get_used_rect()
 	if bounds.has_area():
@@ -73,9 +132,23 @@ static func portrait(person: String) -> Texture2D:
 		framed.fill(Color.TRANSPARENT)
 		framed.blit_rect(image,bounds,Vector2i(12,12))
 		image = framed
+	# Preserve fine outlines as portraits scale down to dialogue and journal sizes.
+	image.fix_alpha_edges()
+	image.generate_mipmaps()
 	var result := ImageTexture.create_from_image(image)
-	portrait_cache[person] = result
+	portrait_cache[key] = result
 	return result
+
+static func separate(image:Image,left:int,points:Array[Vector2i],keep_right:bool)->void:
+	for i in range(1,points.size()):
+		var a=points[i-1]
+		var b=points[i]
+		for y in range(a.y,b.y):
+			var cut=roundi(lerpf(a.x,b.x,float(y-a.y)/(b.y-a.y)))-left
+			if cut<=0 or cut>=image.get_width():continue
+			var start=0 if keep_right else cut
+			var end=cut if keep_right else image.get_width()
+			image.fill_rect(Rect2i(start,y,end-start,1),Color.TRANSPARENT)
 
 static func is_paper(color: Color) -> bool:
 	return minf(color.r, minf(color.g, color.b)) > 0.57 and color.g >= color.r - 0.025 and color.g >= color.b - 0.025 and maxf(color.r, maxf(color.g, color.b)) - minf(color.r, minf(color.g, color.b)) < 0.25

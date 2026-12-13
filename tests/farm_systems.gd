@@ -8,12 +8,20 @@ func run() -> void:
 	f.choose_character("boy")
 	f.interior_progress={"story":{"intro":true}}
 	f.day=1; f.clock_minutes=800; f.health=100; f.coins=60000; f.harvests=50
-	for destination in [f.FARM_EXIT,f.BARN_DOOR,f.resources.WELL,f.plots[0].position]:
+	for destination in [f.FARM_EXIT,f.BARN_DOOR,f.SHIPPING_BOX,f.resources.WELL,f.plots[0].position]:
 		assert(f.is_walkable(destination),"Farm interaction approach is walkable")
-		f.travel_to("farm",Vector2(775,590),false)
+		f.travel_to("farm",f.farmhouse.DOOR_POSITION+Vector2(0,40),false)
 		f.polish.plan(destination)
 		assert(not f.polish.path.is_empty(),"Tap route connects farm entrances")
 		for point in f.polish.path: assert(f.is_walkable(point))
+	for station in [[f.SHIPPING_BASE,f.SHIPPING_BOX,"shipping"],[f.resources.WELL_BASE,f.resources.WELL,"refill_water"]]:
+		assert(not f.is_walkable(station[0].get_center()))
+		f.travel_to("farm",station[0].get_center(),false)
+		assert(f.player.position==station[1] and f.polish.clear_position(f.player.position),"Old positions move to the open front")
+		for dx in [-107,0,107]:
+			f.player.position=station[1]+Vector2(dx,40)
+			assert(f.is_walkable(f.player.position) and f.interaction_action()==station[2],"Whole frontage is usable")
+	for y in range(180,690,20):assert(f.is_walkable(Vector2(1485,y)),"Town lane stays clear")
 	f.player.position=f.BARN_DOOR
 	f.polish.path.assign([f.BARN_DOOR]);f.door_retry=0
 	f.check_walk_exits()
@@ -100,7 +108,21 @@ func run() -> void:
 	f.day=3; f.inside_house=false; f.location="farm"
 	assert(f.WeatherLife.work_multiplier(f)==1.5)
 	var art = preload("res://CharacterArt.gd")
-	for person in art.PORTRAITS:
-		assert(art.walk(person)!=null and art.portrait(person)!=null,"Updated art available for "+person)
+	for person in art.PORTRAITS.keys()+preload("res://SchoolLife.gd").NAMES:
+		var portrait=art.portrait(person)
+		if art.PORTRAITS.has(person):
+			var full=art.portrait(person,true)
+			assert(full!=null and full.get_height()>690 and full.get_image().has_mipmaps(),"Standing portrait for "+person)
+		assert(portrait!=null,"Portrait available for "+person)
+		var source=portrait.atlas if portrait is AtlasTexture else portrait
+		assert(source.get_image().has_mipmaps(),"Portrait has smooth thumbnail sizes for "+person)
+	for person in art.PORTRAITS.keys()+["boy","girl"]:
+		var texture=art.walk(person)
+		var npc=preload("res://Npc.gd").new()
+		npc.prepare_walk_geometry(person,texture)
+		assert(npc.regions.size()==16)
+		for region in npc.regions:
+			assert(region.size.y>=190 and Rect2(Vector2.ZERO,texture.get_size()).encloses(region),"Walk frame detail and bounds for "+person)
+		npc.free()
 	print("PASS: farm routes, automatic barn entry, purchases, feed/care, animal production and shipping, well, wood cooldown, all carpenter projects, greenhouse, saves and weather")
 	quit()

@@ -12,11 +12,13 @@ static func menu(farm, title: String):
 	farm.dialogue_panel.get_child(0).offset_top = -minf(430,farm.get_viewport_rect().size.y-32)
 	return column
 static func cafe(farm) -> void:
-	var column = menu(farm,"Café · Naomi")
-	farm.dialogue_text.text = "Today's meal: %s. Restores 30 Health for ¥30.\nHealth %d / 100 · Money ¥%d" % [MEALS[index(farm)],farm.health,farm.coins]
-	column.add_child(farm.make_button("Enjoy today's meal · ¥30",farm.purchase_meal))
+	farm.close_dialogue()
+	var column = farm.make_service_card("Café · Naomi")
+	farm.dialogue_text.text = MEALS[index(farm)]+" · Today's special"
+	column.add_child(farm.make_button("Enjoy meal · ¥30",farm.purchase_meal))
 	column.add_child(farm.make_button("Customer delivery",delivery_offer.bind(farm)))
 	column.add_child(farm.make_button("Close",farm.close_dialogue))
+	preload("res://MenuTiles.gd").service(farm,column,"Cafe",30)
 static func delivery_offer(farm) -> void:
 	var column = menu(farm,"Naomi's lunch delivery")
 	var job: Dictionary = farm.interior_progress.get("cafe_delivery",{})
@@ -45,11 +47,13 @@ static func deliver_to(farm, person: String) -> String:
 	farm.save_game(false)
 	return "Thank you for bringing Naomi's lunch! Here is ¥35 for the delivery."
 static func inn(farm) -> void:
-	var column = menu(farm,"Inn · Yumi")
-	farm.dialogue_text.text = "Rest restores 30 Health for ¥30. A traveler is staying in the guest room today."
+	farm.close_dialogue()
+	var column = farm.make_service_card("Inn · Yumi")
+	farm.dialogue_text.text = "Rest here or meet today’s traveler."
 	column.add_child(farm.make_button("Rest · ¥30",farm.purchase_meal.bind(true)))
 	column.add_child(farm.make_button("Visit the traveler",traveler.bind(farm)))
 	column.add_child(farm.make_button("Close",farm.close_dialogue))
+	preload("res://MenuTiles.gd").service(farm,column,"Inn",30)
 static func traveler(farm) -> void:
 	var column = menu(farm,TRAVELERS[index(farm)])
 	var job: Dictionary = farm.interior_progress.get("traveler_request",{})

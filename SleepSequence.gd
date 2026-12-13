@@ -54,7 +54,6 @@ func step(delta: float) -> void:
 		1:
 			farm.player.position=bedside.lerp(pillow,t)
 			farm.update_walk(0,false,Vector2.DOWN)
-			farm.farmer.rotation=0
 		2:
 			curtain.color.a=t
 			title.modulate.a=t
@@ -64,10 +63,8 @@ func step(delta: float) -> void:
 			title.modulate.a=1-t
 		5:
 			farm.farmer.visible=true
-			farm.farmer.rotation=0
 			farm.player.position=pillow.lerp(bedside,t)+Vector2(0,-sin(t*PI)*35)
 			farm.update_walk(0,false,Vector2.DOWN)
-	queue_redraw()
 	if t<1: return
 	if phase==2:
 		farm.farmer.visible=false
@@ -83,19 +80,11 @@ func step(delta: float) -> void:
 	farm.player.position=bedside
 	farm.farmer.visible=true
 	farm.farmer.rotation=0
+	farm.walk_frame=-2
+	farm.update_walk(0,false,Vector2.DOWN)
 	farm.sleep_in_progress=false
 	overlay.queue_free()
 	farm.hud.show()
 	farm.refresh_hud()
 	farm.save_game(false)
 	preload("res://EverydayLife.gd").morning_hint(farm)
-	queue_redraw()
-func _draw() -> void:
-	if phase not in [1,2,3,4]: return
-	var bed: Rect2 = farm.interior.BED
-	var blanket := Rect2(farm.ROOM_ORIGIN+bed.position+Vector2(5,60),Vector2(bed.size.x-10,bed.size.y-65))
-	draw_style_box(farm.interior.panel(Color("7d9b83")),blanket)
-	draw_line(blanket.position+Vector2(4,14),blanket.position+Vector2(blanket.size.x-4,14),Color("d8d5ad"),5)
-	for flower in [Vector2(28,155),Vector2(75,170),Vector2(120,150)]:
-		for petal in [Vector2(-4,0),Vector2(4,0),Vector2(0,-4),Vector2(0,4)]: draw_circle(blanket.position+flower+petal,3,Color("d8d5ad"))
-	draw_string(ThemeDB.fallback_font,farm.ROOM_ORIGIN+bed.position+Vector2(110,-15),"Z z z",HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("eadfc4"))

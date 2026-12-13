@@ -36,9 +36,14 @@ func run():
  check(painted,"Original detailed painted tidepool is used in the actual game")
  f.travel_to("harbor",Vector2(870,300),false);walk_to(origin+Vector2(830,60),"Harbor courtyard through new fence opening");walk_to(origin+Vector2(870,300),"Harbor courtyard return")
  f.travel_to("mountain",Vector2(800,1080),false);origin=f.REGION_ORIGINS.mountain
- walk_to(origin+Vector2(50,780),"Highland lower bank via forest loop");walk_to(origin+Vector2(800,1080),"Highland lower bank return")
+ walk_to(origin+Vector2(50,780),"Highland lower clearing via forest loop");walk_to(origin+Vector2(800,1080),"Highland lower clearing return")
+ for x in range(70,480,30):
+  check(f.polish.clear_position(origin+Vector2(x,540)),"East-west crossing of former pond")
+ for y in range(330,761,25):
+  check(f.polish.clear_position(origin+Vector2(180,y)),"North-south crossing of former pond")
+ walk_to(origin+Vector2(275,540),"Former pond center")
  check(f.polish.clear_position(origin+Vector2(180,762)),"Reclaimed stream bed is walkable south of the hot spring")
- walk_to(origin+Vector2(120,310),"Highland upper lake bank");walk_to(origin+Vector2(800,1080),"Highland upper bank return")
+ walk_to(origin+Vector2(120,310),"Highland upper clearing");walk_to(origin+Vector2(800,1080),"Highland upper clearing return")
  for trip in [
   ["farm",Vector2(175,680),Vector2(175,1630)],
   ["farm",Vector2(2830,680),Vector2(2830,1630)],
@@ -63,5 +68,5 @@ func run():
  f.enter_shop("Barn",true);await physics_frame
  f.player.position=f.SHOP_ORIGIN+Vector2(550,650)
  walk_to(f.SHOP_ORIGIN+Vector2(945,205),"Barn east-stall rear aisle");walk_to(f.SHOP_ORIGIN+Vector2(550,730),"Barn rear aisle back to exit")
- if failures.is_empty():print("PASS: five wide cove lanes in both directions, original painted basin, harbor gate, both highland banks and barn rear-aisle return routes, both farm verges, tea-field crossing and shrine lawn")
+ if failures.is_empty():print("PASS: five wide cove lanes in both directions, original painted basin, harbor gate, the highland clearing and barn rear-aisle return routes, both farm verges, tea-field crossing and shrine lawn")
  quit(0 if failures.is_empty() else 1)

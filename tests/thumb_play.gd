@@ -43,9 +43,14 @@ func run():
 	var phone
 	for n in f.get_children():
 		if n.get_script()==preload("res://PhonePresentation.gd"):phone=n
-	for x in [2020,2050,2080]:
-		for y in range(732,781,4):
-			assert(f.is_walkable(Vector2(x,y)),"South pasture crossing is open")
+	var pasture=preload("res://AnimalPasture.gd")
+	for offset in [-65,0,65]:
+		var north=pasture.GATE+Vector2(offset,0)
+		var west=pasture.FIELD_GATE+Vector2(0,offset)
+		assert(f.polish.segment_clear(north-Vector2(0,58),north+Vector2(0,58)),"Barn gate is open")
+		assert(f.polish.segment_clear(west-Vector2(58,0),west+Vector2(58,0)),"Field gate is open")
+	for rail in pasture.FENCES:
+		assert(not f.is_walkable(rail.get_center()),"Fence blocks walking outside the gates")
 	f.travel_to("harbor",Vector2(935,190),false)
 	for x in [910,925,940]:
 		assert(f.regions.harbor.is_walkable(Vector2(x,170)),"Harbor fence opening is walkable")
@@ -54,37 +59,36 @@ func run():
 	var npc=f.shops.Inn.residents[0]
 	f.player.position=npc.global_position+Vector2(0,40)
 	await frames()
-	assert(phone.indoor_commands.people.visible and phone.indoor_commands.people.icon==preload("res://ActionArt.gd").symbol(0),"A talk bubble identifies the thumb action")
+	assert(phone.speech.visible and phone.speech.icon==preload("res://ActionArt.gd").symbol(0),"A talk bubble identifies the thumb action")
 	var menu_button=f.hud.get_node("GuideButton")
 	for mirrored in [true,false]:
 		preload("res://PlayerComfort.gd").settings(f).right_stick=mirrored
 		f.layout_ui()
 		await frames()
-		assert(not phone.indoor_commands.people.get_global_rect().intersects(menu_button.get_global_rect()),"Talk and Menu have separate touch targets")
+		assert(not phone.speech.get_global_rect().intersects(menu_button.get_global_rect()),"Talk and Menu have separate touch targets")
 		if mirrored:
 			assert(not f.joystick.get_global_rect().intersects(menu_button.get_global_rect()),"Right-hand stick clears Menu")
-			assert(not phone.indoor_commands.people.get_global_rect().intersects(f.joystick.get_global_rect()),"Talk clears the right-hand stick")
+			assert(not phone.speech.get_global_rect().intersects(f.joystick.get_global_rect()),"Talk clears the right-hand stick")
 	await photo("talk")
-	tap(phone.indoor_commands.people)
+	tap(phone.speech)
 	await frames()
 	assert(f.dialogue_open)
-	# A complete paragraph fits on each page; keep the thumb on the same button.
+	# Fill available lines and use only one set of navigation buttons.
 	var column=f.make_modal("Seira",true)
 	f.dialogue_text.text="Take the path from the shop.\n\n"+"We should visit the tea fields along the eastern road. ".repeat(9)
 	for reply in ["Ask about the fields","Ask about the harvest","Say goodbye"]:
 		column.add_child(f.make_button(reply,func():pass))
 	await frames()
 	var pages=f.dialogue_panel.get_child(0).get_node("ConversationPages")
-	var reader=nav(f)
-	assert(reader.selected==pages.next and reader.choose.text=="Next")
-	assert(f.dialogue_text.max_lines_visible==1,"A new paragraph starts on a fresh page when it will not fit")
+	assert(nav(f)==null and pages.next.visible,"Only one Next action")
+	assert(f.dialogue_text.max_lines_visible>=4,"Avoid a first page with only one line")
 	f.advance_dialogue()
 	assert(f.dialogue_open and pages.page==1,"The keyboard advance reads the next narrative page")
 	while not pages.actions.visible:
 		var before_page=pages.page
-		tap(reader.choose)
+		tap(pages.next)
 		assert(pages.page==before_page+1,"One thumb press turns one page")
-	assert(reader.selected==pages.buttons[0],"The first visible reply is highlighted without another tap")
+	assert(pages.buttons[0].is_visible_in_tree(),"Replies appear with the last lines")
 	var closed_panel=f.dialogue_panel
 	f.close_dialogue()
 	assert(not closed_panel.visible and f.dialogue_panel==null,"Closing immediately releases the old menu")
@@ -92,8 +96,9 @@ func run():
 	tap(menu_button)
 	await frames()
 	assert(f.dialogue_open and is_instance_valid(f.dialogue_panel),"Menu opens on an immediate tap after closing dialogue")
+	assert(f.dialogue_panel.color.a==0 and f.dialogue_panel.mouse_filter==Control.MOUSE_FILTER_STOP,"Menu blocks touches without tinting the world above the thumb bar")
 	var dock=nav(f)
-	assert(dock.selected.text=="Controls & readability")
+	assert(dock.selected.text=="Controls & readability" and dock.choose.text=="Controls")
 	await photo("menu")
 	for i in range(5):
 		var resume:Button
@@ -155,5 +160,5 @@ func run():
 	assert(v.viewing and v.stick.finger==-1 and v.stick.direction==Vector2.ZERO)
 	tap(v.map_button,1)
 	assert(not v.viewing)
-	print("PASS: fixed Talk, independent thumbs, menu navigation, meters and open pasture and harbor routes")
+	print("PASS: nearby Talk, independent thumbs, menu navigation, meters and open pasture and harbor routes")
 	quit()

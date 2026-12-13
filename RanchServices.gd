@@ -1,5 +1,6 @@
 extends Node2D
-const ART=preload("res://assets/ranch-vet-atlas-v1.png")
+static var ART:Texture2D:
+ get:return load("res://assets/ranch-vet-atlas-v1.png")
 func _draw() -> void:
  for data in [[Vector2(360,1040),Vector2(270,190),"Ranch",0],[Vector2(1990,340),Vector2(230,190),"Vet",627]]:
   var p:Vector2=data[0];var size:Vector2=data[1]

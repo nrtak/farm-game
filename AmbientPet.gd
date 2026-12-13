@@ -12,18 +12,24 @@ var shiba_sprite: Sprite2D
 var artwork := ""
 func _ready() -> void:
 	if artwork.is_empty(): return
+	if not ResourceLoader.exists(artwork):return
 	shiba_sprite = Sprite2D.new()
-	shiba_sprite.texture = load(artwork)
-	if shiba_sprite.texture==null:
-		shiba_sprite.free()
-		shiba_sprite=null
-		return
 	shiba_sprite.hframes = 4
 	shiba_sprite.vframes = 2
-	var cell_height := shiba_sprite.texture.get_height() / 2.0
-	shiba_sprite.scale = Vector2.ONE * (82.0 / cell_height)
 	shiba_sprite.position.y = -39
 	add_child(shiba_sprite)
+	visibility_changed.connect(sync_artwork)
+	sync_artwork()
+
+func sync_artwork() -> void:
+	if not is_instance_valid(shiba_sprite):return
+	if not is_visible_in_tree():
+		shiba_sprite.texture=null
+	elif shiba_sprite.texture==null:
+		shiba_sprite.texture=load(artwork)
+		if shiba_sprite.texture!=null:
+			shiba_sprite.scale=Vector2.ONE*(164.0/shiba_sprite.texture.get_height())
+
 func update_shiba() -> void:
 	if not is_instance_valid(shiba_sprite): return
 	shiba_sprite.flip_h = facing < 0

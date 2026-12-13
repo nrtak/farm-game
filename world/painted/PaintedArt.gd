@@ -4,6 +4,12 @@ static var regions:Dictionary={}
 static var sheets:Dictionary={}
 static var textures:Dictionary={}
 static var images:Dictionary={}
+static func release_room():
+ # Outdoor steps share the stone floor. Keep that material while releasing room atlases.
+ for cache in [textures,sheets]:
+  for key in cache.keys():
+   if key.begins_with("coastal-painted") or key.begins_with("interior-") or key.begins_with("workshop-machines"):
+    cache.erase(key)
 static func sheet(name:String)->Texture2D:
  if not sheets.has(name):sheets[name]=load("res://world/painted/"+name+".png")
  return sheets[name]
@@ -31,12 +37,12 @@ static func source_image(name:String)->Image:
   if image!=null and image.is_compressed():image.decompress()
   images[name]=image
  return images[name]
-static func create(name:String,index:int,foot:Vector2,basis:Transform2D,origin:Vector2,width:float,east:bool=false)->Sprite2D:
- var sprite=Sprite2D.new();sprite.texture=texture(name,index,east);sprite.centered=false;sprite.use_parent_material=true
+static func create(name:String,index:int,foot:Vector2,basis:Transform2D,origin:Vector2,width:float,east:bool=false,area_art=null)->Sprite2D:
+ var sprite=Sprite2D.new()
+ sprite.texture=area_art.region("res://world/painted/"+name+".png",region(name,index)) if area_art!=null else texture(name,index,east)
+ sprite.centered=false;sprite.use_parent_material=true
  var ratio=width/sprite.texture.get_width()
- var shear=0.0
- if name.begins_with("interior-"):shear=0.0
- var linear=Transform2D(Vector2(ratio,ratio*shear),Vector2(0,ratio),Vector2.ZERO)
+ var linear=Transform2D(Vector2(ratio,0),Vector2(0,ratio),Vector2.ZERO)
  var anchor=Vector2(sprite.texture.get_width()*.5,sprite.texture.get_height()*(1.0 if name=="world-greenhouse" else .96))
  linear.origin=basis*foot-linear*anchor
  sprite.transform=basis.affine_inverse()*linear
