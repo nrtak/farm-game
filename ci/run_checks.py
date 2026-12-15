@@ -24,6 +24,7 @@ try:
     checks.append("tidepool_cove")
     checks.append("world_consistency_audit")
     checks.append("area_memory")
+    checks.append("village_traditions")
     only = os.environ.get("FARM_CHECK_ONLY", "")
     if only: checks = only.split(",")
     start = os.environ.get("FARM_CHECK_START", "")

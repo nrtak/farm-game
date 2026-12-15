@@ -382,10 +382,10 @@ func build_north_tea_field():
 		var bed=Rect2(foot-Vector2(147,25),Vector2(294,29))
 		host.solids.append(bed)
 		host.obstacle(bed)
-	var table_foot=Vector2(448,155)
+	var table_foot=Vector2(984,261)
 	var table=Sprite2D.new()
 	var crop=Rect2(627,0,627,627)
-	var width=77.0
+	var width=167.0
 	var ratio=width/crop.size.x
 	table.centered=false
 	table.scale=Vector2.ONE*ratio
@@ -394,7 +394,7 @@ func build_north_tea_field():
 	table.z_as_relative=false
 	table.z_index=1000+int((B*(table_foot+position)).y*.1)
 	add_child(table)
-	var legs=Rect2(table_foot-Vector2(28,19),Vector2(56,19))
+	var legs=Rect2(table_foot-Vector2(64,53),Vector2(128,55))
 	host.solids.append(legs)
 	host.obstacle(legs)
 
@@ -651,7 +651,24 @@ func _draw():
 		for plot in farm.plots:
 			for furrow in [-24,-8,8,24]:
 				draw_line(plot.position+Vector2(-48,furrow),plot.position+Vector2(48,furrow),Color(.38,.27,.14,.15),2,true)
+		south_beds()
 	flush_roads()
+
+func south_beds():
+	var yard=preload("res://FarmYard.gd")
+	for i in 3:
+		var start=yard.FIELD_FIRST+Vector2(50+i*300,80*yard.FIELD_ROWS)
+		var restored=farm.plots.size()>=115+i*3
+		draw_rect(Rect2(start+Vector2(0,-38),Vector2(299,81)),Color("5d3c2390"))
+		for y in [-40,32]:
+			draw_rect(Rect2(start+Vector2(0,y),Vector2(298,9)),Color("713e23"))
+			draw_rect(Rect2(start+Vector2(0,y),Vector2(298,5)),Color("d49858"))
+			for x in [7,288]:draw_circle(start+Vector2(x,y+4),2,Color("483926"))
+		for x in [0,291]:draw_rect(Rect2(start+Vector2(x,-40),Vector2(7,81)),Color("ab6c37"))
+		if not restored:
+			for x in [48,140,233]:
+				var texture=preload("res://world/overhead/PaintedGarden.gd").textures[4 if x==140 else 3]
+				draw_texture_rect(texture,Rect2(start+Vector2(x-51,-45),Vector2(102,76)),false)
 
 # Gameplay rooms retain their collisions, residents and progress. Only the
 # occupied room owns painted furniture, animated beds and the exterior wash.

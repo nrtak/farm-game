@@ -10,7 +10,7 @@ static func check_visit(farm) -> bool:
 	var words := ""
 	if not state.get("intro",false):
 		key = "intro"
-		words = "Welcome to your family's farm. The village land trust has given you two years to restore it. At the end of Year 2, all 27 residents will vote on permanent stewardship.\n\nGrow and harvest 30 crops, restore two land patches, join five different room activities, and get to know your neighbors. Money alone won't decide your future. I'll return after Year 1 to review your progress."
+		words = "Your family tended this land for the village."
 	elif farm.day >= 112 and not state.get("review",false):
 		key = "review"
 		words = "It's time for your Year 1 review. You still have another year before the village vote.\n\n" + progress(farm)
@@ -27,14 +27,15 @@ static func check_visit(farm) -> bool:
 		key = "invite_%d" % farm.day
 		var event := SeasonalFestivals.today(farm.day+1)
 		words = "I stopped by to invite you to tomorrow's " + event.name + ". Join us in " + {"town":"Festival Green on the southwest edge of town","tea":"tea country","harbor":"the harbor","historic":"the shrine district","mountain":"the mountain onsen"}[event.area] + ". Check the farmhouse calendar for the time. We would love to see you there."
-	elif VolunteerRequests.delivery_ready(farm) and not state.has("delivery_offer_%d" % farm.day):
+	elif preload("res://VillageTraditions.gd").visit(farm):return true
+	elif VolunteerRequests.delivery_ready(farm) and farm.day>int(preload("res://VillageTraditions.gd").state(farm).get("offered_day",-1)) and not state.has("delivery_offer_%d" % farm.day):
 		key = "delivery_offer_%d" % farm.day
 		person = "Seira"
 		words = "I stopped by for the vegetables for our community meal. Would you like to hand over two now?"
-	elif farm.harvests >= 3 and not state.get("seira_visit",false):
+	elif farm.harvests >= 3 and not state.get("seira_visit",false) and farm.interior_progress.get("meal_request","")=="":
 		key = "seira_visit"
 		person = "Seira"
-		words = "I heard about your first harvests! Mum is glad to see these fields growing again. If you need more seeds or backpack space, stop by the store. Naomi would love a contribution to her recipe book, too."
+		words = "Mum still makes your grandma’s turnip soup. Let’s share a pot with the village."
 	elif int(farm.interior_progress.get("restoration",0)) >= 1 and not state.get("kenta_visit",false):
 		key = "kenta_visit"
 		person = "Kenta"
@@ -53,6 +54,10 @@ static func check_visit(farm) -> bool:
 	visitor.position = farm.farm_visitor_point()
 	visitor.z_index = 5
 	visitor.face_player(farm.player.position)
+	if key=="intro":
+		preload("res://VillageTraditions.gd").say(farm,"Akira",words,"In two years, we vote on who keeps the farm.","Let’s get started",farm.close_dialogue)
+		farm.save_game(false)
+		return true
 	var column = farm.make_modal(person,true)
 	farm.dialogue_text.text = words
 	if key.begins_with("invite_"): VolunteerRequests.offer(farm,column,SeasonalFestivals.today(farm.day+1),farm.day+1)

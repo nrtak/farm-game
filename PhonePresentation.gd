@@ -1,5 +1,6 @@
 extends Node
 var farm
+var flat=StyleBoxEmpty.new()
 var speech: Button
 var speaker:Node2D
 var clock: Label
@@ -11,6 +12,7 @@ var thumb_layout:=preload("res://ThumbMenu.gd").enabled()
 var displayed_item := ""
 var minimap:Control
 var route_tab:Button
+var journal_tab:Button
 var character_panel:Panel
 var avatar:TextureRect
 var avatar_frame=AtlasTexture.new()
@@ -28,6 +30,10 @@ func setup(f):
 	speech.add_theme_font_size_override("font_size",20)
 	speech.hide()
 	if thumb_layout:
+		journal_tab=f.make_button("Journal",preload("res://VillageTraditions.gd").journal.bind(f))
+		journal_tab.icon=preload("res://PlayerComfort.gd").menu_icon(2)
+		journal_tab.name="JournalButton"
+		f.hud.add_child(journal_tab)
 		tools_button=f.make_button("Tools",open_tools);f.hud.add_child(tools_button)
 		route_tab=f.make_button("Map",f.open_map)
 		route_tab.icon=preload("res://PlayerComfort.gd").menu_icon(3)
@@ -47,12 +53,13 @@ func setup(f):
 func _process(_delta):
 	if farm==null:return
 	var f=farm
-	f.date_label.text="%s %d · Year %d\n%s%s" % [f.SEASONS[int((f.day-1)/28)%4],(f.day-1)%28+1,int((f.day-1)/112)+1,"Ⅱ " if f.inside_house or f.location=="shop" else "",f.clock_text()]
-	var font=f.date_label.get_theme_font("font")
-	var text_width=font.get_string_size(f.date_label.text.split("\n")[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f.date_label.get_theme_font_size("font_size")).x
-	f.date_label.size=Vector2(text_width+(70 if thumb_layout else 28),64)
-	clock.hide()
-	f.weather_icon.position=f.date_label.position+Vector2(text_width+31,19) if thumb_layout else f.date_label.position+Vector2(text_width+36,10)
+	if not thumb_layout:
+		f.date_label.text="%s %d · Year %d\n%s%s" % [f.SEASONS[int((f.day-1)/28)%4],(f.day-1)%28+1,int((f.day-1)/112)+1,"Ⅱ " if f.inside_house or f.location=="shop" else "",f.clock_text()]
+		var font=f.date_label.get_theme_font("font")
+		var text_width=font.get_string_size(f.date_label.text.split("\n")[0],HORIZONTAL_ALIGNMENT_LEFT,-1,f.date_label.get_theme_font_size("font_size")).x
+		f.date_label.size=Vector2(text_width+28,64)
+		clock.hide()
+		f.weather_icon.position=f.date_label.position+Vector2(text_width+36,10)
 	var bag=f.hud.get_node("CharacterButton")
 	var panel_width=220.0
 	character_panel.position=Vector2(f.get_viewport_rect().size.x-panel_width-24,100);character_panel.size=Vector2(panel_width,72)
@@ -71,6 +78,16 @@ func _process(_delta):
 	minimap.position=Vector2(f.date_label.position.x,132);minimap.size=Vector2(145,115)
 	minimap.visible=character_panel.visible and not f.inside_house and f.location!="shop"
 	var pin:String=preload("res://PlayerComfort.gd").settings(f).get("pin","")
+	if pin.is_empty() and f.location=="farm" and not f.inside_house and not f.festival_active:
+		if f.day==1 and f.harvests==0:
+			pin="Plant your first seed south of Home"
+			for plot in f.plots:
+				if plot.stage==1:
+					pin="Water the freshly planted bed"
+					break
+				if plot.stage==2:pin="Check your sprouts tomorrow"
+		elif f.interior_progress.get("patch_day",0)==f.day:
+			pin="Three new beds in the south patch"
 	f.quest_label.visible=not pin.is_empty() and not f.dialogue_open and not f.choosing_character and not f.sleep_in_progress
 	if f.quest_label.visible:
 		f.quest_label.text=pin;f.quest_label.max_lines_visible=1;f.quest_label.clip_text=true
@@ -127,7 +144,7 @@ func place_speech():
 		var box=Rect2(point,speech.size)
 		var cost=point.distance_to(anchor)
 		if box.intersects(actor) or box.intersects(farmer):cost+=500
-		for hud_item in [indoor_commands,farm.joystick,character_panel,farm.date_label,minimap,held,route_tab,tools_button,farm.hud.get_node("GuideButton"),farm.hud.get_node("CharacterButton")]:
+		for hud_item in [indoor_commands,farm.joystick,character_panel,farm.date_label,minimap,held,route_tab,tools_button,journal_tab,farm.hud.get_node("GuideButton"),farm.hud.get_node("CharacterButton")]:
 			if is_instance_valid(hud_item) and hud_item.visible and box.intersects(hud_item.get_global_rect()):cost+=1000
 		if cost<best:
 			best=cost
@@ -149,11 +166,18 @@ func layout_thumb_controls(f,bag):
 	var active=not f.dialogue_open and not f.choosing_character and not f.sleep_in_progress
 	var mirrored=preload("res://PlayerComfort.gd").settings(f).get("right_stick",false)
 	var menu=f.hud.get_node("GuideButton")
-	menu.text="Menu"
-	menu.position=Vector2(right-100,bottom-60)
-	menu.size=Vector2(100,60)
+	menu.text="•••"
+	menu.icon=null
+	menu.accessibility_name="Menu"
+	menu.tooltip_text="Menu"
+	var edge=insets.x+298 if mirrored else right
+	menu.position=Vector2(edge-62,bottom-60)
+	menu.size=Vector2(62,60)
 	menu.visible=active and not f.paused_by_player
-	bag.position=Vector2(right-201,bottom-60)
+	journal_tab.visible=menu.visible
+	journal_tab.position=Vector2(edge-198,bottom-60)
+	journal_tab.size=Vector2(130,60)
+	bag.position=Vector2(edge-298,bottom-60)
 	bag.size=Vector2(94,60)
 	bag.visible=menu.visible
 	var pause=f.hud.get_node("PauseButton")
@@ -161,11 +185,33 @@ func layout_thumb_controls(f,bag):
 	pause.position=menu.position
 	pause.size=menu.size
 	f.hud.get_node("SaveButton").hide()
-	character_panel.size.x=132
-	character_panel.position.x=right-character_panel.size.x
-	character_panel.position.y=insets.y
-	f.pocket_label.position=character_panel.position+Vector2(14,7)
-	f.health_bar.position=character_panel.position+Vector2(14,40)
+	character_panel.position=Vector2(insets.x,insets.y)
+	character_panel.size=Vector2(322,80)
+	character_panel.visible=active
+	f.date_label.visible=active
+	f.date_label.add_theme_stylebox_override("normal",flat)
+	f.date_label.text="%s %d · Y%d"%[f.SEASONS[int((f.day-1)/28)%4],1+(f.day-1)%28,1+int((f.day-1)/112)]
+	f.date_label.position=character_panel.position+Vector2(57,8)
+	f.date_label.size=Vector2(153,32)
+	f.weather_icon.visible=active
+	f.weather_icon.position=character_panel.position+Vector2(12,23)
+	clock.visible=active
+	clock.add_theme_stylebox_override("normal",flat)
+	clock.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	clock.add_theme_font_size_override("font_size",18)
+	clock.text=("Ⅱ " if f.inside_house or f.location=="shop" else "")+f.clock_text()
+	clock.position=character_panel.position+Vector2(183,10)
+	clock.size=Vector2(127,31)
+	f.pocket_label.visible=active
+	f.pocket_label.position=character_panel.position+Vector2(57,43)
+	f.health_bar.visible=active
+	f.health_bar.position=character_panel.position+Vector2(190,50)
+	f.health_label.position=Vector2(0,7)
+	f.quest_label.position=Vector2(insets.x,insets.y+84)
+	var room_for_hint=maxf(160,view.x-insets.x-insets.z-488)
+	f.message_label.size.x=minf(435,room_for_hint)
+	f.message_label.position.x=(view.x-f.message_label.size.x)*.5+(-59 if not mirrored else 59)
+	if not f.paused_by_player and f.toast_time<=0 and f.health>=25 and f.interaction_action() in ["door_enter","harbor_tea"]:f.message_label.hide()
 	var action_bottom=menu.position.y-8
 	f.action_button.position.y=action_bottom-f.action_button.size.y
 	if mirrored:
@@ -177,22 +223,21 @@ func layout_thumb_controls(f,bag):
 	var full_map=preload("res://PlayerComfort.gd").settings(f).get("show_minimap",false)
 	var outside=menu.visible and not f.inside_house and f.location!="shop"
 	route_tab.visible=outside and not full_map
-	route_tab.position=Vector2(f.date_label.get_global_rect().end.x+6,insets.y)
-	route_tab.size=Vector2(102,f.date_label.size.y)
+	route_tab.position=Vector2(right-106,insets.y)
+	route_tab.size=Vector2(106,62)
 	minimap.visible=outside and full_map
 	if minimap.visible:
-		minimap.position.y=maxf(f.date_label.get_global_rect().end.y+8,f.quest_label.get_global_rect().end.y+5 if f.quest_label.visible else 0)
+		minimap.position.y=maxf(character_panel.get_global_rect().end.y+8,f.quest_label.get_global_rect().end.y+5 if f.quest_label.visible else 0)
 		var free_height=bottom-245-minimap.position.y if tools_button.visible and not mirrored else bottom-175-minimap.position.y
 		if free_height<72 or held.visible:
 			minimap.hide();route_tab.show()
 		else:minimap.size=Vector2(1.26,1)*minf(free_height,115)
-	tools_button.position=Vector2(insets.x,bottom-237 if not mirrored else bottom-60)
+	tools_button.position=Vector2(insets.x,bottom-237 if not mirrored else bottom-212)
 	tools_button.size=Vector2(116,60)
 	tools_button.icon=preload("res://ActionArt.gd").icon_for(["Seeds","Water","Harvest"][f.selected_tool])
 	if held.visible:
-		var free_left=route_tab.get_global_rect().end.x if route_tab.visible else f.date_label.get_global_rect().end.x
-		held.position=Vector2((free_left+character_panel.position.x-held.size.x)*.5,insets.y+4)
-		if held.position.x<free_left+5:held.position=Vector2((view.x-held.size.x)*.5,insets.y+82)
+		held.position=Vector2((view.x-held.size.x)*.5,insets.y+4)
+		if held.position.x<character_panel.get_global_rect().end.x+5:held.position.y+=84
 	if f.festival_button.visible:f.festival_button.position=Vector2(right-160,bottom-206)
 
 var flash:Tween

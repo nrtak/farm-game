@@ -1,6 +1,7 @@
 extends RefCounted
-const RECIPES={"supper":{"name":"Harvest supper","health":25,"needs":{"Produce":2}},"omelet":{"name":"Farmhouse omelet","health":35,"needs":{"Egg":1,"Milk":1,"Potato":1}},"tea":{"name":"Festival milk tea","health":30,"needs":{"Tea packets":1,"Milk":1}}}
+const RECIPES={"turnip_soup":{"name":"Grandma’s turnip soup","health":32,"needs":{"Turnip":2}},"supper":{"name":"Harvest supper","health":25,"needs":{"Produce":2}},"omelet":{"name":"Farmhouse omelet","health":35,"needs":{"Egg":1,"Milk":1,"Potato":1}},"tea":{"name":"Festival milk tea","health":30,"needs":{"Tea packets":1,"Milk":1}}}
 static func available(f,id:String) -> bool:
+ if id=="turnip_soup":return f.interior_progress.get("traditions",{}).has("memory")
  return id!="tea" or preload("res://VillageDepth.gd").state(f).get("festival_recipe",false)
 static func kitchen(f) -> bool: return f.inside_house and int(f.interior_progress.get("home",0))>=2
 static func count(f,item:String) -> int:
@@ -19,6 +20,7 @@ static func book(f) -> void:
  var grid=preload("res://MenuTiles.gd").grid(f,c)
  grid.get_parent().custom_minimum_size.y=165
  for id in RECIPES:
+  if id=="turnip_soup" and not available(f,id):continue
   var r:Dictionary=RECIPES[id]
   var b=f.make_button(r.name+"\nHealth +%d" % r.health,detail.bind(f,id))
   var old=b.get_node_or_null("ItemArtwork")
@@ -39,7 +41,9 @@ static func detail(f,id:String) -> void:
  for item in r.needs: lines.append("%s: %d / %d" % [item,count(f,item),r.needs[item]])
  f.dialogue_text.text="\n".join(lines)+"\nEat immediately · Health +%d (up to 100)." % r.health
  if id=="supper": f.dialogue_text.text+="\nUses any two harvested crops, including fruit."
- if not available(f,id): f.dialogue_text.text+="\nEarn this recipe by taking part in a festival activity."
+ if id=="turnip_soup":f.dialogue_text.text+="\nSeira brings the grated apple."
+ if id=="turnip_soup" and not available(f,id): f.dialogue_text.text+="\nShare supper with Seira first."
+ elif not available(f,id): f.dialogue_text.text+="\nEarn this recipe by taking part in a festival activity."
  elif not kitchen(f): f.dialogue_text.text+="\nAsk the carpenter for the kitchen wing, then cook at home."
  elif f.health>=100: f.dialogue_text.text+="\nYou are already rested; save your ingredients."
  var b=f.make_button("Cook and eat",cook.bind(f,id));b.disabled=not kitchen(f) or not available(f,id) or not enough(f,id) or f.health>=100;c.add_child(b)

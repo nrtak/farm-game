@@ -45,6 +45,7 @@ static func create(title:String,foot:Vector2,basis:Transform2D,origin:Vector2,wi
   texture.region=rect;texture.atlas=load(path);texture.filter_clip=true
   sprite.texture=texture
  height=width*rect.size.y/rect.size.x
+ sprite.self_modulate=Color("f6f3ea")
  sprite.centered=false
  sprite.use_parent_material=true
  sprite.transform=basis.affine_inverse()*Transform2D(0,Vector2(width,height)/rect.size,0,basis*foot-Vector2(width*.5,height))

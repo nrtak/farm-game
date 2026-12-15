@@ -29,6 +29,9 @@ static func add_plots(farm, level: int) -> void:
 	preload("res://FarmPlots.gd").fill(farm,level)
 static func open_room(farm, room: String) -> void:
 	farm.close_dialogue()
+	if room=="Harbor Homes" and int(farm.interior_progress.get("days",{}).get(room,-1))!=farm.day:
+		load("res://VillageStoryPage.gd").new().nets(farm)
+		return
 	var info: Array = ACTIVITIES[room]
 	var column = farm.make_modal(info[0])
 	farm.dialogue_text.text = info[1]
@@ -151,6 +154,7 @@ static func complete_construction(farm) -> void:
 	match job.kind:
 		"land":
 			farm.interior_progress.restoration = int(job.level)
+			farm.interior_progress["patch_day"]=farm.day
 			add_plots(farm,int(job.level))
 		"home":
 			farm.interior_progress.home = int(job.level)

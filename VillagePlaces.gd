@@ -6,7 +6,8 @@ const PLACES=[
  ["harbor",Vector2(1285,165),"Harbor bench","Sit and watch the tide","A gull circles the boats while someone sorts a net along the quay."],
  ["harbor",Vector2(870,217),"Catch board","Read","Take only what you need. Small fish and tide-pool creatures stay in the sea."],
  ["historic",Vector2(1320,790),"Shrine wishes","Read","For a gentle year. For someone far away. For the courage to begin again."]]
-var board_frame=StyleBoxFlat.new()
+var fish_rack:Texture2D
+var tea_shelf:Texture2D
 var farm
 var marks=[]
 var previous=Vector2.ZERO
@@ -20,13 +21,6 @@ func setup(f):
  farm=f
  name="VillagePlaces"
  z_index=3
- board_frame.bg_color=Color("245768")
- board_frame.border_color=Color("845335")
- board_frame.set_border_width_all(4)
- board_frame.set_corner_radius_all(5)
- board_frame.shadow_color=Color(.18,.1,.05,.33)
- board_frame.shadow_size=2
- board_frame.shadow_offset=Vector2(0,2)
 func point(entry:Array)->Vector2:
  return farm.TOWN_ORIGIN+farm.town.G.project(entry[1]) if entry[0]=="town" else farm.REGION_ORIGINS[entry[0]]+entry[1]
 func nearest()->int:
@@ -52,7 +46,13 @@ func interact():
  c.add_child(farm.make_button("Stand up" if place[3].begins_with("Sit") else "Close",farm.close_dialogue))
 func _process(delta):
  if farm==null:return
- if area!=farm.location:area=farm.location;marks.clear();previous=farm.player.position
+ if area!=farm.location:
+  area=farm.location;marks.clear();previous=farm.player.position
+  fish_rack=null
+  tea_shelf=null
+  if area=="harbor":fish_rack=load("res://world/angled/fishing-display-v1.png")
+ if area=="harbor" and tea_shelf==null and preload("res://VillageTraditions.gd").boat_stage(farm)>=3:
+  tea_shelf=load("res://world/angled/tea-production-v1.png")
  if not farm.paused_by_player and farm.window_focused:age+=delta
  if farm.location=="harbor" and not farm.dialogue_open and farm.player.position.distance_to(previous)>24:
   marks.append([farm.player.position,age]);previous=farm.player.position
@@ -61,6 +61,8 @@ func _process(delta):
  queue_redraw()
 func _draw():
  if farm==null or farm.inside_house or farm.location=="shop":return
+ if farm.location=="harbor":
+  draw_tea_post()
  for mark in marks:
   draw_circle(mark[0]+Vector2(-5,0),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
   draw_circle(mark[0]+Vector2(5,8),3,Color(.55,.43,.29,.35*(1-(age-mark[1])/15)))
@@ -81,18 +83,33 @@ func _draw():
    for y in [-43,-37,-31]:draw_line(Vector2(-13,y),Vector2(12,y),Color("9a8b70"),1)
   draw_set_transform_matrix(Transform2D.IDENTITY)
 func draw_catch_board():
- draw_line(Vector2(0,0),Vector2(0,-42),Color("63412a"),6,true)
- draw_line(Vector2(-1,0),Vector2(-1,-42),Color("c2975c"),2,true)
- var frame=Rect2(-25,-54,50,36)
- draw_style_box(board_frame,frame)
- var fish=Vector2(-4,-36)
- draw_colored_polygon(PackedVector2Array([fish+Vector2(7,0),fish+Vector2(18,-7),fish+Vector2(18,7)]),Color("efc482"))
- var body=PackedVector2Array()
- for i in range(20):
-  body.append(fish+Vector2.from_angle(i*TAU/20)*Vector2(12,7))
- draw_colored_polygon(body,Color("ffe6ad"))
- draw_circle(fish+Vector2(-6,-1),1.6,Color("205158"))
+ if fish_rack:draw_texture_rect(fish_rack,Rect2(-43,-83,86,86),false)
 
+func draw_tea_post():
+ var origin=farm.REGION_ORIGINS.harbor+Vector2(358,446)
+ draw_set_transform(origin)
+ draw_line(Vector2.ZERO,Vector2(0,-222),Color("553723"),16,true)
+ draw_line(Vector2(-1,0),Vector2(-1,-222),Color("b57243"),10,true)
+ draw_line(Vector2(-4,-10),Vector2(-4,-215),Color("efbd78"),2,true)
+ for y in range(-45,-20,6):
+  draw_rect(Rect2(-11,y,22,5),Color("dca567"))
+ draw_circle(Vector2(0,-222),11,Color("774823"))
+ draw_circle(Vector2(-1,-224),8,Color("dc9750"))
+ var s=preload("res://VillageTraditions.gd").state(farm)
+ if int(s.get("boat",0))>=3:
+  var idx=clampi(int(s.get("flag",0)),0,2)
+  draw_texture_rect(preload("res://HarborFlags.gd").texture(idx),Rect2(3,-214,148,108),false)
+  if tea_shelf:
+   draw_set_transform(origin+Vector2(62,0))
+   draw_texture_rect_region(tea_shelf,Rect2(95,-184,186,186),Rect2(627,627,627,627))
+   draw_rect(Rect2(114,-26,150,28),Color("693d25"))
+   draw_rect(Rect2(114,-27,150,15),Color("bb7b46"))
+   for x in [143,189,235]:
+    draw_circle(Vector2(x,-30),13,Color("ffe6bb"))
+    draw_line(Vector2(x-12,-29),Vector2(x+12,-29),Color(preload("res://HarborFlags.gd").COLORS[idx]),5)
+    draw_line(Vector2(x-13,-40),Vector2(x+13,-40),Color("fff9d5"),6)
+    draw_line(Vector2(x-9,-41),Vector2(x+9,-41),Color("859b40"),3)
+ draw_set_transform_matrix(Transform2D.IDENTITY)
 func draw_cove_sign():
  # A small engraved timber marker, with pictures readable without extra text.
  draw_line(Vector2(1,1),Vector2(1,-36),Color("624a32"),7,true)

@@ -10,6 +10,7 @@ const SHIPPING_BASE := Yard.SHIPPING_BASE
 const BARN_DOOR := Yard.BARN_DOOR
 var resources: Node2D
 var selected_crop := "Turnip"
+var action_crop_icons:Dictionary={}
 var extra_seeds := preload("res://CropCatalog.gd").empty_stock()
 var produce := preload("res://CropCatalog.gd").empty_stock()
 var shipping_queue := preload("res://CropCatalog.gd").empty_stock()
@@ -71,6 +72,7 @@ var seen_scenes: Array = []
 var interior_progress: Dictionary = {}
 var farm_visitor: Node2D
 var tea_challenge_button: Button
+const Traditions = preload("res://VillageTraditions.gd")
 const Stewardship = preload("res://Stewardship.gd")
 const InteriorLife = preload("res://InteriorLife.gd")
 const BarnLife = preload("res://BarnLife.gd")
@@ -767,6 +769,7 @@ func press_action_button() -> void:
 func interaction_action(entrance:String="@lookup") -> String:
 	if entrance=="@lookup":entrance=preload("res://DoorEntry.gd").offered(self)
 	if not entrance.is_empty():return "door_enter"
+	if Traditions.dock_action(self)!="":return "harbor_tea"
 	if preload("res://AnimalPasture.gd").nearest(self)>=0: return "pasture_care"
 	if location=="farm" and not inside_house and preload("res://AnimalPasture.gd").BOUNDS.has_point(player.position): return "pasture_board"
 	if preload("res://ShrineFalls.gd").nearby(self): return "falls"
@@ -823,9 +826,17 @@ func interaction_action(entrance:String="@lookup") -> String:
 		if local_position.distance_to(interior.CHEST_APPROACH) < 80 or (int(interior_progress.get("home",0)) > 0 and local_position.distance_to(Vector2(1010,340)) < 80): return "storage"
 		if local_position.distance_to(interior.BED_APPROACH) < 100.0 or FarmBuildings.distance_to_furniture(local_position,interior.BED)<85: return "sleep"
 		if local_position.distance_to(interior.EXIT) < 90.0: return "leave"
+	if location=="farm" and not inside_house and near_south_patch():return "south_patch"
 	if location=="farm" and nearest>=0 and nearest<plots.size() and player.position.distance_to(plots[nearest].position)<145:return ""
 	if preload("res://FarmDog.gd").nearby(self): return "farm_dog"
 	return ambient_action()
+
+func near_south_patch()->bool:
+	var level=int(interior_progress.get("restoration",0))
+	if level>=3:return false
+	var start=Yard.FIELD_FIRST+Vector2(100+300*level,80*Yard.FIELD_ROWS)
+	var p=player.position-start
+	return p.y>=-28 and p.y<=85 and p.x>=-38 and p.x<=245
 
 func ambient_action()->String:
 	if has_node("NatureFriends") and get_node("NatureFriends").nearest()>=0:return "nature_friend"
@@ -879,8 +890,10 @@ func refresh_hud() -> void:
 	if action in ["leave","stairs","north","west","east","historic","town","road","return_town"]: action_button.visible=false
 	action_button.disabled = false
 	match action:
+		"harbor_tea":action_button.text=Traditions.dock_action(self)
+		"south_patch":action_button.text="View plans"
 		"door_enter":
-			action_button.text="Enter\n"+shown_entrance
+			action_button.text="Enter" if phone_ui and phone_ui.thumb_layout else "Enter\n"+shown_entrance
 			tool_bar.hide()
 		"refill_water": action_button.text = "Refill"
 		"chop_wood": action_button.text = "Chop"
@@ -919,7 +932,19 @@ func refresh_hud() -> void:
 		_:
 			action_button.text = ["Plant", "Water", "Harvest"][selected_tool] if location == "farm" else "Explore"
 			action_button.disabled = location != "farm"
-	preload("res://ActionArt.gd").decorate(action_button,action_button.text)
+	if action=="" and location=="farm" and nearest>=0 and selected_tool==0 and phone_ui and phone_ui.thumb_layout:
+		action_button.text="Plant "+selected_crop
+	action_button.accessibility_name="Enter "+shown_entrance if action=="door_enter" else action_button.text
+	var crop_icon=""
+	if action=="" and location=="farm" and nearest>=0:
+		if selected_tool==0:crop_icon=selected_crop
+		elif selected_tool==2 and plots[nearest].stage==3:crop_icon=plots[nearest].crop
+	if preload("res://ItemMoment.gd").REGIONS.has(crop_icon):
+		if not action_crop_icons.has(crop_icon):action_crop_icons[crop_icon]=preload("res://MenuTiles.gd").item_texture(crop_icon)
+		action_button.icon=action_crop_icons[crop_icon]
+		action_button.add_theme_constant_override("icon_max_width",32)
+	else:
+		preload("res://ActionArt.gd").decorate(action_button,action_button.text)
 	fit_action_button()
 	var hint := crop_hint()
 	match action:
@@ -927,6 +952,8 @@ func refresh_hud() -> void:
 		"pet_animal": hint = "Greet the animal with a gentle pat."
 		"onsen_bath": hint = "Onsen · A relaxing soak restores Health."
 		"mine_ore": hint = "Gather ore · %d Health. Rocks refresh tomorrow." % [4 - pick_level * 2]
+		"harbor_tea":hint="Tea for the First Boat"
+		"south_patch":hint="South patch · Kenta can restore three beds at a time."
 		"pick_tea": hint = "Pick fresh leaves, then pack them at the tea farmhouse."
 		"fish": hint = "Fishing spot · Cast, wait for a bite, then Catch."
 		"catch_fish": hint = "Bite! Press Catch now." if fishing_elapsed >= 2.0 else "Watch the float. Wait for a bite…"
@@ -1117,6 +1144,12 @@ func interact() -> void:
 		return
 	var entrance=preload("res://DoorEntry.gd").offered(self)
 	match interaction_action(entrance):
+		"harbor_tea":
+			Traditions.dock(self)
+			return
+		"south_patch":
+			preload("res://ConstructionJournal.gd").open(self)
+			return
 		"door_enter":
 			enter_outdoor_door(entrance);return
 		"village_place":
@@ -1599,7 +1632,12 @@ func _draw() -> void:
 			var y := -15 + row * 15
 			draw_line(pos + Vector2(-22, y), pos + Vector2(22, y + 1), Color(0.28, 0.18, 0.10, 0.3), 2)
 		if i == nearest:
-			draw_rect(Rect2(pos - Vector2(29, 29), Vector2(58, 58)), Color("8ec9de") if selected_tool==1 else Color(1.0, 0.89, 0.55, 0.8), false, 3)
+			for dx in [-1,1]:
+				for dy in [-1,1]:
+					var corner=pos+Vector2(dx*38,dy*33)
+					var mark=PackedVector2Array([corner-Vector2(dx*16,0),corner,corner-Vector2(0,dy*15)])
+					draw_polyline(mark,Color("583313ac"),7,true)
+					draw_polyline(mark,Color("a5edff") if selected_tool==1 else Color("ffedac"),4,true)
 		if i == nearest and plot.stage > 0:
 			var nights: int = CROPS[plot.crop].days
 			for n in range(nights):
@@ -1761,6 +1799,10 @@ func start_conversation(npc: Node2D) -> void:
 		dialogue_text.get_parent().add_child(make_button("Close", close_dialogue))
 		preload("res://Relationships.gd").conversation_actions(self,person,dialogue_text.get_parent())
 		preload("res://StoryArc.gd").conversation_button(self,person,dialogue_text.get_parent())
+		if person=="Mika" and Traditions.boat_stage(self)==1 and Traditions.at_tea(self):
+			dialogue_text.get_parent().add_child(make_button("First picking",Traditions.lesson.bind(self)))
+		if person=="Seira" and Traditions.state(self).has("memory"):
+			dialogue_text.get_parent().add_child(make_button("Our first supper",Traditions.memory.bind(self)))
 	save_game(false)
 
 func accept_story_request() -> void:
@@ -1923,6 +1965,7 @@ func open_service(service: String) -> void:
 		var column := make_service_card(service) if service == "Mountain Lodge" else make_modal(service)
 		dialogue_text.text = {"Archive": "Old maps and family records preserve the town's history. Talk to Haruka to learn more.", "Shrine Residence": "Rei prepares tea and festival plans here. Walk over to talk.", "Mountain Lodge": "Emi welcomes walkers here. Rest at the lodge for ¥30 to recover 30 Health.", "Tea Farmhouse": "Sachiko and Mika welcome you to their farmhouse. A sitting area and family rooms overlook the tea fields.", "Harbor Homes": "Ken and Masao have rooms near the harbor. Talk to them about life on the coast.", "Fishing Shop": "Masao keeps tackle and repairs gear here. Fishing equipment purchases will come in a later draft.", "Hiro Cabin": "Hiro keeps field notes and trail supplies in his cabin. Walk over to talk about the mountains."}[service]
 		if service == "Tea Farmhouse":
+			if Traditions.boat_stage(self)==1:column.add_child(make_button("First picking with Mika",Traditions.lesson.bind(self)))
 			dialogue_text.text = "Fresh leaves: %d · Packed tea: %d\nTwo handfuls make one packet. Ship packets for ¥45 each." % [tea_leaves, packed_tea]
 			column.add_child(make_button("Pack tea · 2 leaves", process_tea))
 			column.add_child(make_button("Brew tea with today's guest", preload("res://TeaTasting.gd").open.bind(self)))
@@ -1952,27 +1995,7 @@ func open_service(service: String) -> void:
 		if clock_minutes < 480 or clock_minutes >= 1080:
 			say("General Store opens 8 AM–6 PM. Come back during the day.")
 			return
-		var column := make_modal("General Store · Keiko")
-		limit_modal_width(930)
-		var year_round:bool=interior_progress.get("greenhouse",false)
-		dialogue_panel.get_child(0).offset_top = -410 if year_round else -366
-		dialogue_text.text = "Five seeds per pack. All seasons are available for your greenhouse." if year_round else "Five seeds per pack. Plant 24-night crops by day 4."
-		var catalog=preload("res://MenuTiles.gd")
-		var seed_list=catalog.grid(self,column,232)
-		for crop_name in CROPS:
-			if not interior_progress.get("greenhouse",false) and not preload("res://CropCatalog.gd").in_season(crop_name,day):continue
-			seed_list.add_child(catalog.seed_card(self,crop_name))
-		var footer=HBoxContainer.new()
-		column.add_child(footer)
-		var balance=Label.new()
-		balance.text="Balance  ¥%d" % coins
-		balance.add_theme_color_override("font_color",Color("385d4c"))
-		footer.add_child(balance)
-		footer.add_spacer(false).mouse_filter=Control.MOUSE_FILTER_IGNORE
-		footer.add_child(make_button("Backpacks",open_backpack_shop))
-		footer.add_theme_constant_override("separation",10)
-		# Close stays under the action thumb.
-		footer.add_child(make_button("Close",close_dialogue))
+		preload("res://FieldJournal.gd").new().shop(self)
 	elif service == "Café":
 		if clock_minutes < 720 or clock_minutes >= 1140:
 			say("Naomi's café opens noon–7 PM. Lunch will be ready then.")
@@ -2332,7 +2355,7 @@ func check_walk_exits(manual:Vector2=Vector2.ZERO) -> void:
 		if local.distance_to(interior.EXIT)<20: leave_house()
 		elif interior_progress.get("second_story",false) and local.distance_to(FarmBuildings.STAIRS)<45: enter_shop("Upper Floor")
 		return
-	if door_retry<=0 and (not polish.path.is_empty() or manual.length()>.1):
+	if door_retry<=0 and not preload("res://PlayerComfort.gd").settings(self).get("manual_doors",false) and (not polish.path.is_empty() or manual.length()>.1):
 		for door in preload("res://DoorEntry.gd").doors(self):
 			if preload("res://DoorEntry.gd").wants(self,door) or preload("res://DoorEntry.gd").walking_in(self,door,manual):
 				enter_outdoor_door(door.name)
@@ -2663,7 +2686,7 @@ func backpack_has_room() -> bool:
 	return backpack_count() < BACKPACK_SIZES[backpack_level]
 
 func open_backpack() -> void:
-	preload("res://EverydayLife.gd").bag(self)
+	preload("res://FieldJournal.gd").new().bag(self)
 
 func backpack_change_farmer() -> void:
 	close_dialogue()

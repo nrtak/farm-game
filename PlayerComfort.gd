@@ -214,16 +214,16 @@ static func open_settings(f) -> void:
 	fit_cover.call()
 	var prefs=menu_group(list,"Preferences")
 	prefs.add_child(f.make_button("Controls & readability",open_controls.bind(f)))
-	prefs.add_child(f.make_button("Music & sound",preload("res://GameAudio.gd").menu.bind(f)))
+	prefs.add_child(f.make_button("Settings",func():load("res://FieldJournal.gd").new().preferences(f)))
 	var play=menu_group(list,"Farm & valley")
-	play.add_child(f.make_button("Farm journal",preload("res://EverydayLife.gd").journal.bind(f)))
+	play.add_child(f.make_button("Farm journal",preload("res://VillageTraditions.gd").journal.bind(f)))
 	play.add_child(f.make_button("Routes",func(): f.close_dialogue();f.open_map()))
 	play.add_child(f.make_button("Field guide",func(): f.close_dialogue();f.open_guide()))
 	if f == f.get_tree().current_scene:
 		play.add_child(f.make_button("Try River Valley",func():
 			f.save_game(false)
 			f.get_tree().change_scene_to_file("res://world/river_valley/RiverValley.tscn")))
-	var symbols={"Controls & readability":0,"Music & sound":1,"Farm journal":2,"Routes":3,"Field guide":4,"Try River Valley":5,"Pause":6,"Save farm":7}
+	var symbols={"Controls & readability":0,"Settings":1,"Farm journal":2,"Routes":3,"Field guide":4,"Try River Valley":5,"Pause":6,"Save farm":7}
 	for grid in [prefs,play]:
 		for entry in grid.get_children():
 			illustrate_button(entry,symbols[entry.text])

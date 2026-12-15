@@ -24,16 +24,17 @@ static func complete(farm,event: Dictionary) -> void:
 	farm.friendship.Akira = mini(100,int(farm.friendship.Akira)+2)
 	farm.save_game(false)
 static func offer_delivery(farm,column) -> void:
-	farm.dialogue_text.text += "\n\nCould you bring two harvested vegetables for the café's community meal?"
+	farm.dialogue_text.text += "\n\nCan you save two vegetables for supper? I’ll bring ¥40 when I pick them up."
 	column.add_child(farm.make_button("Accept · two vegetables",choose_delivery.bind(farm,true)))
 	column.add_child(farm.make_button("Decline for now",choose_delivery.bind(farm,false)))
 static func choose_delivery(farm,accepted: bool) -> void:
+	if accepted:preload("res://VillageTraditions.gd").state(farm).offered_day=farm.day
 	farm.interior_progress["meal_request"] = "accepted" if accepted else "declined"
 	farm.save_game(false)
 	farm.close_dialogue()
-	farm.say("Bring two vegetables in your backpack. Seira will collect them on her next farm visit." if accepted else "Seira understands. Maybe another time!")
+	farm.say("Open Bag to save two crops for Seira’s next visit." if accepted else "Seira understands. Maybe another time!")
 static func delivery_ready(farm) -> bool:
-	if farm.interior_progress.get("meal_request","") != "accepted": return false
+	if farm.interior_progress.get("meal_request","") != "accepted" or not preload("res://VillageTraditions.gd").saved(farm).is_empty(): return false
 	var total := 0
 	for item in farm.produce: total += int(farm.produce[item])
 	return total >= 2
@@ -47,9 +48,7 @@ static func deliver(farm) -> void:
 	farm.interior_progress.meal_request = "completed"
 	farm.coins += 40
 	farm.friendship.Seira = mini(100,int(farm.friendship.Seira)+2)
-	farm.save_game(false)
-	farm.close_dialogue()
-	farm.say("Two vegetables delivered. Thank you! ¥40 and friendship with Seira.")
+	preload("res://VillageTraditions.gd").delivered(farm)
 static func journal(farm) -> void:
 	farm.close_dialogue()
 	var column = farm.make_modal("Requests & volunteering")
@@ -64,7 +63,8 @@ static func journal(farm) -> void:
 	if lunch.get("status","") == "accepted": text += "Naomi · take lunch to %s near %s. Talk to deliver; no deadline.\n\n" % [lunch.person,lunch.place]
 	var traveler: Dictionary = farm.interior_progress.get("traveler_request",{})
 	if traveler.get("status","") == "accepted": text += "%s · bring one packed tea to the inn counter. Choose Visit the traveler, then Give tea. No deadline.\n\n" % traveler.person
-	if farm.interior_progress.get("meal_request","") == "accepted": text += "Seira · keep two harvested vegetables in your bag for her next farm visit.\n\n"
+	if not preload("res://VillageTraditions.gd").saved(farm).is_empty(): text += "Seira · two crops set aside. Meet her at your door tomorrow or later.\n\n"
+	elif farm.interior_progress.get("meal_request","") == "accepted": text += "Seira · keep two harvested vegetables in your bag for her next farm visit.\n\n"
 	var jobs: Dictionary = farm.interior_progress.get("volunteering",{})
 	for id in jobs:
 		var job: Dictionary = jobs[id]

@@ -12,7 +12,8 @@ func run():
 		f.check_walk_exits()
 		assert(f.location=="town","Walking past a door stays outdoors")
 		f.refresh_hud()
-		assert(f.action_button.visible and f.action_button.text=="Enter\n"+b.name,"Named storefront entrance")
+		assert(f.action_button.visible and f.action_button.text==("Enter" if f.phone_ui.thumb_layout else "Enter\n"+b.name),"Storefront entrance")
+		assert(f.shown_entrance==b.name and f.action_button.accessibility_name=="Enter "+b.name,"Named storefront entrance")
 		f.action_button.pressed.emit()
 		assert(f.location=="shop" and f.shop_name==b.name,"Approaching entrance: "+b.name)
 	for offset in [Vector2(-20,30),Vector2(0,35),Vector2(20,30)]:
@@ -21,7 +22,8 @@ func run():
 		f.update_walk(0,true,Vector2.UP)
 		f.check_walk_exits();assert(not f.inside_house,"Doorstep waits for intentional entry")
 		f.refresh_hud()
-		assert(f.action_button.visible and f.action_button.text=="Enter\nHome")
+		assert(f.action_button.visible and f.action_button.text==("Enter" if f.phone_ui.thumb_layout else "Enter\nHome"))
+		assert(f.shown_entrance=="Home" and f.action_button.accessibility_name=="Enter Home")
 		f.action_button.pressed.emit();assert(f.inside_house,"Intentional home entry from either side of the doorstep")
 		f.leave_house();f.close_dialogue();await process_frame
 	var stick=f.joystick
