@@ -77,35 +77,45 @@ func soup(x,y,r):
 			last=z
 func supper():
 	dusk()
-	glow(1000,390,522,.35)
-	actor("Akira",815,380,151,0)
-	actor("Naomi",978,381,164,0)
-	actor("Keiko",1143,376,147,0)
-	actor("Seira",661,451,166,3)
-	actor(farm.character_choice,1296,453,179,1)
-	oval(987,475,313,37,"40232666")
-	for x in [749,1181]:
-		box(x,406,26,86,"7b391e",2,"4c261d",3)
-		ln(x+5,421,x+5,481,"b57841",4)
-	box(720,345,514,114,"975330",6,"532e1b",4)
-	box(720,337,514,103,"d9964f",7,"5f301b",3)
-	for i in 4:
-		ln(724,344+i*24,1228,344+i*24,"a35c31",2)
-		ln(724,347+i*24,1228,347+i*24,"ebb879",2)
-	box(808,340,335,123,"f6dcaa",3)
-	for j in 12:ln(815+29*j,341,815+29*j,461,"af3b2940",12)
-	for j in 5:ln(808,349+25*j,1143,349+25*j,"aa3e2444",12)
-	ln(808,441,1143,441,"8b442567",4)
-	for x in [758,1195]:
-		glow(x,368,91,1)
-		oval(x,389,20,7,"754424")
-		box(x-10,353,20,36,"fff4ba",4,"ae6c32",2)
-		oval(x,346,6,11,"ffb436")
-		oval(x,349,4,8,"fffed5")
-	for x in [849,1102]:
-		for y in [365,416]:soup(x,y,25)
-	soup(975,356,24)
-	oval(975,426,67,15,"41241b77")
-	box(920,393,110,36,"2f423f",13,"342923",3)
-	ln(908,401,1043,401,"3e392e",7)
-	soup(975,399,53)
+	# Three places along the back and one at each end. Keep the serving
+	# pot on the near edge of the runner so every bowl remains visible.
+	const CENTER=1100
+	const HALF=368
+	const LEFT=CENTER-HALF
+	const RIGHT=CENTER+HALF
+	const BACK=317
+	const FRONT=450
+	glow(CENTER,378,540,.32)
+	oval(CENTER,479,HALF+33,35,"40232666")
+	actor("Akira",CENTER-226,364,154,0)
+	actor("Naomi",CENTER,366,166,0)
+	actor("Keiko",CENTER+226,363,151,0)
+	actor("Seira",LEFT-87,448,166,3)
+	actor(farm.character_choice,RIGHT+89,450,179,1)
+	for x in [LEFT+31,RIGHT-57]:
+		box(x,410,26,85,"7b391e",3,"4c261d",3)
+		ln(x+5,421,x+5,486,"b57841",4)
+	box(LEFT,BACK,2*HALF,FRONT-BACK+19,"975330",7,"532e1b",4)
+	box(LEFT,BACK,2*HALF,FRONT-BACK,"d9964f",7,"5f301b",3)
+	for y in [349,382,415]:
+		ln(LEFT+4,y,RIGHT-4,y,"a35c3166",2)
+		ln(LEFT+4,y+3,RIGHT-4,y+3,"ebb879",2)
+	ln(LEFT+6,BACK+5,RIGHT-6,BACK+5,"ebbb81",3)
+	box(CENTER-133,BACK+3,266,152,"f6dcaa",3)
+	for j in 9:ln(CENTER-120+30*j,BACK+4,CENTER-120+30*j,470,"af3b292e",10)
+	for j in 5:ln(CENTER-133,335+30*j,CENTER+133,335+30*j,"aa3e242e",10)
+	ln(CENTER-133,FRONT,CENTER+133,FRONT,"8b442567",4)
+	for x in [LEFT+42,RIGHT-42]:
+		glow(x,337,86,.85)
+		oval(x,358,20,7,"754424")
+		box(x-10,322,20,36,"fff4ba",4,"ae6c32",2)
+		oval(x,315,6,11,"ffb436")
+		oval(x,318,4,8,"fffed5")
+	for x in [CENTER-226,CENTER,CENTER+226]:
+		soup(x,347,24)
+	for x in [LEFT+65,RIGHT-65]:
+		soup(x,408,24)
+	oval(CENTER,433,65,13,"41241b77")
+	box(CENTER-52,402,104,31,"2f423f",13,"342923",3)
+	ln(CENTER-64,409,CENTER+64,409,"3e392e",7)
+	soup(CENTER,408,48)

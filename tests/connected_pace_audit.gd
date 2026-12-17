@@ -61,12 +61,12 @@ func run():
  for frame in range(3):await process_frame
  check(f.message_label.get_line_count()<=f.message_label.max_lines_visible,"Highlands arrival message must fit the phone hint panel")
  preload("res://PlayerComfort.gd").set_pin(f,"Tea parcel → Naomi")
- for frame in range(3):await process_frame
- check(f.quest_label.is_visible_in_tree() and f.quest_label.text=="Tea parcel → Naomi","Pinned request must remain visible after HUD updates")
- var pin_rect=f.quest_label.get_global_rect()
- for control in f.hud.get_children():
-  if control.get_script()==preload("res://WorldMiniMap.gd"):
-   check(not pin_rect.intersects(control.get_global_rect()),"Pinned request must not cover the minimap")
+ for show_map in [false,true]:
+  preload("res://PlayerComfort.gd").settings(f).show_minimap=show_map
+  for frame in range(3):await process_frame
+  check(f.quest_label.is_visible_in_tree() and f.quest_label.text=="Tea parcel → Naomi","Pinned request must remain visible after HUD updates")
+  var pin_rect=f.quest_label.get_global_rect()
+  check(not pin_rect.intersects(f.phone_ui.minimap.get_global_rect()),"Pinned request must not cover the minimap")
  f.open_backpack();await process_frame
  check(not f.quest_label.is_visible_in_tree(),"Pinned request must hide behind a menu")
  if failures.is_empty():print("PASS: consistent connected-world pace, town touch running, seasonal shoreline, mapped tea pond, readable phone arrival and persistent pinned request")

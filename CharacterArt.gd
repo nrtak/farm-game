@@ -125,6 +125,7 @@ static func portrait(person: String, standing:bool=false) -> Texture2D:
 			separate(image,left,[Vector2i(775,397),Vector2i(788,425),Vector2i(790,444),Vector2i(780,460)],false)
 		"Yuta":
 			separate(image,left,[Vector2i(775,397),Vector2i(788,425),Vector2i(790,444),Vector2i(780,460)],true)
+	if person=="Naomi":clear_naomi_backdrop(image)
 	keep_main_figure(image)
 	var bounds := image.get_used_rect()
 	if bounds.has_area():
@@ -138,6 +139,25 @@ static func portrait(person: String, standing:bool=false) -> Texture2D:
 	var result := ImageTexture.create_from_image(image)
 	portrait_cache[key] = result
 	return result
+
+# The shop sheet has pale green paper inside closed locks of hair and
+# between Naomi's sleeve and apron. The outer flood fill can't reach it.
+static func clear_naomi_backdrop(image:Image)->void:
+	for y in range(110,mini(463,image.get_height())):
+		for x in range(image.get_width()):
+			if y<302 and x>52 and x<175:continue # eyes and face
+			if y>=302 and x>44 and x<176:continue
+			var c:=image.get_pixel(x,y)
+			if c.a>0 and c.g>=c.r-0.05 and c.g>c.b and c.r-c.b<0.19 and c.g>0.37:
+				image.set_pixel(x,y,Color.TRANSPARENT)
+	# Drop the light matte left at antialiased edges, retaining the ink.
+	var mask:=image.duplicate() as Image
+	for y in range(1,image.get_height()-1):
+		for x in range(1,image.get_width()-1):
+			var c:=mask.get_pixel(x,y)
+			if c.a==0 or c.g<0.27:continue
+			if mask.get_pixel(x-1,y).a==0 or mask.get_pixel(x+1,y).a==0 or mask.get_pixel(x,y-1).a==0 or mask.get_pixel(x,y+1).a==0:
+				image.set_pixel(x,y,Color.TRANSPARENT)
 
 static func separate(image:Image,left:int,points:Array[Vector2i],keep_right:bool)->void:
 	for i in range(1,points.size()):

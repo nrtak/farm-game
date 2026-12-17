@@ -14,6 +14,8 @@ func snap(key):
 	if DisplayServer.get_name()=="headless":return
 	await create_timer(.26).timeout
 	await RenderingServer.frame_post_draw
+	# A background screenshot run can lose OS focus during the render wait.
+	f.window_focused=true
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--photos="):root.get_texture().get_image().save_png(arg.trim_prefix("--photos=")+"/"+key+".png")
 func run():
@@ -124,7 +126,9 @@ func run():
 	press("Pick the tip")
 	assert(Story.boat_stage(f)==2)
 	f.travel_to("harbor",Vector2(430,550),false)
+	assert(f.interaction_action()=="harbor_tea")
 	f.interact()
+	assert(f.dialogue_open and f.dialogue_panel!=null,"The dock opens the flag picker")
 	press("Moon tide")
 	await snap("flags")
 	press("Raise")

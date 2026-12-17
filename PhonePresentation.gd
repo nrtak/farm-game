@@ -226,8 +226,9 @@ func layout_thumb_controls(f,bag):
 	route_tab.position=Vector2(right-106,insets.y)
 	route_tab.size=Vector2(106,62)
 	minimap.visible=outside and full_map
+	# Keep the map clear of the final pin position, including when toggled mid-frame.
+	minimap.position=Vector2(insets.x,maxf(character_panel.get_global_rect().end.y+8,f.quest_label.get_global_rect().end.y+8 if f.quest_label.visible else 0))
 	if minimap.visible:
-		minimap.position.y=maxf(character_panel.get_global_rect().end.y+8,f.quest_label.get_global_rect().end.y+5 if f.quest_label.visible else 0)
 		var free_height=bottom-245-minimap.position.y if tools_button.visible and not mirrored else bottom-175-minimap.position.y
 		if free_height<72 or held.visible:
 			minimap.hide();route_tab.show()
